@@ -122,7 +122,8 @@ Toolchain: Node 26.8.1, npm 11.19.0, Git 2.56.0, Electron 38, electron-builder 2
 
 | ID | Requirement | Implementation / files | Status | Evidence or gap |
 | --- | --- | --- | --- | --- |
-| 7.1 | Versioned Windows x64 NSIS installer with shortcuts, uninstall and in-place upgrade support | `package.json` (`build.win`, `build.nsis`), `release/HIGH-TIMES-TRADINGS-Setup-1.0.1-x64.exe` | PASS | Installer built; product/company/version metadata verified; extracted EXE and asar match source |
+| 7.1 | Versioned Windows x64 NSIS installer artifact with shortcut configuration | `package.json` (`build.win`, `build.nsis`), `release/HIGH-TIMES-TRADINGS-Setup-1.0.1-x64.exe` | PASS | Installer built 2026-11-26; product/company/version metadata verified; extracted EXE and asar match source |
+| 7.1b | Install, uninstall and in-place upgrade behavior on Windows | `release/` | NOT TESTED | Requires running the installer on a disposable profile; see 8.3 and 9.5 |
 | 7.2 | Windows ARM64 installer | `package.json` | FAIL | Only x64 is configured and built |
 | 7.3 | macOS Intel x64 and Apple Silicon arm64 DMG (universal if practical) | `package.json` (`build.mac`) | BLOCKED | Build host is Windows; no macOS runner or Apple tooling available |
 | 7.4 | Accurate compatibility matrix and minimum OS versions | - | FAIL | `COMPATIBILITY.md` does not exist; no verified matrix |
@@ -160,7 +161,7 @@ Toolchain: Node 26.8.1, npm 11.19.0, Git 2.56.0, Electron 38, electron-builder 2
 | --- | --- | --- | --- | --- |
 | G1 | Local Git repository on `main` with a reviewed baseline commit | `.git/`, this file | PASS | Initialized 2026-11-26; see `OVERNIGHT_PROGRESS.md` for SHAs |
 | G2 | Comprehensive `.gitignore` excluding data, secrets, builds and installers | `.gitignore` | PASS | Covers dependencies, output, databases, attachments, exports, references, captures and signing files |
-| G3 | Never commit real trades, screenshots, databases, backups, secrets or certificates | `.gitignore`, staged-file review | PASS | No such files exist in the worktree; staged set reviewed before commit |
+| G3 | Never commit real trades, screenshots, databases, backups, secrets or certificates | `.gitignore`, staged-file review | PASS | Staged set reviewed: no personal trading data, database, backup, secret or certificate; synthetic UI captures and release binaries are ignored |
 | G4 | Inspect the official remote before any push; never force-push | `git remote -v`, `git ls-remote` | PASS | Remote is public and empty (no refs); `origin` added; no push performed |
 | G5 | Do not change repository visibility or publish a release without owner approval | - | PASS | Visibility untouched; no release published |
 | G6 | README with build, test, package and update guidance | `README.md` | PASS | Covers run, build, storage, update and verification status |
