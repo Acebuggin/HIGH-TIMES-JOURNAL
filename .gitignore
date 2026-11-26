@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# HIGH TIMES TRADINGS - repository hygiene
+#
+# Never commit real trading records, databases, customer screenshots,
+# backups, personal exports, credentials or signing material.
+# Automated fixtures must be synthetic and may live under tests/fixtures/.
+# Customer data belongs only in the OS user-data directory.
+# ---------------------------------------------------------------------------
+
+# Dependencies and generated build output
+node_modules/
+dist/
+dist-electron/
+release/
+*.tsbuildinfo
+.vite/
+.cache/
+
+# Local journal data (must never enter source control)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.journal
+attachments/
+backups/
+data/
+exports/
+imports/
+.smoke-data/
+
+# Owner-supplied briefs, prompts and reference images (kept local only)
+.cloud-attachments/
+.reference/
+.freebuff/
+
+# Synthetic QA captures and reports (kept local; not customer data)
+screenshots/
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# Environment files and signing credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.cer
+*.mobileprovision
+
+# Installer / archive binaries (distributed through the approved channel)
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.AppImage
+*.deb
+*.blockmap
+*.zip
+*.7z
+!tests/fixtures/**/*.zip
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
