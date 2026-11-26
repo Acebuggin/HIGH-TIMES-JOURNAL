@@ -7,7 +7,8 @@
 | Operator | Buffy (single integration agent) |
 | Actual concurrency | 1 agent; no subagents were available or used in this session |
 | Starting commit | None - the folder was not a Git repository (`git rev-parse` exited 128) |
-| Baseline commit | `<BASELINE_SHA>` (local `main`; see `git log -1`) |
+| Baseline commit | `0ded7f0c457117dc4089deeac204cc5f325f1902` (local `main`, 75 files) |
+| Handoff commit | Docs-only commit immediately after the baseline; verify with `git log -1 --format=%H` |
 | Remote | `origin` = `https://github.com/Acebuggin/HIGH-TIMES-JOURNAL.git` |
 | Remote state | Public and empty (`git ls-remote --heads` exited 0 with no refs) |
 | Push | Not performed - owner explicitly withheld authorization |
