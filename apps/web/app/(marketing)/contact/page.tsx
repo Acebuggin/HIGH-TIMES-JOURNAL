@@ -20,7 +20,7 @@ export default async function ContactPage({
       <SectionHeading
         eyebrow="Support"
         title="Talk to a human"
-        description="Send a message and it lands in the support queue with your account attached, so you do not have to explain which journal you mean."
+        description="Send a message and it lands in the support queue with your account attached, so you do not have to repeat your details."
       />
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">

@@ -17,9 +17,9 @@ import { Badge, ButtonLink, Card, SectionHeading } from '@/components/ui';
 import { PLAN_LIST, MEMBERSHIP_FEATURES } from '@/lib/billing/plans';
 
 export const metadata: Metadata = {
-  title: 'HIGH TIMES TRADINGS — One journal for every market',
+  title: 'HIGH TIMES TRADINGS — The #1 trading journal',
   description:
-    'A cloud trading journal for futures, forex, CFDs, equities, options and crypto. Instrument-aware P&L, execution-level CSV import, private screenshots and analytics with honest sample sizes.',
+    'The #1 trading journal for futures, forex, CFDs, stocks, options and crypto. Clear P&L, fast CSV import, private screenshots and simple analytics.',
 };
 
 const MARKETS = [
@@ -202,17 +202,16 @@ export default function HomePage() {
             </div>
 
             <h1 className="text-4xl font-semibold leading-[1.06] tracking-tight text-white sm:text-5xl lg:text-[56px]">
-              Every market.
+              The #1
               <br />
               <span className="bg-gradient-to-r from-[color:var(--color-blue-300)] to-[color:var(--color-blue-500)] bg-clip-text text-transparent">
-                One honest ledger.
+                trading journal.
               </span>
             </h1>
 
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[color:var(--color-muted)] sm:text-base">
-              HIGH TIMES TRADINGS is a cloud trading journal for futures, forex, CFDs, equities, options and
-              crypto. It calculates P&amp;L the way each instrument actually works, imports executions without
-              duplicating them, and keeps your screenshots private.
+              Track every market in one simple place. See your P&amp;L, import trades in seconds and review your
+              progress — without a spreadsheet.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -261,8 +260,8 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-5 py-20">
         <SectionHeading
           eyebrow="Accuracy first"
-          title="Numbers you can defend"
-          description="Most journals multiply a price difference by a number they guessed. This one knows what a tick, a pip and a contract actually are — and shows you the basis it used."
+          title="Accurate P&L, every time"
+          description="Every trade is calculated for the market you actually trade, and you can see exactly how each number was reached."
         />
 
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -296,8 +295,8 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <SectionHeading
             eyebrow="The workspace"
-            title="A terminal, not a spreadsheet"
-            description="Twelve connected modules share one dataset, so a trade you log on your phone appears in the calendar, analytics and review room immediately."
+            title="Everything in one place"
+            description="Log a trade once and it appears in your calendar, analytics, reviews and reports. No double entry."
           />
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((feature) => (
@@ -324,8 +323,8 @@ export default function HomePage() {
           <div>
             <SectionHeading
               eyebrow="Privacy"
-              title="Your charts are nobody else's business"
-              description="Screenshots are validated on upload, stored in private object storage, and served through signed links that expire. There is no public bucket and no permanent image URL."
+              title="Your trades stay private"
+              description="Screenshots are stored privately and shared only through links that expire. There is no public gallery and no permanent image URL."
             />
             <ul className="mt-6 space-y-3">
               {[
@@ -410,11 +409,11 @@ export default function HomePage() {
           <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-60" aria-hidden />
           <div className="relative">
             <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Start journaling in the next five minutes
+              Start your trading journal today
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-[14px] text-[color:var(--color-muted)]">
-              Create an account and use the whole platform free for 14 days — log a trade or import a broker CSV and
-              see your first month in one screen. No card required.
+              Free for 14 days. Log a trade or import a broker CSV and see your first month in one screen. No card
+              required.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <ButtonLink href="/register" size="lg">

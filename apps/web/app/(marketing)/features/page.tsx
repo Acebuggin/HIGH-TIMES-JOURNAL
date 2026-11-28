@@ -24,7 +24,7 @@ import { Badge, ButtonLink, Card, SectionHeading } from '@/components/ui';
 export const metadata: Metadata = {
   title: 'Features',
   description:
-    'Command center, trading calendar, ledger, performance lab, screenshot vault, strategy playbook, review room, import center, backtesting journal and notebook.',
+    'Everything in the #1 trading journal: calendar, trade history, performance, screenshots, playbooks, imports and reviews.',
 };
 
 const MODULES = [
@@ -40,8 +40,8 @@ const MODULES = [
   },
   {
     icon: ClipboardList,
-    name: 'Trade Ledger',
-    body: 'A virtualised table for large histories, with filters by account, instrument, strategy, direction, grade and date. Every row opens the full trade.',
+    name: 'Trade History',
+    body: 'A fast table for large histories, with filters by account, instrument, strategy, direction, grade and date. Every row opens the full trade.',
   },
   {
     icon: Gauge,
@@ -113,9 +113,9 @@ export default function FeaturesPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-16">
       <SectionHeading
-        eyebrow="Modules"
-        title="Twelve modules, one dataset"
-        description="Everything is connected. Log a trade once and it appears in the calendar, ledger, analytics, reviews and export without a second entry."
+        eyebrow="Features"
+        title="Everything you need to journal"
+        description="Log a trade once. It appears in your calendar, trade history, analytics, reviews and reports without a second entry."
       />
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -173,7 +173,7 @@ export default function FeaturesPage() {
           {
             icon: BarChart3,
             title: 'Built for volume',
-            body: 'Server-side pagination and a virtualised ledger keep ten thousand trades responsive.',
+            body: 'Server-side pagination and a fast trade table keep ten thousand trades responsive.',
           },
           {
             icon: Layers,

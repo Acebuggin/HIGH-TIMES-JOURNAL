@@ -54,7 +54,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
 
         <div className="space-y-4">
           <Card className="p-6">
-            <h2 className="text-[14px] font-semibold text-white">What the journal handles</h2>
+            <h2 className="text-[14px] font-semibold text-white">What you can track</h2>
             <ul className="mt-3 space-y-2">
               {page.capabilities.map((item) => (
                 <li key={item} className="flex items-start gap-2 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">
@@ -83,7 +83,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
 
       <div className="mt-10 flex flex-wrap gap-3">
         <ButtonLink href="/register">
-          Start a journal <ArrowRight size={15} />
+          Start your free trial <ArrowRight size={15} />
         </ButtonLink>
         <ButtonLink href="/pricing" variant="secondary">
           See plans and start free
@@ -91,12 +91,12 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
       </div>
 
       <div className="mt-14 border-t border-white/[0.06] pt-8">
-        <SectionHeading title="Other markets" description="The same ledger, the same maths, different contract specs." />
+        <SectionHeading title="Other markets" description="One journal, the same maths, different contract specs." />
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {others.map((item) => (
             <Link key={item.slug} href={`/markets/${item.slug}`}>
               <Card className="p-4 transition-colors hover:border-[color:var(--color-blue-500)]/40">
-                <p className="text-[13px] font-medium text-white">{item.title}</p>
+                <p className="text-[13px] font-medium text-white">{item.nav}</p>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.eyebrow}</p>
               </Card>
             </Link>

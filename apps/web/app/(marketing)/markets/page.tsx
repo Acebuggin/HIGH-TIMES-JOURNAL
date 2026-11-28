@@ -21,8 +21,8 @@ export default function MarketsPage() {
     <div className="mx-auto max-w-6xl px-5 py-16">
       <SectionHeading
         eyebrow="Coverage"
-        title="Every major market, one ledger"
-        description="Each asset class has its own economics. The journal applies the right multiplier for the instrument you actually traded — and records which basis it used."
+        title="One journal. Every market."
+        description="Futures, forex, CFDs, stocks, options and crypto — each with the right P&L maths and a record of how every trade was calculated."
       />
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -33,7 +33,7 @@ export default function MarketsPage() {
                 <Badge tone="info">{page.eyebrow}</Badge>
                 <ArrowRight size={15} className="text-[color:var(--color-muted-dim)] transition-colors group-hover:text-white" />
               </div>
-              <h3 className="mt-3 text-[15px] font-semibold text-white">{page.title}</h3>
+              <h3 className="mt-3 text-[15px] font-semibold text-white">{page.nav}</h3>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{page.description}</p>
             </Card>
           </Link>

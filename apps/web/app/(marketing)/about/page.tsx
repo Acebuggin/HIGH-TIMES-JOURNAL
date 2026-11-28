@@ -5,7 +5,7 @@ import { Badge, ButtonLink, Card, SectionHeading } from '@/components/ui';
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'Why HIGH TIMES TRADINGS exists: instrument-aware P&L, honest analytics and a journal that does not pretend to be a signal service.',
+    'The #1 trading journal for every market: accurate P&L, simple analytics and no signal-service hype.',
 };
 
 const PRINCIPLES = [
@@ -19,7 +19,7 @@ const PRINCIPLES = [
   },
   {
     title: 'Your records outlive your subscription',
-    body: 'Cancelling changes what you can create, not what you can read or export. Journal data is never held hostage.',
+    body: 'Cancelling changes what you can create, not what you can read or export. Your data is never held hostage.',
   },
   {
     title: 'No invented social proof',
@@ -32,18 +32,15 @@ export default function AboutPage() {
     <div className="mx-auto max-w-4xl px-5 py-16">
       <Badge tone="info">About</Badge>
       <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-        A journal built by people who got tired of wrong P&amp;L
+        A trading journal built for real numbers
       </h1>
       <p className="mt-4 text-[15px] leading-relaxed text-[color:var(--color-muted)]">
-        HIGH TIMES TRADINGS started as a desktop futures journal. The calculation engine was written because
-        every spreadsheet we tried made the same mistakes: it treated micro contracts like full-size ones, ignored
-        commissions in one report and double-counted them in another, and grouped an overnight session into the
-        wrong day.
+        HIGH TIMES TRADINGS started as a desktop futures journal. We built our own P&amp;L engine after too many
+        spreadsheets got micro contracts, commissions and overnight sessions wrong.
       </p>
       <p className="mt-3 text-[15px] leading-relaxed text-[color:var(--color-muted)]">
-        The journal is now a browser-based platform covering futures, forex, CFDs, equities, options and crypto.
-        The desktop version has been retired. What carried over is the part that mattered: an instrument-aware
-        engine, an execution-level importer and a refusal to invent numbers.
+        It is now a browser-based journal for futures, forex, CFDs, stocks, options and crypto. The desktop app is
+        retired, but the accurate engine and fast importer stayed.
       </p>
 
       <div className="mt-12 grid gap-4 sm:grid-cols-2">

@@ -80,7 +80,7 @@ const GROUPS = [
       },
       {
         q: 'Is there a free trial?',
-        a: 'There is a public interactive demo with synthetic data, and creating an account is free. Full journal access requires an active membership.',
+        a: 'Yes. Every new account gets 14 days of full access with no card. When the trial ends, choose the $5 monthly or $35 annual plan to keep writing.',
       },
       {
         q: 'What happens when I cancel?',

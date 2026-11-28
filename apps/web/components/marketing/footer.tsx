@@ -12,18 +12,6 @@ const COLUMNS = [
     ],
   },
   {
-    title: 'Journals',
-    links: [
-      { href: '/markets/futures-trading-journal', label: 'Futures journal' },
-      { href: '/markets/forex-trading-journal', label: 'Forex journal' },
-      { href: '/markets/cfd-trading-journal', label: 'CFD journal' },
-      { href: '/markets/stock-trading-journal', label: 'Stock journal' },
-      { href: '/markets/options-trading-journal', label: 'Options journal' },
-      { href: '/markets/crypto-trading-journal', label: 'Crypto journal' },
-      { href: '/markets/prop-firm-trading-journal', label: 'Prop firm journal' },
-    ],
-  },
-  {
     title: 'Resources',
     links: [
       { href: '/help', label: 'Help center' },
@@ -46,7 +34,7 @@ export function MarketingFooter() {
   return (
     <footer className="border-t border-white/[0.06] bg-[#04060b]">
       <div className="mx-auto max-w-6xl px-5 py-14">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-[color:var(--color-blue-500)] text-[13px] font-bold text-white">
@@ -55,8 +43,7 @@ export function MarketingFooter() {
               <span className="text-[13px] font-semibold tracking-[0.16em] text-white">HIGH TIMES</span>
             </div>
             <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-[color:var(--color-muted)]">
-              A cloud trading journal for people who take their process seriously. Every market, one ledger,
-              honest numbers.
+              The #1 trading journal for every market. Simple, private and accurate.
             </p>
             <p className="mt-4 text-[11px] text-[color:var(--color-muted-dim)]">
               Trading involves substantial risk. Nothing here is financial advice or a performance claim.
