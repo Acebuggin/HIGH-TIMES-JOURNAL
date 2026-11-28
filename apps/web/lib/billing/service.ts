@@ -205,6 +205,27 @@ export async function cancelFixtureSubscription(userId: string): Promise<void> {
     .where(eq(subscriptions.userId, userId));
 }
 
+/** Test-mode only: moves the paid period into the past so read-only can be exercised. */
+export async function expireFixtureSubscription(userId: string): Promise<void> {
+  if (!fixtureBillingAllowed()) throw new BillingError('Test billing is disabled.', 'fixture_disabled');
+  const existing = await getSubscription(userId);
+  if (!existing || existing.provider !== 'fixture') {
+    throw new BillingError('No test subscription to expire.', 'no_fixture_subscription');
+  }
+  await getDb()
+    .update(subscriptions)
+    .set({ currentPeriodEnd: new Date(Date.now() - 60_000), updatedAt: new Date() })
+    .where(eq(subscriptions.userId, userId));
+  await audit({
+    actorId: userId,
+    actorRole: 'customer',
+    action: 'billing.fixture_expired',
+    targetType: 'subscription',
+    targetId: userId,
+    metadata: { plan: existing.plan },
+  });
+}
+
 export async function resumeSubscription(userId: string): Promise<void> {
   await getDb()
     .update(subscriptions)

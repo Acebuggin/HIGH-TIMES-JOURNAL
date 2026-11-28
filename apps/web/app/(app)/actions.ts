@@ -26,6 +26,7 @@ import { instrumentSchema } from '@htt/validation';
 import {
   activateFixtureSubscription,
   cancelFixtureSubscription,
+  expireFixtureSubscription,
   openBillingPortal,
   resumeSubscription,
 } from '@/lib/billing/service';
@@ -441,6 +442,18 @@ export async function cancelSubscriptionAction(): Promise<void> {
   await cancelFixtureSubscription(user.id);
   revalidatePath('/billing');
   redirect(`/billing?canceled=1&state=${entitlements.state}`);
+}
+
+export async function expireFixtureSubscriptionAction(): Promise<void> {
+  const user = await currentUser();
+  try {
+    await expireFixtureSubscription(user.id);
+  } catch {
+    redirect('/billing?error=billing');
+  }
+  revalidatePath('/billing');
+  revalidatePath('/dashboard');
+  redirect('/billing?expired=1');
 }
 
 export async function resumeSubscriptionAction(): Promise<void> {

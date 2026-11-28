@@ -9,6 +9,7 @@ import { billingMode, fixtureBillingAllowed, getSubscription } from '@/lib/billi
 import { PLANS, MEMBERSHIP_FEATURES } from '@/lib/billing/plans';
 import {
   cancelSubscriptionAction,
+  expireFixtureSubscriptionAction,
   fixtureCheckoutAction,
   openPortalAction,
   resumeSubscriptionAction,
@@ -21,7 +22,14 @@ export const metadata: Metadata = { title: 'Billing' };
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ activated?: string; canceled?: string; resumed?: string; error?: string; readonly?: string }>;
+  searchParams: Promise<{
+    activated?: string;
+    canceled?: string;
+    resumed?: string;
+    expired?: string;
+    error?: string;
+    readonly?: string;
+  }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
@@ -49,6 +57,7 @@ export default async function BillingPage({
       {params.activated ? <div className="mb-4"><Notice tone="success" title="Membership active">Test subscription activated. Full access is enabled.</Notice></div> : null}
       {params.canceled ? <div className="mb-4"><Notice tone="info" title="Cancellation scheduled">You keep full access until the end of the paid period.</Notice></div> : null}
       {params.resumed ? <div className="mb-4"><Notice tone="success">Automatic renewal restored.</Notice></div> : null}
+      {params.expired ? <div className="mb-4"><Notice tone="warn" title="Test membership expired">The paid period is now in the past. The journal is read-only until you choose a plan.</Notice></div> : null}
       {params.error === 'billing' ? <div className="mb-4"><Notice tone="warn">Billing is not configured on this deployment yet.</Notice></div> : null}
       {params.readonly ? <div className="mb-4"><Notice tone="warn">That action needs an active membership.</Notice></div> : null}
 
@@ -113,26 +122,35 @@ export default async function BillingPage({
             </div>
           </Card>
 
-          {canTestCheckout && !entitlement.active ? (
-            <Panel title="Test-mode activation" description="No card is collected and no payment is processed.">
+          {canTestCheckout ? (
+            <Panel title="Test-mode billing" description="No card is collected and no payment is processed.">
               <Notice tone="warn" title="This deployment has no live payment provider">
-                Activating here writes a subscription marked <span className="font-mono">provider=fixture</span> so the
+                Activation writes a subscription marked <span className="font-mono">provider=fixture</span> so the
                 full customer journey can be tested. It is disabled automatically in production.
               </Notice>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <form action={fixtureCheckoutAction}>
-                  <input type="hidden" name="plan" value="monthly" />
+              {!entitlement.active ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <form action={fixtureCheckoutAction}>
+                    <input type="hidden" name="plan" value="monthly" />
+                    <Button type="submit" size="sm" variant="secondary">
+                      Activate monthly (test)
+                    </Button>
+                  </form>
+                  <form action={fixtureCheckoutAction}>
+                    <input type="hidden" name="plan" value="annual" />
+                    <Button type="submit" size="sm">
+                      Activate annual (test)
+                    </Button>
+                  </form>
+                </div>
+              ) : null}
+              {entitlement.active && subscription?.provider === 'fixture' ? (
+                <form action={expireFixtureSubscriptionAction} className="mt-3">
                   <Button type="submit" size="sm" variant="secondary">
-                    Activate monthly (test)
+                    Simulate period end (test)
                   </Button>
                 </form>
-                <form action={fixtureCheckoutAction}>
-                  <input type="hidden" name="plan" value="annual" />
-                  <Button type="submit" size="sm">
-                    Activate annual (test)
-                  </Button>
-                </form>
-              </div>
+              ) : null}
             </Panel>
           ) : null}
 

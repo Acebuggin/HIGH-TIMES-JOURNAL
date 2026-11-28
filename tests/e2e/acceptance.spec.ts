@@ -40,15 +40,18 @@ test.describe('public site', () => {
   });
 });
 
+async function register(page: import('@playwright/test').Page, email: string) {
+  await page.goto('/register');
+  await page.locator('#displayName').fill('E2E Trader');
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill('E2e-Trader-2026x');
+  await page.getByRole('button', { name: /create|register|start/i }).first().click();
+  await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
+}
+
 test.describe('registration', () => {
   test('a new customer can create an account and reach the journal', async ({ page }) => {
-    const email = `e2e-${Date.now()}@example.test`;
-    await page.goto('/register');
-    await page.locator('#displayName').fill('E2E Trader');
-    await page.locator('#email').fill(email);
-    await page.locator('#password').fill('E2e-Trader-2026x');
-    await page.getByRole('button', { name: /create|register|start/i }).first().click();
-    await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
+    await register(page, `e2e-${Date.now()}@example.test`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // A brand-new account has no subscription yet, so it lands in read-only mode.
     await expect(page.getByText(/read-only|membership|choose a plan/i).first()).toBeVisible();
@@ -145,6 +148,58 @@ test.describe('customer journey', () => {
     await page.waitForURL(/mfa=disabled/);
   });
 
+  test('the calendar day panel lists the selected day\u2019s trades', async ({ page }) => {
+    await page.goto('/calendar?month=2026-11');
+    await page.locator('a[href="/calendar?month=2026-11&date=2026-11-03"]').click();
+    await expect(page).toHaveURL(/date=2026-11-03/);
+    await expect(page.getByText('Tuesday, November 3, 2026')).toBeVisible();
+    await expect(page.getByText(/2 trades \u00b7/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /NQ [LS]/ })).toHaveCount(2);
+    await expect(page.getByText(/No review for this day/)).toBeVisible();
+  });
+
+  test('a CSV import analyzes, previews, commits, rejects the duplicate and reverses', async ({ page }) => {
+    const filename = `e2e-import-${Date.now()}.csv`;
+    const entryPrice = 18000 + (Date.now() % 400);
+    const csv = [
+      'Symbol,Side,Quantity,Entry Price,Exit Price,Entry Time,Exit Time,Fees',
+      `NQ,Long,3,${entryPrice},${entryPrice + 25},2026-11-26T15:00:00Z,2026-11-26T15:45:00Z,2.40`,
+    ].join('\n');
+    const file = { name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) };
+
+    await page.goto('/import');
+    await page.locator('input[type=file]').setInputFiles(file);
+
+    // The file is detected, mapped without manual intervention, and previewed.
+    await expect(page.getByText(filename)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Generic futures CSV').first()).toBeVisible();
+    await expect(page.getByText('trades', { exact: true })).toBeVisible();
+    await expect(page.getByText('entryPrice', { exact: true })).toBeVisible();
+    await expect(page.getByText('Entry Price', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 trades')).toBeVisible();
+    const commitButton = page.getByRole('button', { name: 'Import 1 trade' });
+    await expect(commitButton).toBeEnabled();
+
+    await commitButton.click();
+    await expect(page.getByText('Import complete')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/1 trade created/)).toBeVisible();
+    const batchRow = page.getByRole('row').filter({ hasText: filename });
+    await expect(batchRow).toBeVisible();
+    await expect(batchRow.getByText('committed', { exact: true })).toBeVisible();
+
+    // A second delivery of the same rows is rejected before anything is written.
+    await page.locator('input[type=file]').setInputFiles(file);
+    await expect(page.getByText('0 trades', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('1 duplicates')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Import 0 trades' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Discard' }).click();
+
+    await batchRow.getByRole('button', { name: 'Reverse' }).click();
+    await page.waitForURL(/reversed=1/);
+    await expect(page.getByText(/1 trade\(s\) removed from the reversed batch/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: filename }).getByText('reversed', { exact: true })).toBeVisible();
+  });
+
   test('export returns a CSV', async ({ page }) => {
     const response = await page.request.get('/api/export');
     expect(response.status()).toBe(200);
@@ -152,6 +207,34 @@ test.describe('customer journey', () => {
     const body = await response.text();
     expect(body).toMatch(/symbol/i);
     expect(body).toContain('NQ');
+  });
+});
+
+test.describe('billing lifecycle', () => {
+  test('fixture membership cancels, expires and becomes read-only', async ({ page }) => {
+    await register(page, `e2e-billing-${Date.now()}@example.test`);
+    await page.goto('/billing');
+    await expect(page.getByText('No membership')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Activate monthly (test)' }).click();
+    await page.waitForURL(/activated=1/);
+    await expect(page.getByText('Test subscription activated.')).toBeVisible();
+    await expect(page.getByText(/\$5/).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Cancel membership' }).click();
+    await page.waitForURL(/canceled=1/);
+    await expect(page.getByText('Cancellation scheduled')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume membership' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Simulate period end (test)' }).click();
+    await page.waitForURL(/expired=1/);
+    await expect(page.getByText('Test membership expired')).toBeVisible();
+    await expect(page.getByText('expired', { exact: true }).first()).toBeVisible();
+
+    await page.goto('/dashboard');
+    await expect(page.getByText('Read-only mode').first()).toBeVisible();
+    await page.goto('/import');
+    await expect(page.getByText('Importing requires an active membership.')).toBeVisible();
   });
 });
 

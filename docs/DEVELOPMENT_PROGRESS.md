@@ -7,7 +7,7 @@ Last updated: 2026-11-28. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 73 unit/integration + 14 browser acceptance tests |
+| Automated tests | 73 unit/integration + 17 browser acceptance tests |
 | Production build | Passing; 46 routes generated |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
@@ -28,7 +28,7 @@ and load testing.
 | Migrations on real PostgreSQL engine | `npm run db:migrate` | 2 migrations applied |
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
 | Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
-| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 14 passed (1.4 min) |
+| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 17 passed (2.1 min) |
 
 Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
 listing, reading by id, updating, deleting, posting into another customer's account,
@@ -68,14 +68,18 @@ attaching a screenshot, exporting, and RLS session settings.
 - Project cleanup: Electron shell, installer pipelines, hardware licensing, desktop QA
   scripts, generated installers and the desktop renderer removed; ~386 MB recovered.
 
-### Verified in a browser (Playwright, 14 tests)
+### Verified in a browser (Playwright, 17 tests)
 
 Public homepage and pricing, unauthenticated redirect, synthetic demo labelling,
-registration, sign-in, Command Center data, ledger → trade detail, calendar,
-Performance Lab, Trade Vault, billing plan display, session list, admin route
-blocked for customers, CSV export, screenshot upload through private storage,
-customer TOTP enrolment and disable, the owner sign-in challenge (password →
-TOTP → console), and the owner console (revenue, customers, operations).
+registration, sign-in, Command Center data, ledger → trade detail, calendar
+month and selected-day panel, Performance Lab, Trade Vault, billing plan
+display, session list, admin route blocked for customers, CSV export, screenshot
+upload through private storage, customer TOTP enrolment and disable, the owner
+sign-in challenge (password → TOTP → console), the owner console (revenue,
+customers, operations), the full CSV Import Center journey (header analysis,
+automatic mapping, preview, commit, duplicate rejection, reversal), and the
+fixture membership lifecycle (activate → cancel at period end → expire →
+read-only dashboard and Import Center).
 
 Screenshots of the running application are in `docs/media/`.
 
