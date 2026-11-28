@@ -37,5 +37,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: true,
     timeout: 240_000,
+    // Keep the dev server's diagnostics in CI when a browser journey fails.
+    stdout: 'pipe',
+    stderr: 'pipe',
   },
 });

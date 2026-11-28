@@ -126,9 +126,19 @@ test.describe('customer journey', () => {
       .catch(() => null);
     await page.locator('input[type=file]').setInputFiles({ name: 'e2e-shot.png', mimeType: 'image/png', buffer: png });
     const response = await uploadResponse;
-    // Surface the server's answer instead of only a missing image.
+    // Surface the server's answer instead of only a missing image. Do not read
+    // the body on success; Playwright can wait forever on a consumed upload
+    // response even after the server has answered.
     expect(response, 'no upload request was sent').not.toBeNull();
-    expect(response!.status()).toBe(201);
+    const uploadStatus = response!.status();
+    const uploadBody =
+      uploadStatus === 201
+        ? ''
+        : await Promise.race([
+            response!.text(),
+            new Promise<string>((resolve) => setTimeout(() => resolve('(body unavailable)'), 2000)),
+          ]);
+    expect(uploadStatus, `upload response: ${uploadBody}`).toBe(201);
     await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
   });
 

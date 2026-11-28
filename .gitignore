@@ -36,7 +36,7 @@ blob-report/
 *.sqlite3
 *.journal
 attachments/
-uploads/
+.data/uploads/
 backups/
 *.log
 .htt-dev.log
