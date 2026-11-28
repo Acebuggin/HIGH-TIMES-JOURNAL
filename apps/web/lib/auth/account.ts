@@ -8,6 +8,7 @@ import { checkPasswordStrength, hashPassword, verifyPassword } from '@/lib/auth/
 import { createSession, hashToken, type SessionMeta, type SessionUser } from '@/lib/auth/session';
 import { resetEmail, sendEmail, verificationEmail } from '@/lib/email';
 import { audit } from '@/lib/audit';
+import { startTrial } from '@/lib/billing/trial';
 
 export class AuthError extends Error {
   code: string;
@@ -112,6 +113,9 @@ export async function registerUser(input: RegisterInput, meta: SessionMeta): Pro
     .returning();
   const user = rows[0];
   if (!user) throw new AuthError('Could not create the account.', 'create_failed');
+
+  // Full access for 14 days with no card, before any checkout is involved.
+  await startTrial(user.id);
 
   // A default paper account means the terminal is usable immediately.
   await dbc.insert(tradingAccounts).values({

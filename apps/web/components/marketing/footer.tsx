@@ -6,7 +6,6 @@ const COLUMNS = [
     links: [
       { href: '/features', label: 'Features' },
       { href: '/markets', label: 'Supported markets' },
-      { href: '/demo', label: 'Interactive demo' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/changelog', label: 'Changelog' },
       { href: '/status', label: 'System status' },

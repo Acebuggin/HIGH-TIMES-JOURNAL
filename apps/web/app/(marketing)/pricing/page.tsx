@@ -9,7 +9,7 @@ import { checkoutAction } from './actions';
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'HIGH TIMES TRADINGS costs $5 per month or $35 per year. Both plans include the complete platform and every supported market.',
+    'Start with a 14-day free trial, no card required. Then $5 per month or $35 per year for the complete platform and every supported market.',
 };
 
 const COMPARISON = [
@@ -43,16 +43,23 @@ async function PricingContent({
     <div className="mx-auto max-w-6xl px-5 py-16">
       <SectionHeading
         eyebrow="Pricing"
-        title="Two plans. Same platform."
-        description="No tiers, no locked features, no per-market upsells. Pick the billing cadence that suits you and get the whole journal."
+        title="Two weeks free. Then two plans."
+        description="Start with a 14-day free trial — no card required. When it ends, pick monthly or annual; both include the whole platform."
         align="center"
       />
+
+      <div className="mx-auto mt-8 max-w-2xl">
+        <Notice tone="success" title="14-day free trial — no card required">
+          Create an account and use every feature for 14 days. We will email you before the trial ends; subscribe only if
+          the journal is useful to you. If you do nothing, your data stays read-only and exportable.
+        </Notice>
+      </div>
 
       {params.error === 'billing' ? (
         <div className="mx-auto mt-8 max-w-xl">
           <Notice tone="warn" title="Checkout is not available yet">
             Card payments are not configured on this deployment. Everything else works, and you can create an
-            account and explore the demo while billing credentials are being set up.
+            account and start your 14-day free trial while billing credentials are being set up.
           </Notice>
         </div>
       ) : null}
@@ -168,8 +175,8 @@ async function PricingContent({
           .
         </p>
         <div className="pt-2">
-          <ButtonLink href="/register" variant="secondary">
-            Create an account first
+          <ButtonLink href="/register">
+            Start your 14-day free trial
           </ButtonLink>
         </div>
       </div>

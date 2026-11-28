@@ -226,7 +226,7 @@ export default async function DashboardPage({
           <EmptyState
             icon={<ClipboardList size={22} />}
             title="Your journal is empty"
-            description="Log your first trade, import a broker CSV, or explore the demo to see how the terminal behaves with a populated history."
+            description="Log your first trade or import a broker CSV. Your 14-day trial has full access, so nothing is held back while you build the habit."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <ButtonLink href="/ledger?new=1" size="sm">
@@ -234,9 +234,6 @@ export default async function DashboardPage({
                 </ButtonLink>
                 <ButtonLink href="/import" size="sm" variant="secondary">
                   Import CSV
-                </ButtonLink>
-                <ButtonLink href="/demo" size="sm" variant="ghost">
-                  View demo
                 </ButtonLink>
               </div>
             }

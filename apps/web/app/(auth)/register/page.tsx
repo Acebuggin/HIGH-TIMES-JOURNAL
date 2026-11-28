@@ -30,7 +30,7 @@ export default async function RegisterPage({
     <Card className="p-7">
       <h1 className="text-xl font-semibold tracking-tight text-white">Create your account</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
-        Free to create. A $5/month or $35/year membership unlocks the journal.
+        Start with 14 days of full access — no card required. After that it is $5/month or $35/year.
       </p>
 
       {params.plan ? (

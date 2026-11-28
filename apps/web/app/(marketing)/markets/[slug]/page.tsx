@@ -85,8 +85,8 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
         <ButtonLink href="/register">
           Start a journal <ArrowRight size={15} />
         </ButtonLink>
-        <ButtonLink href="/demo" variant="secondary">
-          See the demo journal
+        <ButtonLink href="/pricing" variant="secondary">
+          See plans and start free
         </ButtonLink>
       </div>
 

@@ -102,6 +102,18 @@ Set `RESEND_API_KEY`, `EMAIL_FROM` and `APP_ORIGIN` (the exact public origin), t
 verify the sending domain in Resend. Without a key, mail is appended to
 `.data/outbox/emails.log`, which is fine locally and unacceptable in production.
 
+### Trial reminders
+
+Every new account gets a 14-day trial with no card. The reminder is sent in the final
+24 hours. Schedule the endpoint hourly and set `CRON_SECRET` to a random value:
+
+```cron
+0 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://<domain>/api/cron/trial-reminders
+```
+
+The endpoint is idempotent: the reminder timestamp is written only after delivery, so
+retries never email the same customer twice.
+
 ## 8. Attachments
 
 Either keep private local disk at `/srv/htt/uploads` mounted into the container, or set

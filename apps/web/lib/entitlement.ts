@@ -95,7 +95,9 @@ export function evaluateEntitlement(
       provider: row.provider,
       summary: row.cancelAtPeriodEnd
         ? 'Your membership is canceled and stays active until the end of the paid period.'
-        : 'Membership active.',
+        : row.provider === 'trial'
+          ? 'Your 14-day free trial is active. Choose a plan before it ends to keep full access.'
+          : 'Membership active.',
     };
   }
 
@@ -123,7 +125,10 @@ export function evaluateEntitlement(
     currentPeriodEnd: periodEnd,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     provider: row.provider,
-    summary: 'Membership expired. Your journal is read-only and exportable until you resubscribe.',
+    summary:
+      row.provider === 'trial'
+        ? 'Your free trial has ended. Choose a plan to keep writing — your journal is read-only and exportable.'
+        : 'Membership expired. Your journal is read-only and exportable until you resubscribe.',
   };
 }
 

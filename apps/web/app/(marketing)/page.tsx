@@ -88,7 +88,7 @@ const FAQ = [
   },
   {
     q: 'What does it cost?',
-    a: '$5 per month or $35 per year. Both plans include the complete platform and every supported market. There are no feature-locked tiers.',
+    a: 'Every account starts with a 14-day free trial and no card. After that it is $5 per month or $35 per year, and both plans include the complete platform and every supported market. There are no feature-locked tiers.',
   },
   {
     q: 'What happens if I cancel?',
@@ -217,16 +217,16 @@ export default function HomePage() {
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <ButtonLink href="/register" size="lg">
-                Create your journal
+                Start your free trial
                 <ArrowRight size={16} />
               </ButtonLink>
-              <ButtonLink href="/demo" variant="secondary" size="lg">
-                Try the live demo
+              <ButtonLink href="/pricing" variant="secondary" size="lg">
+                See pricing
               </ButtonLink>
             </div>
 
             <p className="mt-4 text-[12px] text-[color:var(--color-muted-dim)]">
-              $5/month or $35/year · cancel any time · export your data whenever you want
+              14 days free · no card · then $5/month or $35/year · cancel any time
             </p>
 
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
@@ -413,12 +413,12 @@ export default function HomePage() {
               Start journaling in the next five minutes
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-[14px] text-[color:var(--color-muted)]">
-              Create an account, log your first trade, or import a broker CSV and see the whole month in one
-              screen.
+              Create an account and use the whole platform free for 14 days — log a trade or import a broker CSV and
+              see your first month in one screen. No card required.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <ButtonLink href="/register" size="lg">
-                Create account
+                Start your free trial
               </ButtonLink>
               <ButtonLink href="/markets" variant="secondary" size="lg">
                 Explore market support

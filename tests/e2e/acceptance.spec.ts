@@ -34,9 +34,12 @@ test.describe('public site', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('the demo page is labelled as synthetic', async ({ page }) => {
-    await page.goto('/demo');
-    await expect(page.getByText(/synthetic|sample|demo data/i).first()).toBeVisible();
+  test('pricing offers a 14-day trial with no card and the demo is gone', async ({ page }) => {
+    await page.goto('/pricing');
+    await expect(page.getByText(/14-day free trial/i).first()).toBeVisible();
+    await expect(page.getByText(/no card required/i).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /demo/i })).toHaveCount(0);
+    expect((await page.request.get('/demo')).status()).toBe(404);
   });
 });
 
@@ -53,8 +56,11 @@ test.describe('registration', () => {
   test('a new customer can create an account and reach the journal', async ({ page }) => {
     await register(page, `e2e-${Date.now()}@example.test`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    // A brand-new account has no subscription yet, so it lands in read-only mode.
-    await expect(page.getByText(/read-only|membership|choose a plan/i).first()).toBeVisible();
+    // A brand-new account gets full access for 14 days without a card.
+    await page.goto('/billing');
+    await expect(page.getByText('14-day free trial').first()).toBeVisible();
+    await expect(page.getByText(/No card is on file/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Activate monthly (test)' })).toBeVisible();
   });
 });
 
@@ -214,7 +220,7 @@ test.describe('billing lifecycle', () => {
   test('fixture membership cancels, expires and becomes read-only', async ({ page }) => {
     await register(page, `e2e-billing-${Date.now()}@example.test`);
     await page.goto('/billing');
-    await expect(page.getByText('No membership')).toBeVisible();
+    await expect(page.getByText('14-day free trial').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Activate monthly (test)' }).click();
     await page.waitForURL(/activated=1/);

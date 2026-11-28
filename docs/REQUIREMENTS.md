@@ -36,12 +36,12 @@ cloud requirements and what actually exists. Status vocabulary:
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| Home, features, demo, markets, pricing, about, help, FAQ, contact | Built | All routes generated in the production build |
+| Home, features, markets, pricing, about, help, FAQ, contact | Built | All routes generated in the production build |
 | Seven market landing pages | Built | `markets/[slug]` static params for futures, forex, CFDs, stocks, options, crypto, prop firms |
 | Auth pages, billing portal, changelog, status | Built | |
 | Legal drafts (privacy, terms, subscription) | Built | Clearly marked drafts for counsel review |
-| Original visuals, no fabricated social proof | Built | No testimonials, no invented customer counts; demo data labelled synthetic |
-| Interactive demo with synthetic data | Built | `/demo`, client-side only, labelled |
+| Original visuals, no fabricated social proof | Built | No testimonials, no invented customer counts; seeded development data labelled synthetic |
+| 14-day cardless trial | Built, Tested | Created on registration, full access, reminder email in the final 24 hours, then read-only |
 
 ## 4. Terminal
 

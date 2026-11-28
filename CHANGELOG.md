@@ -23,6 +23,15 @@ maintained or distributed.
 - TOTP two-factor authentication (RFC 6238): optional for customers, mandatory
   before the owner console renders, eight single-use recovery codes stored as
   salted hashes, replay protection and rate-limited verification.
+- 14-day cardless free trial for every new account, with full access and a reminder
+  email in the final 24 hours linking to pricing; an expired trial becomes read-only
+  without deleting anything. Reminder delivery is idempotent via a guarded cron route.
+
+### Removed
+
+- The public interactive demo (`/demo`) and its synthetic terminal, along with every
+  marketing and empty-state link to it. Seeded development data remains available for
+  tests only.
 - Subscriptions: $5/month and $35/year with identical features. Stripe Checkout,
   billing portal, idempotent webhook handling, past-due and cancellation
   lifecycle, read-only access after expiry, export at any time.

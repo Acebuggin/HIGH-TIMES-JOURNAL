@@ -37,6 +37,8 @@ export default async function BillingPage({
   const mode = billingMode();
   const canTestCheckout = fixtureBillingAllowed();
   const plan = entitlement.plan ? PLANS[entitlement.plan] : null;
+  const isTrial = subscription?.provider === 'trial';
+  const trialActive = isTrial && entitlement.active;
 
   return (
     <div>
@@ -60,6 +62,15 @@ export default async function BillingPage({
       {params.expired ? <div className="mb-4"><Notice tone="warn" title="Test membership expired">The paid period is now in the past. The journal is read-only until you choose a plan.</Notice></div> : null}
       {params.error === 'billing' ? <div className="mb-4"><Notice tone="warn">Billing is not configured on this deployment yet.</Notice></div> : null}
       {params.readonly ? <div className="mb-4"><Notice tone="warn">That action needs an active membership.</Notice></div> : null}
+      {trialActive ? (
+        <div className="mb-4">
+          <Notice tone="info" title="14-day free trial">
+            No card is on file. Your trial ends{' '}
+            {entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : 'soon'}. Choose a
+            plan to keep full access — nothing is charged until you do.
+          </Notice>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <div className="space-y-4">
@@ -68,7 +79,7 @@ export default async function BillingPage({
               <div>
                 <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-muted-dim)]">Current plan</p>
                 <p className="mt-1 text-2xl font-semibold text-white">
-                  {plan ? `${plan.priceLabel} / ${plan.interval}` : 'No membership'}
+                  {trialActive ? '14-day free trial' : plan ? `${plan.priceLabel} / ${plan.interval}` : isTrial ? 'Free trial ended' : 'No membership'}
                 </p>
                 <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">{entitlement.summary}</p>
               </div>
@@ -81,7 +92,7 @@ export default async function BillingPage({
             <dl className="mt-4 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
               {[
                 ['Status', subscription?.status ?? 'none'],
-                ['Renews', entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'],
+                [isTrial ? 'Trial ends' : 'Renews', entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'],
                 ['Cancel at period end', entitlement.cancelAtPeriodEnd ? 'yes' : 'no'],
                 ['Last invoice', subscription?.lastInvoiceStatus ?? '—'],
               ].map(([label, value]) => (
@@ -93,7 +104,7 @@ export default async function BillingPage({
             </dl>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {entitlement.active && !entitlement.cancelAtPeriodEnd ? (
+              {entitlement.active && !entitlement.cancelAtPeriodEnd && !isTrial ? (
                 <form action={cancelSubscriptionAction}>
                   <Button type="submit" variant="danger" size="sm">
                     Cancel membership
@@ -107,7 +118,7 @@ export default async function BillingPage({
                   </Button>
                 </form>
               ) : null}
-              {!entitlement.active ? (
+              {!entitlement.active || trialActive ? (
                 <ButtonLink href="/pricing" size="sm">
                   Choose a plan
                 </ButtonLink>
@@ -128,7 +139,7 @@ export default async function BillingPage({
                 Activation writes a subscription marked <span className="font-mono">provider=fixture</span> so the
                 full customer journey can be tested. It is disabled automatically in production.
               </Notice>
-              {!entitlement.active ? (
+              {!entitlement.active || trialActive ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <form action={fixtureCheckoutAction}>
                     <input type="hidden" name="plan" value="monthly" />

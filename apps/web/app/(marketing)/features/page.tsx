@@ -137,7 +137,7 @@ export default function FeaturesPage() {
             count behind it, and breakdowns are sorted by net P&L rather than presented as conclusions.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <ButtonLink href="/demo">Explore the analytics demo</ButtonLink>
+            <ButtonLink href="/register">Start your free trial</ButtonLink>
             <ButtonLink href="/pricing" variant="secondary">
               See pricing
             </ButtonLink>

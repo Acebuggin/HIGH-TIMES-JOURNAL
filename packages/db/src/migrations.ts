@@ -373,6 +373,12 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_last_counter integer NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    id: '0004_trial_reminder',
+    statements: [
+      `ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS trial_reminder_sent_at timestamptz`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

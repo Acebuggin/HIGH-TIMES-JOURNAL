@@ -111,12 +111,9 @@ export async function startCheckout(
     if (!fixtureBillingAllowed()) {
       throw new BillingError('Card payments are not configured on this deployment yet.', 'billing_unconfigured');
     }
-    // Test-mode flow: the confirmation page posts back to the server, which
-    // writes the subscription. No payment data is collected or stored.
-    return {
-      url: `/billing/test-checkout?plan=${plan}&return=${encodeURIComponent(origin)}`,
-      mode: 'fixture',
-    };
+    // Test-mode activation lives on the billing page; no payment data is
+    // collected or stored.
+    return { url: '/billing', mode: 'fixture' };
   }
 
   const priceId = priceIdFor(plan);

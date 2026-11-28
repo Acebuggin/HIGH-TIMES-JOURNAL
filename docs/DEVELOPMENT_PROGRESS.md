@@ -7,7 +7,7 @@ Last updated: 2026-11-28. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 73 unit/integration + 17 browser acceptance tests |
+| Automated tests | 77 unit/integration + 17 browser acceptance tests |
 | Production build | Passing; 46 routes generated |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
@@ -38,8 +38,9 @@ attaching a screenshot, exporting, and RLS session settings.
 
 ### Complete and exercised
 
-- Marketing: home, features, markets index + 7 market pages, pricing, demo, about,
-  help, FAQ, contact, changelog, status, legal drafts, auth pages.
+- Marketing: home, features, markets index + 7 market pages, pricing, about, help,
+  FAQ, contact, changelog, status, legal drafts, auth pages. The public interactive
+  demo was removed; the product CTA is the cardless trial.
 - Auth: register, email verification, login, forgot/reset password, password change,
   session listing and revocation, login rate limiting, security events, audit log.
 - Two-factor authentication: RFC 6238 TOTP (validated against the RFC vectors), optional
@@ -48,8 +49,10 @@ attaching a screenshot, exporting, and RLS session settings.
   rate-limited challenges (per IP and per account).
 - Entitlements: active / past-due / canceled-until-period-end / expired read-only /
   suspended, enforced on every mutation.
-- Billing: plan selection, Stripe checkout creation, portal, webhook verification and
-  idempotency, cancellation, resume, fixture test activation. The webhook route is
+- Billing: 14-day cardless trial created at registration, plan selection, Stripe
+  checkout creation, portal, webhook verification and idempotency, cancellation, resume,
+  fixture test activation, and a guarded hourly trial-reminder endpoint that emails in
+  the final 24 hours and then lets access lapse to read-only. The webhook route is
   covered end to end with synthetically signed Stripe events (checkout, renewal,
   cancel-at-period-end, failed payment, refund, duplicate delivery) asserting the
   resulting subscription row and entitlement on each transition.

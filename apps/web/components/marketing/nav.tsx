@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/markets', label: 'Markets' },
-  { href: '/demo', label: 'Live demo' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/help', label: 'Help' },
 ];
@@ -54,7 +53,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
                 Log in
               </Link>
               <Link href="/register" className={buttonClass('primary', 'sm')}>
-                Start now
+                Start free trial
               </Link>
             </>
           )}
@@ -88,7 +87,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
               {signedIn ? 'Terminal' : 'Log in'}
             </Link>
             <Link href={signedIn ? '/pricing' : '/register'} className={buttonClass('primary', 'md')}>
-              {signedIn ? 'Membership' : 'Start now'}
+              {signedIn ? 'Membership' : 'Start free trial'}
             </Link>
           </div>
         </div>

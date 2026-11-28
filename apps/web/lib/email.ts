@@ -75,6 +75,26 @@ export function verificationEmail(name: string, token: string): EmailMessage {
   };
 }
 
+export function trialEndingEmail(name: string, hasEnded: boolean): EmailMessage {
+  const link = `${appOrigin()}/pricing`;
+  const subject = hasEnded ? 'Your free trial has ended' : 'Your free trial is about to end';
+  return {
+    to: '',
+    subject: `HIGH TIMES TRADINGS — ${subject}`,
+    text: [
+      `Hi${name ? ` ${name}` : ''},`,
+      '',
+      hasEnded
+        ? 'Your 14-day free trial has ended. If you enjoyed using the journal, choose a plan to keep full access.'
+        : 'Your 14-day free trial is about to end. If you enjoyed using the journal, choose a plan to keep full access.',
+      '',
+      `Choose a plan: ${link}`,
+      '',
+      'If you do nothing, your journal becomes read-only but stays visible and exportable — nothing is deleted.',
+    ].join('\n'),
+  };
+}
+
 export function resetEmail(token: string): EmailMessage {
   const link = `${appOrigin()}/reset-password?token=${encodeURIComponent(token)}`;
   return {
