@@ -228,11 +228,20 @@ function planFromObject(object: Record<string, unknown>): PlanId {
   return amount >= 3000 ? 'annual' : 'monthly';
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Metadata can outlive the account (or be malformed); only real users count. */
+async function verifiedUserId(candidate: string): Promise<string | null> {
+  if (!UUID_RE.test(candidate)) return null;
+  const rows = await getDb().select({ id: users.id }).from(users).where(eq(users.id, candidate)).limit(1);
+  return rows[0]?.id ?? null;
+}
+
 async function userIdFor(object: Record<string, unknown>): Promise<string | null> {
   const metadata = (object.metadata ?? {}) as Record<string, string>;
-  if (metadata.userId) return metadata.userId;
+  if (metadata.userId) return verifiedUserId(metadata.userId);
   if (typeof object.client_reference_id === 'string' && object.client_reference_id) {
-    return object.client_reference_id;
+    return verifiedUserId(object.client_reference_id);
   }
   const customerId = typeof object.customer === 'string' ? object.customer : null;
   if (customerId) {

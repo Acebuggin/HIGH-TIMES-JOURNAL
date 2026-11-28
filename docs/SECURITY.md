@@ -23,7 +23,7 @@ application — Stripe Checkout and the billing portal handle them.
 | Uploads | Magic-byte type detection (client MIME ignored), 8 MB cap, per-user storage allowance, generated keys, no executable extensions, stored outside the web root |
 | Attachment reads | HMAC-signed URL with 5-minute expiry **and** session-owner check; permanent public URLs do not exist |
 | Secrets | Environment variables only; no secret in the repository; `.env` ignored; production refuses to start billing without a webhook secret |
-| Stripe | Signature verification with timestamp tolerance and constant-time compare; event id recorded before processing so replays are idempotent |
+| Stripe | Signature verification with timestamp tolerance and constant-time compare; event id recorded before processing so replays are idempotent. Integration tests push synthetically signed events through the real route and database for checkout, renewal, cancellation, failed payment, refund and duplicate delivery |
 | Headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, restrictive `Permissions-Policy`, no `X-Powered-By` |
 | Admin privacy | Admin queries never select trade, note, strategy or image content |
 | Logging | Authentication events, admin actions and billing events are recorded with actor, target and IP |

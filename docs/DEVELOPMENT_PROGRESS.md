@@ -7,7 +7,7 @@ Last updated: 2026-11-28. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 64 unit/integration + 14 browser acceptance tests |
+| Automated tests | 73 unit/integration + 14 browser acceptance tests |
 | Production build | Passing; 46 routes generated |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
@@ -49,7 +49,10 @@ attaching a screenshot, exporting, and RLS session settings.
 - Entitlements: active / past-due / canceled-until-period-end / expired read-only /
   suspended, enforced on every mutation.
 - Billing: plan selection, Stripe checkout creation, portal, webhook verification and
-  idempotency, cancellation, resume, fixture test activation.
+  idempotency, cancellation, resume, fixture test activation. The webhook route is
+  covered end to end with synthetically signed Stripe events (checkout, renewal,
+  cancel-at-period-end, failed payment, refund, duplicate delivery) asserting the
+  resulting subscription row and entitlement on each transition.
 - Terminal: Command Center, Calendar (month + day detail), Ledger (filter, paginate,
   detail, edit, duplicate, review), Performance Lab, Trade Vault, Account Center,
   Playbook, Review Room, Import Center, Backtesting Journal, Notebook, Settings,
@@ -78,7 +81,8 @@ Screenshots of the running application are in `docs/media/`.
 
 ### Built but unverified (needs external credentials)
 
-- Stripe live/test-mode checkout end to end (no keys; fixture mode is what runs).
+- Stripe network checkout/portal calls against the real API (no keys; fixture mode is
+  what runs). The webhook handler is tested with signed events and real database writes.
 - Resend transactional email (falls back to `.data/outbox/emails.log`).
 - S3-compatible storage (local private disk is what runs; SigV4 presigning untested
   against a real bucket).
