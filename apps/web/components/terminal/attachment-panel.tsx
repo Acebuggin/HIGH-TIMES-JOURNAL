@@ -26,19 +26,43 @@ const CATEGORIES = [
   { value: 'other', label: 'Other' },
 ];
 
-/** Downscales in the browser so a 12 MP chart does not become a 6 MB upload. */
+/**
+ * Downscales in the browser so a 12 MP chart does not become a 6 MB upload.
+ * Every step has a fallback: if a browser cannot decode or encode the image
+ * (older Safari, some headless builds), the original file is uploaded and the
+ * server validates it instead. The upload must never hang on a canvas call.
+ */
 async function toWebp(file: File, maxEdge = 2200): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const context = canvas.getContext('2d');
-  if (!context) return file;
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob ?? file), 'image/webp', 0.9);
-  });
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  try {
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve) => {
+      const timer = setTimeout(() => resolve(file), 5000);
+      canvas.toBlob(
+        (blob) => {
+          clearTimeout(timer);
+          resolve(blob ?? file);
+        },
+        'image/webp',
+        0.9
+      );
+    });
+  } catch {
+    return file;
+  } finally {
+    bitmap.close?.();
+  }
 }
 
 export function AttachmentPanel({
