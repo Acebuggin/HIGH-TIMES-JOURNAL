@@ -3,17 +3,9 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { getSessionUser } from '@/lib/auth/session';
+import { requireAdmin } from '@/lib/auth/session';
 import { clientIp } from '@/lib/rate-limit';
 import { setFeatureFlag, setMaintenanceMode, setSuspension } from '@/lib/services/admin';
-
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user) redirect('/login?next=/admin');
-  if (user.role !== 'admin') redirect('/dashboard');
-  if (!user.mfaEnabled) redirect('/settings?section=security&mfa=required');
-  return user;
-}
 
 export async function suspendCustomerAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();

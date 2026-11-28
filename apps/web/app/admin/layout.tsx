@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { getSessionUser } from '@/lib/auth/session';
+import { requireAdmin } from '@/lib/auth/session';
 import { logoutAction } from '../(auth)/actions';
 import { Badge } from '@/components/ui';
 
@@ -14,11 +13,7 @@ const NAV = [
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSessionUser();
-  if (!user) redirect('/login?next=/admin');
-  if (user.role !== 'admin') redirect('/dashboard');
-  // Mandatory second factor: the owner console never renders without TOTP.
-  if (!user.mfaEnabled) redirect('/settings?section=security&mfa=required');
+  await requireAdmin();
 
   return (
     <div className="min-h-screen bg-[#04060b]">

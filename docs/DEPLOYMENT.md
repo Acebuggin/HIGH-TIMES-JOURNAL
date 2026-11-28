@@ -91,7 +91,7 @@ disabled until every subdomain is HTTPS.
    `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
 4. Put the signing secret in `STRIPE_WEBHOOK_SECRET`.
 5. Test with Stripe test keys and a test clock before switching to live keys.
-6. Ensure `ALLOW_FIXTURE_BILLING` is **unset** in production.
+6. Fixture billing is disabled automatically in production; use Stripe test keys for staging.
 
 Verify: checkout → webhook receipt in `/admin/ops` → subscription active → portal →
 cancel → access remains until period end → read-only afterwards.

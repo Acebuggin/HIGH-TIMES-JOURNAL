@@ -21,7 +21,6 @@ process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
 process.env.STRIPE_SECRET_KEY = 'sk_test_fake_for_webhook_tests';
 process.env.STRIPE_PRICE_MONTHLY = 'price_test_monthly';
 process.env.STRIPE_PRICE_ANNUAL = 'price_test_annual';
-delete process.env.ALLOW_FIXTURE_BILLING;
 
 let dbModule: typeof import('@htt/db');
 let POST: typeof import('@/app/api/billing/webhook/route').POST;

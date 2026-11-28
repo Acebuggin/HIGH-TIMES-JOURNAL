@@ -174,7 +174,7 @@ export function AttachmentPanel({
             <div key={image.id} className="group relative overflow-hidden rounded-lg border border-[color:var(--color-line-soft)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image.thumbUrl} alt={image.caption || 'Trade screenshot'} className="h-28 w-full object-cover" />
-              <div className="absolute inset-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+              <div className="pointer-events-none absolute inset-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-1.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
                 <span className="truncate text-[9.5px] text-white">{image.category}</span>
                 <div className="flex gap-1">
                   <button
@@ -231,7 +231,7 @@ export function AttachmentPanel({
               onDoubleClick={() => setZoom((value) => (value === 1 ? 2 : 1))}
             />
           </div>
-          <div className="flex items-center justify-center gap-3 pb-5">
+          <div className="flex items-center justify-center gap-3 pb-5" onClick={(event) => event.stopPropagation()}>
             <Button type="button" size="sm" variant="secondary" onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))}>
               Zoom out
             </Button>

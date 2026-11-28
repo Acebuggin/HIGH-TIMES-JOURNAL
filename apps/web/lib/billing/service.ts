@@ -21,13 +21,12 @@ export function billingMode(): BillingMode {
 }
 
 /**
- * Test-mode billing is only available outside production, or when the owner
- * explicitly enables it on a staging host. It can never grant paid access in a
- * live deployment by accident.
+ * Test-mode billing is available only outside production. There is deliberately
+ * no environment override: a production process can never mint a free paid
+ * subscription through the fixture path.
  */
 export function fixtureBillingAllowed(): boolean {
-  if (billingMode() !== 'fixture') return false;
-  return process.env.NODE_ENV !== 'production' || process.env.ALLOW_FIXTURE_BILLING === '1';
+  return process.env.NODE_ENV !== 'production' && billingMode() === 'fixture';
 }
 
 export class BillingError extends Error {
@@ -296,7 +295,17 @@ export async function processStripeEvent(event: StripeEvent): Promise<string> {
     .onConflictDoNothing()
     .returning({ id: billingEvents.id });
 
-  if (inserted.length === 0) return 'duplicate_ignored';
+  if (inserted.length === 0) {
+    // A previous attempt may have inserted the event and then failed before
+    // applying it. Only a row with a processedAt timestamp is a true duplicate;
+    // leaving a failed event unretryable would lose a payment transition.
+    const existing = await dbc
+      .select({ processedAt: billingEvents.processedAt })
+      .from(billingEvents)
+      .where(eq(billingEvents.eventId, event.id))
+      .limit(1);
+    if (!existing[0] || existing[0].processedAt) return 'duplicate_ignored';
+  }
 
   const object = event.data?.object ?? {};
   const result = await applyStripeObject(event.type, object);

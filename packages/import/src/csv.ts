@@ -33,6 +33,9 @@ const ALIASES: Record<string, string[]> = {
   exitTime: ['exittime', 'exitdate', 'closetime', 'closedate', 'exitdatetime', 'closed', 'selltime', 'exittimefull'],
   time: ['time', 'datetime', 'executedat', 'filltime', 'timestamp', 'date', 'tradetime', 'executiontime', 'execdate', 'executed'],
   fees: ['fees', 'commission', 'commissions', 'fee', 'commissionfees', 'totalcommission', 'comm', 'brokerage', 'total fees', 'commissionsfees'],
+  financing: ['financing', 'financingfee', 'financingfees', 'overnightfinancing', 'interest', 'carry'],
+  swap: ['swap', 'swapfee', 'swapfees', 'swaps', 'rollover'],
+  funding: ['funding', 'fundingfee', 'fundingfees', 'fundingrate', 'fundingpayment'],
   pnl: ['pnl', 'profit', 'netpnl', 'realizedpnl', 'profitloss', 'netprofit', 'pl', 'grosspnl', 'grossprofit', 'realizedprofit', 'netpl'],
   stopLoss: ['stoploss', 'stop', 'sl', 'stopprice', 'stopvalue'],
   takeProfit: ['takeprofit', 'target', 'tp', 'limitprice', 'profittarget', 'profitprice'],
@@ -52,6 +55,9 @@ const FIELD_ORDER: (keyof ImportMapping)[] = [
   'exitTime',
   'time',
   'fees',
+  'financing',
+  'swap',
+  'funding',
   'pnl',
   'stopLoss',
   'takeProfit',
@@ -552,6 +558,9 @@ export function buildImportPreview(
       const entryTime = parseTimestamp(cell(row, mapping.entryTime), options.timezone, dateOrder);
       const exitTime = parseTimestamp(cell(row, mapping.exitTime), options.timezone, dateOrder);
       const feeValue = parseNumber(cell(row, mapping.fees));
+      const financing = Math.max(0, parseNumber(cell(row, mapping.financing)) ?? 0);
+      const swap = Math.max(0, parseNumber(cell(row, mapping.swap)) ?? 0);
+      const funding = Math.max(0, parseNumber(cell(row, mapping.funding)) ?? 0);
       const brokerPnl = parseNumber(cell(row, mapping.pnl));
       const stopLoss = parseNumber(cell(row, mapping.stopLoss));
       const takeProfit = parseNumber(cell(row, mapping.takeProfit));
@@ -611,6 +620,9 @@ export function buildImportPreview(
         entryTime,
         exitTime,
         fees,
+        financing,
+        swap,
+        funding,
         brokerPnl,
         stopLoss,
         takeProfit,
@@ -637,12 +649,14 @@ export function buildImportPreview(
 
   let grossPnl = 0;
   let fees = 0;
+  let costs = 0;
   for (const trade of finalTrades) {
     const instrument = instruments.find((i) => i.symbol === trade.symbol);
     if (!instrument) continue;
     const computed = computeTradeMetrics(trade, instrument);
     grossPnl += computed.grossPnl;
     fees += trade.fees ?? 0;
+    costs += (trade.financing ?? 0) + (trade.swap ?? 0) + (trade.funding ?? 0);
   }
 
   return {
@@ -654,7 +668,7 @@ export function buildImportPreview(
     rowsRead,
     kind,
     totals: {
-      netPnl: roundMoney(grossPnl - fees),
+      netPnl: roundMoney(grossPnl - fees - costs),
       grossPnl: roundMoney(grossPnl),
       fees: roundMoney(fees),
       count: finalTrades.length,

@@ -93,6 +93,9 @@ export interface Trade {
   stopLoss: number | null;
   takeProfit: number | null;
   fees: number;
+  financing?: number;
+  swap?: number;
+  funding?: number;
   grossPnl: number;
   netPnl: number;
   brokerPnl: number | null;
@@ -210,6 +213,9 @@ export interface TradeInput {
   stopLoss?: number | null;
   takeProfit?: number | null;
   fees?: number;
+  financing?: number;
+  swap?: number;
+  funding?: number;
   fxRate?: number;
   brokerPnl?: number | null;
   pnlOverride?: number | null;
@@ -329,6 +335,9 @@ export type ImportField =
   | 'entryTime'
   | 'exitTime'
   | 'fees'
+  | 'financing'
+  | 'swap'
+  | 'funding'
   | 'pnl'
   | 'stopLoss'
   | 'takeProfit'
@@ -347,6 +356,9 @@ export interface ImportMapping {
   entryTime?: string;
   exitTime?: string;
   fees?: string;
+  financing?: string;
+  swap?: string;
+  funding?: string;
   pnl?: string;
   stopLoss?: string;
   takeProfit?: string;

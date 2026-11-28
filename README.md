@@ -98,9 +98,10 @@ Prices live on the server; the browser never supplies an amount. Access is grant
 after a signed webhook confirms the subscription — the checkout return page cannot
 activate anything.
 
-Without Stripe keys the app runs in **fixture mode**: test activations only, and it
-refuses to grant paid access in production unless `ALLOW_FIXTURE_BILLING=1` is set
-explicitly. See `docs/DEPLOYMENT.md` for the live Stripe checklist.
+Without Stripe keys the app runs in **fixture mode**: test activations only. Fixture
+billing is hard-disabled in production, with no environment override, so a free paid
+subscription cannot be minted on a live deployment. See `docs/DEPLOYMENT.md` for the
+live Stripe checklist.
 
 ## Privacy and tenant isolation
 

@@ -2,6 +2,36 @@
 
 All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
+## [Unreleased] — 2026-11-28
+
+### Added
+
+- Complete customer data export as a single JSON archive covering profile,
+  subscription, accounts, instruments, strategies, trades, reviews, notebook, import
+  batches, screenshot metadata and support messages, alongside the existing trades CSV.
+- Cross-tenant export tests proving another customer's records never appear and
+  credentials are never serialized.
+- Financing, swap and funding are now first-class trade costs: entered manually,
+  mapped from completed-trade CSV files, deducted separately from net P&L, shown on
+  trade detail, and included in CSV and JSON exports.
+
+### Fixed
+
+- The screenshot upload and delete API routes were excluded from Git by an overly broad
+  `uploads/` ignore rule. They existed locally but not in CI, causing the Linux-only 500.
+  The rule now targets `.data/uploads` and both routes are tracked.
+- Upload failures now return structured JSON and log the server-side exception instead of
+  an opaque HTML 500.
+- A Stripe event that failed during application is retried rather than being treated as a
+  processed duplicate.
+
+### Security
+
+- Fixture billing is hard-disabled in production; `ALLOW_FIXTURE_BILLING` no longer
+  exists as an override.
+- Private attachment reads are owner-only; administrators no longer have a bypass.
+- Every admin page and server action now re-checks the admin role and mandatory MFA.
+
 ## [2.0.0] — 2026-11-28
 
 The desktop application is discontinued. This release is a browser-based,

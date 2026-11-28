@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge, Card } from '@/components/ui';
 import { adminOverview } from '@/lib/services/admin';
+import { requireAdmin } from '@/lib/auth/session';
 import { money, num, bytes, pct } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Admin overview' };
 
 export default async function AdminOverviewPage() {
+  await requireAdmin();
   const overview = await adminOverview();
 
   const conversion = overview.totalUsers > 0 ? overview.activeSubscribers / overview.totalUsers : null;

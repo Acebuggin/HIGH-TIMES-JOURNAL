@@ -4,6 +4,7 @@ import { listTrades, tradesToCsv } from '@/lib/services/trades';
 import { listAccounts } from '@/lib/services/accounts';
 import { listStrategies } from '@/lib/services/strategies';
 import { listReviews } from '@/lib/services/reviews';
+import { buildDataExport } from '@/lib/services/export';
 import { audit } from '@/lib/audit';
 
 export const runtime = 'nodejs';
@@ -13,9 +14,34 @@ export const dynamic = 'force-dynamic';
  * Full data export. Available to every signed-in customer, including read-only
  * and expired accounts — cancelling never blocks access to your own records.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return new NextResponse('Sign in required.', { status: 401 });
+
+  if (new URL(request.url).searchParams.get('format') === 'json') {
+    const payload = await buildDataExport(user.id);
+    await audit({
+      actorId: user.id,
+      actorRole: 'customer',
+      action: 'data.export',
+      targetType: 'user',
+      targetId: user.id,
+      metadata: {
+        format: 'json',
+        trades: payload.trades.length,
+        reviews: payload.reviews.length,
+        screenshots: payload.screenshots.length,
+      },
+    });
+    return new NextResponse(JSON.stringify(payload, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="high-times-tradings-${new Date().toISOString().slice(0, 10)}.json"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
 
   const [trades, accounts, strategies, reviews] = await Promise.all([
     listTrades(user.id, { limit: 20000 }),

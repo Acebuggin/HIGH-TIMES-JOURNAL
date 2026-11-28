@@ -84,7 +84,16 @@ export default async function TradeDetailPage({
                   {money(trade.pnlOverride ?? trade.netPnl, account?.currency ?? user.currency, true)}
                 </p>
                 <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
-                  Gross {money(trade.grossPnl, account?.currency ?? user.currency, true)} · fees {money(trade.fees, account?.currency ?? user.currency)}
+                  Gross {money(trade.grossPnl, account?.currency ?? user.currency, true)} · fees{' '}
+                  {money(trade.fees, account?.currency ?? user.currency)}
+                  {trade.financing || trade.swap || trade.funding ? (
+                    <>
+                      {' '}
+                      · financing {money(trade.financing ?? 0, account?.currency ?? user.currency)} · swap{' '}
+                      {money(trade.swap ?? 0, account?.currency ?? user.currency)} · funding{' '}
+                      {money(trade.funding ?? 0, account?.currency ?? user.currency)}
+                    </>
+                  ) : null}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

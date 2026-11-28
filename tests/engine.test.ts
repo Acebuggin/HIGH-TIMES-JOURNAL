@@ -44,6 +44,23 @@ describe('futures calculation', () => {
     expect(result.basis.pointValue).toBe(20);
   });
 
+  it('deducts financing, swap and funding as separate costs', () => {
+    const result = computeTradeMetrics(
+      trade({
+        symbol: 'NQ',
+        entryPrice: 18000,
+        exitPrice: 18010,
+        fees: 4.2,
+        financing: 1.5,
+        swap: 2,
+        funding: 0.3,
+      }),
+      instrument('NQ')
+    );
+    expect(result.grossPnl).toBe(200);
+    expect(result.netPnl).toBe(192);
+  });
+
   it('never applies full-size multipliers to micro contracts', () => {
     const result = computeTradeMetrics(
       trade({ symbol: 'MNQ', entryPrice: 18000, exitPrice: 18010, quantity: 2 }),

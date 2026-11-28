@@ -49,7 +49,9 @@ export function pipValueOf(instrument: Instrument): number | null {
  * Computes closed-trade metrics for every supported asset class.
  *
  * Gross = price move × point value × quantity × fxRate
- * Net   = gross − fees (fees are quoted in the account currency).
+ * Net   = gross − fees − financing − swap − funding.
+ * Every cost is quoted in the account currency and kept as its own line so a
+ * broker statement can be reconciled without folding one cost into another.
  *
  * `fxRate` converts an instrument's profit currency into the account currency.
  * It defaults to 1 and is always recorded so an imported figure can be
@@ -68,6 +70,9 @@ export function computeTradeMetrics(
     | 'exitTime'
     | 'stopLoss'
     | 'fees'
+    | 'financing'
+    | 'swap'
+    | 'funding'
     | 'pnlOverride'
     | 'fxRate'
   >,
@@ -80,7 +85,10 @@ export function computeTradeMetrics(
   const ticks = instrument.tickSize ? points / instrument.tickSize : 0;
   const grossPnl = roundMoney(points * perPoint * input.quantity * fxRate);
   const fees = roundMoney(input.fees ?? 0);
-  const netPnl = roundMoney(grossPnl - fees);
+  const financing = roundMoney(input.financing ?? 0);
+  const swap = roundMoney(input.swap ?? 0);
+  const funding = roundMoney(input.funding ?? 0);
+  const netPnl = roundMoney(grossPnl - fees - financing - swap - funding);
 
   let riskAmount: number | null = null;
   if (input.stopLoss != null && Number.isFinite(input.stopLoss)) {

@@ -139,7 +139,31 @@ test.describe('customer journey', () => {
             new Promise<string>((resolve) => setTimeout(() => resolve('(body unavailable)'), 2000)),
           ]);
     expect(uploadStatus, `upload response: ${uploadBody}`).toBe(201);
+    const uploaded = page.locator('img[src*="/api/files/"]').first();
+    await expect(uploaded).toBeVisible({ timeout: 25_000 });
+
+    // The object is private: its exact signed URL works, a tampered signature does not.
+    const signed = await uploaded.getAttribute('src');
+    expect(signed).toBeTruthy();
+    const privateRead = await page.request.get(signed!);
+    expect(privateRead.status()).toBe(200);
+    expect(privateRead.headers()['content-type']).toMatch(/^image\//);
+    const tampered = await page.request.get(signed!.replace(/sig=[^&]+/, 'sig=not-a-signature'));
+    expect(tampered.status()).toBe(403);
+
+    // Fullscreen viewer and zoom. The toolbar is revealed on card hover; force
+    // the click so this test is about the viewer, not pointer choreography.
+    await page.getByRole('button', { name: 'View full size' }).first().click({ force: true });
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(page.getByText('125%')).toBeVisible();
+    await page.getByRole('button', { name: 'Close viewer' }).click();
+
+    // Persistence and the account-wide gallery.
+    await page.reload();
     await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
+    await page.goto('/vault');
+    await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible();
   });
 
   test('a customer can enrol and disable TOTP two-factor', async ({ page }) => {
@@ -216,13 +240,28 @@ test.describe('customer journey', () => {
     await expect(page.getByRole('row').filter({ hasText: filename }).getByText('reversed', { exact: true })).toBeVisible();
   });
 
-  test('export returns a CSV', async ({ page }) => {
+  test('export returns a CSV and a complete JSON archive', async ({ page }) => {
     const response = await page.request.get('/api/export');
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('text/csv');
     const body = await response.text();
     expect(body).toMatch(/symbol/i);
     expect(body).toContain('NQ');
+
+    const jsonResponse = await page.request.get('/api/export?format=json');
+    expect(jsonResponse.status()).toBe(200);
+    expect(jsonResponse.headers()['content-type']).toContain('application/json');
+    const archive = (await jsonResponse.json()) as {
+      format: string;
+      trades: unknown[];
+      screenshots: unknown[];
+      profile: { email: string };
+    };
+    expect(archive.format).toBe('high-times-tradings-export');
+    expect(archive.profile.email).toBe(DEMO_EMAIL);
+    expect(Array.isArray(archive.trades)).toBe(true);
+    expect(Array.isArray(archive.screenshots)).toBe(true);
+    expect(JSON.stringify(archive)).not.toContain('passwordHash');
   });
 });
 

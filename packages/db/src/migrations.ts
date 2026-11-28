@@ -379,6 +379,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS trial_reminder_sent_at timestamptz`,
     ],
   },
+  {
+    id: '0005_trade_cost_breakdown',
+    statements: [
+      `ALTER TABLE trades ADD COLUMN IF NOT EXISTS financing double precision NOT NULL DEFAULT 0`,
+      `ALTER TABLE trades ADD COLUMN IF NOT EXISTS swap double precision NOT NULL DEFAULT 0`,
+      `ALTER TABLE trades ADD COLUMN IF NOT EXISTS funding double precision NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

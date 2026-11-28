@@ -19,7 +19,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Stripe checkout, renewals, cancellation, portal | Blocked | Implemented against Stripe REST; needs `STRIPE_SECRET_KEY`, price IDs, webhook secret |
 | Idempotent, verified webhooks | Built, Tested | Signature/timeout/duplicate tests in `tests/security.test.ts`; live event untested |
 | Grant access only after server confirmation | Built | Entitlement reads subscription row, never a URL parameter |
-| Fixture mode for development | Built, Tested | `fixtureBillingAllowed()` refuses production by default |
+| Fixture mode for development | Built, Tested | `fixtureBillingAllowed()` is hard-disabled in production with no override |
 | Refunds and billing history | Blocked | Portal handles both; requires live keys to confirm |
 
 ## 2. Access and devices
@@ -64,7 +64,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | CFDs, equities, options premiums | Built, Tested | Option 100× multiplier asserted |
 | Crypto spot and perpetual | Built, Tested | Fractional size |
 | Partial fills, scaling, reversals | Built | Execution-level FIFO import; manual trades record one round trip |
-| Commissions, exchange fees, financing, swaps | Partial | Fees supported; financing/swap columns exist on import mapping, not modelled as separate P&L lines |
+| Commissions, exchange fees, financing, swaps, funding | Built, Tested | Each is a separate stored cost deducted from net P&L; manual entry, completed-trade CSV import, trade detail, CSV export and JSON archive. Engine test asserts the combined deduction. Execution-level imports currently carry fees only |
 | Currency conversion | Built, Tested | `fxRate` applied and stored |
 | Imported vs calculated figures | Built | `brokerPnl` shown beside computed P&L with difference |
 | Never guess missing data | Built | Unknown instruments rejected with an actionable error |
@@ -122,7 +122,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Mandatory admin MFA | Built, Tested | Admin layout and admin server actions redirect to enrolment until TOTP is enabled; browser test signs in with a generated code |
 | Entitlement enforcement server-side | Built, Tested | `requireWriteAccess` on every mutation |
 | Read-only after expiry, export always | Built, Tested | Entitlement tests |
-| Account deletion and export | Built | Type-email confirmation, CSV export |
+| Account deletion and export | Built, Tested | Type-email confirmation; complete JSON archive and trade CSV, including read-only accounts (`tests/export.test.ts`) |
 
 ## 10. Administration
 
@@ -133,7 +133,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Customer management, suspension, feature flags | Built | Audit-logged |
 | Storage, runtime health, security events, audit log | Built | `/admin/ops` |
 | Maintenance mode | Built | Banner + admin toggle; does not lock accounts |
-| No access to customer trade content | Built by omission | Admin queries never select trade, note, strategy or image rows |
+| No access to customer trade content | Built, Tested | Admin queries never select trade, note, strategy or image rows; the private file route no longer has an admin bypass, and tenant tests prove owner-only reads |
 | Audited support access | Not built | No impersonation tool exists |
 
 ## 11. Deployment and operations
@@ -144,7 +144,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Migrations and rollback | Built | `scripts/migrate.ts`; rollback procedure documented |
 | Encrypted off-server backups | Built (untested) | `infrastructure/backups/backup.sh`; needs a real target |
 | Health checks | Built | `/api/health` |
-| CI: install, typecheck, test, build | Built (not yet run on GitHub) | `.github/workflows/ci.yml` |
+| CI: install, typecheck, test, build, browser suite | Built, Tested | GitHub run `46192012990` at `4ea1061`: both jobs green, 17 browser tests passed |
 | Staging then approved production deploy | Built (not run) | `.github/workflows/deploy.yml`, manual approval |
 | Load testing | Not done | No capacity claim is made |
 

@@ -8,6 +8,7 @@ import {
   systemHealth,
 } from '@/lib/services/admin';
 import { formatDateTime, relativeTime } from '@/lib/utils';
+import { requireAdmin } from '@/lib/auth/session';
 import { toggleMaintenanceAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,7 @@ export default async function AdminOpsPage({
 }: {
   searchParams: Promise<{ maintenance?: string }>;
 }) {
+  await requireAdmin();
   const params = await searchParams;
   const [health, maintenance, security, audit, billing] = await Promise.all([
     systemHealth(),

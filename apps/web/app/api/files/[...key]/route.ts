@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
   if (!user) return new NextResponse('Sign in required.', { status: 401 });
 
   const ownerSegment = key.split('/')[0];
-  if (ownerSegment !== user.id && user.role !== 'admin') {
+  if (ownerSegment !== user.id) {
     return new NextResponse('Not found.', { status: 404 });
   }
 

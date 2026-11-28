@@ -97,7 +97,7 @@ Notable choices:
   (`evaluateEntitlement`): active while the paid period is valid, read-only after it
   ends, suspended when the owner blocks writes. Records are never deleted on cancel.
 - Without Stripe keys the app is in fixture mode. Test activation writes
-  `provider='fixture'` and is refused in production unless `ALLOW_FIXTURE_BILLING=1`.
+  `provider='fixture'` and is hard-refused in production, with no override.
 
 ## Rendering and performance
 

@@ -36,6 +36,14 @@ export async function requireUser(nextPath = '/dashboard') {
   return user;
 }
 
+export async function requireAdmin(nextPath = '/admin') {
+  const user = await requireUser(nextPath);
+  if (user.role !== 'admin') redirect('/dashboard');
+  // Mandatory second factor: the owner console never renders without TOTP.
+  if (!user.mfaEnabled) redirect('/settings?section=security&mfa=required');
+  return user;
+}
+
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

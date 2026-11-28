@@ -131,6 +131,18 @@ export function TradeForm({
           <Input id="fees" name="fees" type="number" step="any" min="0" defaultValue={trade?.fees ?? 0} disabled={readOnly} />
         </Field>
 
+        <Field label="Financing" htmlFor="financing" hint={"cost, " + currency}>
+          <Input id="financing" name="financing" type="number" step="any" min="0" defaultValue={trade?.financing ?? 0} disabled={readOnly} />
+        </Field>
+
+        <Field label="Swap" htmlFor="swap" hint={"cost, " + currency}>
+          <Input id="swap" name="swap" type="number" step="any" min="0" defaultValue={trade?.swap ?? 0} disabled={readOnly} />
+        </Field>
+
+        <Field label="Funding" htmlFor="funding" hint={"cost, " + currency}>
+          <Input id="funding" name="funding" type="number" step="any" min="0" defaultValue={trade?.funding ?? 0} disabled={readOnly} />
+        </Field>
+
         <Field label="FX rate" htmlFor="fxRate" hint="1 for same currency">
           <Input id="fxRate" name="fxRate" type="number" step="any" min="0" defaultValue={trade?.fxRate ?? 1} disabled={readOnly} />
         </Field>

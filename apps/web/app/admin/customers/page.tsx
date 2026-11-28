@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge, Button, Card, Input, Notice } from '@/components/ui';
 import { listCustomers } from '@/lib/services/admin';
-import { requireUser } from '@/lib/auth/session';
+import { requireAdmin } from '@/lib/auth/session';
 import { formatDate, money } from '@/lib/utils';
 import { suspendCustomerAction, toggleFeatureFlagAction } from '../actions';
 
@@ -14,7 +14,7 @@ export default async function AdminCustomersPage({
 }: {
   searchParams: Promise<{ q?: string; updated?: string; error?: string }>;
 }) {
-  const admin = await requireUser();
+  const admin = await requireAdmin();
   const params = await searchParams;
   const customers = await listCustomers(params.q);
 

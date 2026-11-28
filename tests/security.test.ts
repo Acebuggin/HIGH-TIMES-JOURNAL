@@ -4,6 +4,7 @@ import { checkPasswordStrength, hashPassword, verifyPassword } from '@/lib/auth/
 import { verifyStripeSignature } from '@/lib/billing/stripe';
 import { detectImageType, signedFileUrl, verifyFileSignature } from '@/lib/storage';
 import { evaluateEntitlement } from '@/lib/entitlement';
+import { fixtureBillingAllowed } from '@/lib/billing/service';
 import { computeTradeMetrics, INSTRUMENTS } from '@htt/engine';
 import {
   base32Decode,
@@ -112,6 +113,18 @@ describe('upload validation', () => {
   it('rejects HTML renamed to .png', () => {
     const html = Buffer.from('<html><script>alert(1)</script></html>');
     expect(detectImageType(html)).toBeNull();
+  });
+});
+
+describe('fixture billing gate', () => {
+  it('is hard-disabled in production even when Stripe is not configured', () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(fixtureBillingAllowed()).toBe(false);
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
   });
 });
 
