@@ -7,6 +7,7 @@ import {
   HardDrive,
   Info,
   Plus,
+  Power,
   RefreshCcw,
   Save,
   ShieldAlert,
@@ -67,6 +68,8 @@ export function Settings() {
   const [wipeOpen, setWipeOpen] = React.useState(false);
   const [wipeText, setWipeText] = React.useState('');
   const [restoreConfirm, setRestoreConfirm] = React.useState(false);
+  const [uninstallOpen, setUninstallOpen] = React.useState(false);
+  const canUninstall = bootstrap?.platform === 'win32';
 
   React.useEffect(() => {
     setDraft(settings);
@@ -185,8 +188,8 @@ export function Settings() {
   return (
     <div className="page-enter">
       <PageHeader
-        title="Control Panel"
-        subtitle="Preferences, instrument specifications, local data and manual updates."
+        title="Settings"
+        subtitle="Preferences, instrument specifications, local data and installation controls."
         actions={
           <>
             <Button variant="ghost" size="sm" onClick={() => setDraft(settings)} disabled={!dirty || saving}>
@@ -493,7 +496,7 @@ export function Settings() {
             <div className="space-y-2 px-4 py-4 text-[10.5px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#A1A1AA]">Application</span>
-                <span className="text-[#F8FAFC]">HIGH TIMES TRADINGS</span>
+                <span className="text-[#F8FAFC]">HIGH TIMES TRADINGS JOURNAL</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#A1A1AA]">Version</span>
@@ -522,11 +525,39 @@ export function Settings() {
                   <Info className="h-3 w-3" /> Manual updates
                 </p>
                 <p className="mt-1 text-[9.5px] leading-relaxed text-[#617790]">
-                  Close HTT, run the newer installer and reopen. Windows upgrades the existing installation in place;
-                  macOS replaces the app in Applications. Your journal lives in the per-user data folder and is
+                  Close the app, run the newer installer and reopen. Windows upgrades the existing installation in
+                  place; macOS replaces the app in Applications. Your journal lives in the per-user data folder and is
                   preserved across upgrades. There is no automatic updater and no connection is required.
                 </p>
               </div>
+            </div>
+          </Panel>
+
+          <Panel className="border-[#3a2328]">
+            <PanelHeader title="Uninstall" subtitle="Remove this Windows installation" />
+            <div className="space-y-2.5 px-4 py-4">
+              <div className="flex items-start gap-2">
+                <Power className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f87171]" />
+                <p className="text-[10px] leading-relaxed text-[#b28f92]">
+                  Removes the app and its shortcuts. Journal data, screenshots and backups stay in the local data
+                  folder unless you delete them separately.
+                </p>
+              </div>
+              <Button
+                variant="danger"
+                size="sm"
+                className="w-full"
+                disabled={!canUninstall}
+                onClick={() => setUninstallOpen(true)}
+              >
+                <Power className="h-3 w-3" /> Uninstall app
+              </Button>
+              {!canUninstall ? (
+                <p className="text-[9.5px] leading-relaxed text-[#71717A]">
+                  Uninstall is available in the installed Windows app.
+                  {isDemo ? ' This is the browser preview.' : ' On macOS, drag the app to Trash.'}
+                </p>
+              ) : null}
             </div>
           </Panel>
         </div>
@@ -651,10 +682,38 @@ export function Settings() {
         open={restoreConfirm}
         onOpenChange={setRestoreConfirm}
         title="Restore a journal backup?"
-        description="Choose a backup folder next. HTT validates the database, saves a safety backup of the current journal, then replaces the local data and attachments."
+        description="Choose a backup folder next. HIGH TIMES TRADINGS JOURNAL validates the database, saves a safety backup of the current journal, then replaces the local data and attachments."
         confirmLabel="Choose backup"
         tone="primary"
         onConfirm={restoreBackup}
+      />
+
+      <ConfirmDialog
+        open={uninstallOpen}
+        onOpenChange={setUninstallOpen}
+        title="Uninstall HIGH TIMES TRADINGS JOURNAL?"
+        description="The app will close, then the Windows uninstaller removes the program files and shortcuts. Your journal data, screenshots and backups stay in the local data folder unless you delete them separately under Local data."
+        confirmLabel="Uninstall app"
+        onConfirm={async () => {
+          try {
+            const result = await api.uninstallApp();
+            if (!result.ok) {
+              toast({
+                title: 'Uninstall not started',
+                description: result.error ?? 'The uninstaller could not be opened.',
+                tone: 'error',
+              });
+              return;
+            }
+            toast({
+              title: 'Uninstalling',
+              description: 'The app will close now. Journal data remains in Local data.',
+              tone: 'success',
+            });
+          } catch (error) {
+            toast({ title: 'Could not uninstall', description: friendlyError(error), tone: 'error' });
+          }
+        }}
       />
 
       <Dialog open={wipeOpen} onOpenChange={(open) => { setWipeOpen(open); if (!open) setWipeText(''); }}>

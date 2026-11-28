@@ -31,11 +31,11 @@ function Splash() {
           <div className="absolute inset-0 rounded-[16px] bg-accent/20 blur-2xl" />
           <Monogram size={58} className="relative" />
         </div>
-        <h1 className="mt-4 text-[13px] font-semibold tracking-[0.18em] text-ink">HIGH TIMES TRADINGS</h1>
-        <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-faint">
-          Professional Futures Journal
-        </p>
-        <div className="mt-6 h-[3px] w-36 overflow-hidden rounded-full bg-[#1A2130]">
+        <h1 className="mt-4 text-center text-[13px] font-semibold tracking-[0.12em] text-ink">
+          HIGH TIMES TRADINGS <span className="text-accent-soft">JOURNAL</span>
+        </h1>
+        <p className="mt-1 text-[11px] tracking-[0.01em] text-faint">Professional futures journal</p>
+        <div className="mt-6 h-[3px] w-36 overflow-hidden rounded-full bg-[#171C27]">
           <div className="h-full w-1/3 animate-[shimmer_1.2s_ease_infinite] rounded-full bg-accent" />
         </div>
         <p className="mt-3 text-[10px] text-faint">Opening local journal…</p>
@@ -108,7 +108,7 @@ export default function App() {
     return (
       <div className="app-bg flex h-screen items-center justify-center px-6">
         <div className="panel max-w-[480px] px-8 py-8 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#2A1416] text-[#f87171]">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#241417] text-neg">
             <AlertTriangle className="h-4 w-4" />
           </div>
           <h1 className="text-[15px] font-semibold text-ink">The journal could not open</h1>
@@ -145,10 +145,10 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <main id="page-scroll" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1560px] px-5 py-6 sm:px-6 xl:px-8">
+          <div className="mx-auto w-full max-w-[1600px] px-6 py-7 sm:px-7 xl:px-9">
             <Page />
-            <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pb-4 pt-4 text-[9.5px] text-faint">
-              <span>HIGH TIMES TRADINGS · Track your trades. Master your edge.</span>
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pb-5 pt-5 text-[10px] text-faint">
+              <span>HIGH TIMES TRADINGS JOURNAL · Track your trades. Master your edge.</span>
               <span className="num">
                 Local-first · {bootstrap.accounts.length} accounts · {bootstrap.tradeCount} trades · v
                 {bootstrap.appVersion}

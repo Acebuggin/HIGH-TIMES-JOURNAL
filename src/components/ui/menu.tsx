@@ -15,7 +15,7 @@ export const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'z-[70] min-w-[190px] overflow-hidden rounded-[9px] border border-[#3A4354] bg-[#131722] p-1 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)]',
+        'z-[70] min-w-[190px] overflow-hidden rounded-[11px] border border-[#2B3240] bg-[#10131A] p-1 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.92)]',
         className
       )}
       {...props}
@@ -31,8 +31,8 @@ export const DropdownMenuItem = React.forwardRef<
   <DropdownPrimitive.Item
     ref={ref}
     className={cn(
-      'flex h-8 cursor-default select-none items-center gap-2 rounded-[6px] px-2.5 text-[12.5px] text-[#c9d6e6] outline-none transition-colors data-[highlighted]:bg-[#1A2130] data-[highlighted]:text-ink',
-      destructive && 'text-[#f87171] data-[highlighted]:bg-[#2A1416] data-[highlighted]:text-[#F87171]',
+      'flex h-8 cursor-default select-none items-center gap-2 rounded-[7px] px-2.5 text-[12.5px] text-[#C9D2DE] outline-none transition-colors data-[highlighted]:bg-[#171C27] data-[highlighted]:text-ink',
+      destructive && 'text-neg data-[highlighted]:bg-[#241417] data-[highlighted]:text-[#FF9AA2]',
       className
     )}
     {...props}
@@ -52,7 +52,7 @@ export const DropdownMenuLabel = ({
   ...props
 }: React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Label>) => (
   <DropdownPrimitive.Label
-    className={cn('px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-faint', className)}
+    className={cn('px-2.5 py-1.5 text-[10.5px] font-medium tracking-[0.01em] text-faint', className)}
     {...props}
   />
 );
@@ -71,7 +71,7 @@ export const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'z-[70] rounded-[10px] border border-[#3A4354] bg-[#131722] p-3 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.9)] outline-none',
+        'z-[70] rounded-[12px] border border-[#2B3240] bg-[#10131A] p-3 shadow-[0_32px_76px_-26px_rgba(0,0,0,0.94)] outline-none',
         className
       )}
       {...props}

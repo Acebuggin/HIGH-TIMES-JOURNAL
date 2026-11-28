@@ -12,6 +12,7 @@ import {
 } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { JournalDatabase, loadSql } from './database';
 import { JournalRepo, type DataPaths } from './repo';
@@ -35,8 +36,12 @@ protocol.registerSchemesAsPrivileged([
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 const devOrigin = process.env.VITE_DEV_SERVER_URL ? new URL(process.env.VITE_DEV_SERVER_URL).origin : '';
+// Keep the established data directory so journals survive the public brand rename.
+const journalDataDir = path.join(app.getPath('appData'), 'HIGH TIMES TRADINGS');
 if (process.env.HTT_SMOKE_TEST && process.env.HTT_SMOKE_DIR) {
   app.setPath('userData', path.resolve(process.env.HTT_SMOKE_DIR));
+} else {
+  app.setPath('userData', journalDataDir);
 }
 let mainWindow: BrowserWindow | null = null;
 let repo: JournalRepo | null = null;
@@ -75,7 +80,7 @@ async function openJournal(): Promise<void> {
       }
       dialog.showErrorBox(
         'Journal database needs recovery',
-        `HIGH TIMES TRADINGS could not open your journal database. The original file has been preserved at:\n\n${quarantined}\n\nA clean journal was created. Restore a backup from Control Panel → Data to recover your history.`
+        `HIGH TIMES TRADINGS JOURNAL could not open your journal database. The original file has been preserved at:\n\n${quarantined}\n\nA clean journal was created. Restore a backup from Settings → Local data to recover your history.`
       );
     }
     db = await JournalDatabase.open(paths.dbFile, wasmPath);
@@ -100,6 +105,11 @@ function handle(channel: string, fn: Handler): void {
 }
 
 function registerIpc(): void {
+  ipcMain.handle('app:uninstall', (event) => {
+    if (!trusted(event)) throw new Error('Blocked untrusted IPC sender.');
+    return uninstallApplication();
+  });
+
   handle('journal:bootstrap', () => ({
     settings: repo!.getSettings(),
     accounts: repo!.listAccounts(),
@@ -278,13 +288,138 @@ function send(action: string): void {
   mainWindow?.webContents.send('menu:action', action);
 }
 
+function locateWindowsUninstaller(): string | null {
+  const installDir = path.dirname(app.getPath('exe'));
+  const preferred = path.join(installDir, `Uninstall ${app.getName()}.exe`);
+  if (fs.existsSync(preferred)) return preferred;
+  try {
+    const fallback = fs
+      .readdirSync(installDir)
+      .find((entry) => /^uninstall .+\.exe$/i.test(entry));
+    return fallback ? path.join(installDir, fallback) : null;
+  } catch {
+    return null;
+  }
+}
+
+function psQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function scheduleWindowsUninstall(uninstaller: string): boolean {
+  const installDir = path.dirname(uninstaller);
+  const appImage = path.basename(app.getPath('exe'));
+  const desktopShortcut = path.join(app.getPath('desktop'), 'HIGH TIMES TRADINGS JOURNAL.lnk');
+  const startMenuShortcut = path.join(
+    app.getPath('appData'),
+    'Microsoft',
+    'Windows',
+    'Start Menu',
+    'Programs',
+    'HIGH TIMES TRADINGS JOURNAL.lnk'
+  );
+  const scriptPath = path.join(app.getPath('temp'), `htt-uninstall-${process.pid}.cmd`);
+  const script = [
+    '@echo off',
+    'setlocal',
+    `set "appPid=${process.pid}"`,
+    'ping -n 3 127.0.0.1 >nul',
+    'taskkill /PID %appPid% /F >nul 2>&1',
+    `taskkill /IM "${appImage}" /F >nul 2>&1`,
+    'set /a tries=0',
+    ':wait_for_exit',
+    'tasklist /FI "PID eq %appPid%" /NH | findstr /C:"%appPid%" >nul',
+    'if errorlevel 1 goto app_exited',
+    'ping -n 2 127.0.0.1 >nul',
+    'set /a tries+=1',
+    'if %tries% lss 5 goto wait_for_exit',
+    ':app_exited',
+    'ping -n 3 127.0.0.1 >nul',
+    `start "" /wait "${uninstaller}" /S`,
+    'ping -n 3 127.0.0.1 >nul',
+    'set /a cleanupTries=0',
+    ':cleanup_install',
+    `if not exist "${installDir}" goto cleanup_done`,
+    `rd /s /q "${installDir}" >nul 2>&1`,
+    'ping -n 2 127.0.0.1 >nul',
+    'set /a cleanupTries+=1',
+    'if %cleanupTries% lss 20 goto cleanup_install',
+    ':cleanup_done',
+    `del /f /q "${desktopShortcut}" >nul 2>&1`,
+    `del /f /q "${startMenuShortcut}" >nul 2>&1`,
+    'del /f /q "%~f0" >nul 2>&1',
+  ].join('\r\n');
+
+  try {
+    fs.writeFileSync(scriptPath, script, 'utf8');
+    const powershell = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
+    // Electron terminates its own child processes. WMI creates the helper outside that
+    // job so it can wait for the app to exit, then run NSIS and clean up leftovers.
+    const wmiCommand = [
+      `$result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine = ${psQuote(
+        `cmd.exe /d /c "${scriptPath}"`
+      )}}`,
+      'if ($result.ReturnValue -ne 0) { exit 1 }',
+    ].join('; ');
+    const encoded = Buffer.from(wmiCommand, 'utf16le').toString('base64');
+    const result = spawnSync(
+      powershell,
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { stdio: 'ignore', windowsHide: true, timeout: 15_000 }
+    );
+    if (result.error || result.status !== 0) {
+      fs.rmSync(scriptPath, { force: true });
+      console.error('Uninstall helper could not be created', result.error ?? result.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    fs.rmSync(scriptPath, { force: true });
+    console.error('Could not schedule the uninstaller', error);
+    return false;
+  }
+}
+
+function uninstallApplication(): { ok: boolean; error?: string } {
+  if (!app.isPackaged) {
+    return { ok: false, error: 'Uninstall is available in the installed desktop app.' };
+  }
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'The in-app uninstaller is available in the Windows app.' };
+  }
+
+  const uninstaller = locateWindowsUninstaller();
+  if (!uninstaller) {
+    return {
+      ok: false,
+      error: 'The Windows uninstaller was not found. Reinstall the app, then try again.',
+    };
+  }
+  try {
+    repo?.db.persist();
+  } catch {
+    /* best-effort persistence before the forced exit */
+  }
+  if (!scheduleWindowsUninstall(uninstaller)) {
+    return { ok: false, error: 'The uninstaller could not be started. Close the app and try again.' };
+  }
+
+  return { ok: true };
+}
+
 function buildMenu(): void {
   const isMac = process.platform === 'darwin';
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac
       ? [
           {
-            label: 'HIGH TIMES TRADINGS',
+            label: 'HIGH TIMES TRADINGS JOURNAL',
             submenu: [
               { role: 'about' as const },
               { type: 'separator' as const },
@@ -340,7 +475,7 @@ function buildMenu(): void {
     {
       label: 'Help',
       submenu: [
-        { label: 'About HIGH TIMES TRADINGS', click: () => send('about') },
+        { label: 'About HIGH TIMES TRADINGS JOURNAL', click: () => send('about') },
         { label: 'Open Data Folder', click: () => paths && shell.openPath(paths.dataDir) },
       ],
     },
@@ -374,9 +509,7 @@ function applyCsp(): void {
 }
 
 function createWindow(): void {
-  const icon = app.isPackaged
-    ? path.join(process.resourcesPath, 'icon.png')
-    : path.join(app.getAppPath(), 'build', 'icon.png');
+  const icon = app.isPackaged ? undefined : path.join(app.getAppPath(), 'build', 'icon.png');
 
   mainWindow = new BrowserWindow({
     width: 1500,
@@ -385,8 +518,8 @@ function createWindow(): void {
     minHeight: 720,
     show: false,
     backgroundColor: '#070B12',
-    title: 'HIGH TIMES TRADINGS',
-    icon: fs.existsSync(icon) ? icon : undefined,
+    title: 'HIGH TIMES TRADINGS JOURNAL',
+    icon,
     autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

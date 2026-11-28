@@ -589,6 +589,13 @@ export function createDemoApi(): JournalApi {
       persist();
     },
 
+    async uninstallApp() {
+      return {
+        ok: false,
+        error: 'Uninstall is available in the installed desktop app, not the browser preview.',
+      };
+    },
+
     onMenuAction() {
       return () => undefined;
     },

@@ -42,7 +42,6 @@ app.whenReady().then(async () => {
 
   const source = nativeImage.createFromBuffer(png);
   const icon256 = source.resize({ width: 256, height: 256, quality: 'best' }).toPNG();
-  fs.writeFileSync(path.join(build, 'icon-256.png'), icon256);
 
   const header = Buffer.alloc(6);
   header.writeUInt16LE(0, 0);

@@ -20,10 +20,10 @@ export function Tooltip({
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-[80] max-w-[260px] rounded-[7px] border border-[#2b3d57] bg-[#0d1727] px-2.5 py-1.5 text-[11.5px] leading-snug text-[#d7e3f1] shadow-xl"
+          className="z-[80] max-w-[260px] rounded-[8px] border border-[#2B3240] bg-[#0C0F15] px-2.5 py-1.5 text-[11.5px] leading-snug text-[#DCE3ED] shadow-xl"
         >
           {content}
-          <TooltipPrimitive.Arrow className="fill-[#2b3d57]" />
+          <TooltipPrimitive.Arrow className="fill-[#2B3240]" />
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
@@ -35,7 +35,7 @@ export function InfoHint({ text, className }: { text: string; className?: string
     <Tooltip content={text}>
       <span
         className={cn(
-          'inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-[#3A4354] text-[9px] font-semibold text-faint',
+          'inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-[#343B49] text-[9px] font-semibold text-faint',
           className
         )}
       >

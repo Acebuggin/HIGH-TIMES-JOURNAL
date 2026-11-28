@@ -5,26 +5,26 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[8px] text-[12.5px] font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas select-none',
+  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[9px] text-[12.5px] font-medium tracking-[-0.006em] transition-all duration-150 disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas',
   {
     variants: {
       variant: {
         primary:
-          'bg-accent text-white shadow-none hover:bg-[#2F6FE0] active:bg-[#2563EB]',
+          'bg-accent-strong text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-[#3A6AF0] active:bg-[#2A54CF]',
         secondary:
-          'border border-line bg-panel text-ink hover:border-[#3A4354] hover:bg-[#1A2130] active:bg-[#161C28]',
-        ghost: 'text-muted hover:bg-[#1A2130] hover:text-ink',
-        subtle: 'bg-[#1A2130] text-ink hover:bg-[#222A3A] border border-transparent',
-        danger: 'bg-[#2A1416] text-neg border border-[#4A2229] hover:bg-[#351A1D] hover:text-[#F87171]',
-        outline: 'border border-line bg-transparent text-ink hover:bg-[#1A2130]',
+          'border border-line bg-white/[0.02] text-ink hover:border-[#3A414E] hover:bg-[#171C27] active:bg-[#141821]',
+        ghost: 'text-muted hover:bg-[#171C27] hover:text-ink',
+        subtle: 'border border-transparent bg-[#171C27] text-ink hover:bg-[#202633]',
+        danger: 'border border-[#432229] bg-[#241417] text-neg hover:bg-[#30191D] hover:text-[#FF9AA2]',
+        outline: 'border border-line bg-transparent text-ink hover:bg-[#171C27]',
         link: 'text-accent-soft underline-offset-4 hover:underline p-0 h-auto',
       },
       size: {
-        sm: 'h-7 px-2.5 text-[11.5px] rounded-[7px]',
+        sm: 'h-7 rounded-[8px] px-2.5 text-[11.5px]',
         md: 'h-9 px-3.5',
         lg: 'h-10 px-4 text-[13px]',
         icon: 'h-8 w-8',
-        'icon-sm': 'h-7 w-7 rounded-[7px]',
+        'icon-sm': 'h-7 w-7 rounded-[8px]',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },

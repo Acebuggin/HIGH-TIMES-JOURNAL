@@ -506,7 +506,7 @@ export function buildImportPreview(
           return;
         }
         if (!instrument) {
-          issues.push({ file: file.name, row: rowNumber, message: `Unknown instrument "${rawSymbol}". Add its specification in Control Panel → Instruments.`, severity: 'error' });
+          issues.push({ file: file.name, row: rowNumber, message: `Unknown instrument "${rawSymbol}". Add its specification in Settings → Instruments.`, severity: 'error' });
           skipped++;
           return;
         }
@@ -562,7 +562,7 @@ export function buildImportPreview(
         return;
       }
       if (!instrument) {
-        issues.push({ file: file.name, row: rowNumber, message: `Unknown instrument "${rawSymbol}". Add its specification in Control Panel → Instruments.`, severity: 'error' });
+        issues.push({ file: file.name, row: rowNumber, message: `Unknown instrument "${rawSymbol}". Add its specification in Settings → Instruments.`, severity: 'error' });
         skipped++;
         return;
       }

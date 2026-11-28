@@ -18,7 +18,7 @@ const PAGES = [
   ['review', 'Review Room'],
   ['vault', 'Trade Vault'],
   ['import', 'Import Center'],
-  ['settings', 'Control Panel'],
+  ['settings', 'Settings'],
 ];
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

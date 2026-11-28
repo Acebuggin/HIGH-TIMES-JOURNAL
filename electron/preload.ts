@@ -40,6 +40,7 @@ const api = {
   restoreBackup: () => invoke('backup:restore'),
   dbInfo: () => invoke('db:info'),
   wipeData: () => invoke('db:wipe'),
+  uninstallApp: () => invoke('app:uninstall'),
   onMenuAction: (cb: (action: string) => void) => {
     const listener = (_event: unknown, action: string) => cb(action);
     ipcRenderer.on('menu:action', listener);

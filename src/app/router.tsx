@@ -58,5 +58,5 @@ export const NAV_ITEMS = [
   { key: 'review', label: 'Review Room', icon: 'eye' },
   { key: 'vault', label: 'Trade Vault', icon: 'image' },
   { key: 'import', label: 'Import Center', icon: 'upload' },
-  { key: 'settings', label: 'Control Panel', icon: 'settings' },
+  { key: 'settings', label: 'Settings', icon: 'settings' },
 ] as const;

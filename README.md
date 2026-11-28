@@ -1,16 +1,17 @@
-# HIGH TIMES TRADINGS
+# HIGH TIMES TRADINGS JOURNAL
 
 A local-first futures trading journal and performance terminal for Windows and macOS.
 
-HIGH TIMES TRADINGS (HTT) runs entirely on your machine: the journal database, chart screenshots,
+HIGH TIMES TRADINGS JOURNAL (HTT) runs entirely on your machine: the journal database, chart screenshots,
 imports and backups never leave the device. No HTT login, subscription or cloud service is required.
 
 ## What is included
 
 - **Command Center** — account-scoped P&L, win rate, profit factor, drawdown, equity curve, session
   pulse, daily P&L, R distribution, instrument performance and recent activity.
-- **Trading Calendar** — month grid grouped by trading day in your display timezone, daily P&L,
-  trade counts, screenshots and review indicators, plus a monthly summary rail.
+- **Trading Calendar** — an eight-column month grid grouped by trading day in your display
+  timezone: larger day cells, daily P&L, trade counts, screenshots, review indicators, weekly
+  totals, month summary and review coverage.
 - **Trade Ledger** — sortable, filterable, paginated TanStack table with saved column visibility,
   multi-select actions, review marking, CSV export and keyboard-friendly controls.
 - **Performance Lab** — edge broken down by instrument, weekday, hour, session, strategy, direction,
@@ -28,8 +29,9 @@ imports and backups never leave the device. No HTT login, subscription or cloud 
   full-text tags and a zoom/pan lightbox.
 - **Import Center** — CSV import for completed trades and executions with header mapping,
   duplicate detection, invalid-row reporting, preview totals, batch commit and undo.
-- **Control Panel** — identity, timezone, currency, date format, week start, session start/end,
-  instrument specifications, local data tools, manual installer updates and a danger zone.
+- **Settings** — identity, timezone, currency, date format, week start, session start/end,
+  instrument specifications, local data tools, manual installer updates, a danger zone and an
+  in-app uninstall action.
 
 ## Futures coverage
 
@@ -56,6 +58,7 @@ npm run dev        # Electron + Vite on 127.0.0.1:5180
 npm run dev:web    # browser preview with a local demo journal
 npm test           # engine tests
 npm run typecheck  # TypeScript
+npm run test:uninstall  # Windows installed-app uninstall regression test
 ```
 
 The browser preview is a fully functional demo backed by `localStorage`. The desktop application
@@ -65,19 +68,30 @@ folder.
 ## Build installers
 
 ```bash
-npm run dist:win   # Windows NSIS installer (x64)
+npm run dist:win   # Windows NSIS installers (x64 + ARM64)
 npm run dist:mac   # macOS DMG (x64 + arm64; must be built on macOS)
 ```
 
-Outputs are written to `release/`. Windows builds produce an assisted NSIS installer with a
-desktop shortcut, Start Menu entry and user-selectable install directory. The installer for this
-revision is `release/HIGH-TIMES-TRADINGS-Setup-1.0.1-x64.exe`. It is unsigned, so Windows
-SmartScreen may ask for confirmation on first run.
+Outputs are written to `release/`. Windows builds produce assisted NSIS installers with a
+desktop shortcut, Start Menu entry and user-selectable install directory. The current Windows
+installer set supports x64 and ARM64, including a combined installer; downloadable copies and
+checksums are kept in `installers/`. They are unsigned, so Windows SmartScreen may ask for
+confirmation on first run. macOS Intel and Apple Silicon DMGs must be built on macOS; see
+`installers/README.md` for the platform matrix and `.github/workflows/macos-installers.yml`
+for the manual GitHub Actions build.
+
+Current Windows downloads:
+
+- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1.exe` — combined x64/ARM64
+- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1-x64.exe` — x64
+- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1-arm64.exe` — ARM64
 
 ## Local data and safety
 
 - Journal database: `%APPDATA%/HIGH TIMES TRADINGS/journal.db` on Windows,
-  `~/Library/Application Support/HIGH TIMES TRADINGS/journal.db` on macOS.
+  `~/Library/Application Support/HIGH TIMES TRADINGS/journal.db` on macOS. The internal folder
+  name is intentionally retained so journals survive the public brand rename; the app displays
+  **HIGH TIMES TRADINGS JOURNAL**.
 - Screenshots: original files and generated thumbnails under the same `userData` folder.
 - Backups contain the SQLite database **and** every original screenshot. Restore validates the
   archive, creates a safety backup of the current journal, then replaces the data.
@@ -98,14 +112,30 @@ Verified on this Windows host:
 - Packaged Windows build — the unpacked installer payload boots with the bundled sql.js WASM,
   seeds accounts and instruments, saves a trade through IPC, verifies the computed net P&L and
   deletes it (exit 0).
-- All ten pages render without console errors in a Chromium render pass; day review and the Add
-  Trade dialog were exercised.
+- Actual x64 NSIS installer — silent install to a fresh directory exited 0; the installed app
+  launched against a fresh journal profile and reported 1 account, 12 instruments and 0 trades;
+  the uninstaller was present. See `installers/README.md` for the full result.
+- Automated installed-app uninstall — `npm run test:uninstall` installs the shipped x64
+  installer into a disposable directory, launches the real app with an isolated smoke profile,
+  clicks Settings → Uninstall app and confirms the dialog, then verifies process exit, install
+  directory removal, shortcut/helper cleanup, and preservation of the 106,496-byte journal. The
+  test passed against the shipped artifact and twice against the same hardened build before
+  copying.
+
+  The original manual Settings-panel test also verified the button and dialog against an
+  installed build; the real `%APPDATA%\HIGH TIMES TRADINGS\journal.db` (106,496 bytes) remained
+  intact with attachments and backups.
+- The redesigned calendar rendered at 1500×940 in the local Chromium preview with no
+  post-reload console errors.
 
 Not verified on this host:
 
-- macOS build, signing, notarization and installed-app testing (requires macOS).
-- Running the NSIS installer itself on a clean machine, uninstall and in-place upgrade behavior,
-  and SmartScreen/code-signing (the installer is unsigned).
+- macOS build, signing, notarization and installed-app testing (requires macOS; the Actions
+  workflow builds unsigned DMGs but must be run on GitHub before it can be verified).
+- In-place upgrade behavior. The uninstall flow and fresh launch are verified; in-place
+  upgrade is still untested.
+- Running the macOS Actions workflow (it is included locally but has not been pushed or run).
+- SmartScreen/code-signing (the installer is unsigned).
 - Native image paste/drag from the OS clipboard.
 - Individual certification of every broker's CSV export; the importer supports generic
 trade/execution headers and reports unmapped or invalid rows instead of guessing.

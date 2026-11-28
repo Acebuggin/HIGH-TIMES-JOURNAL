@@ -478,5 +478,6 @@ export interface JournalApi {
   restoreBackup(): Promise<{ ok: boolean; restored?: number; error?: string }>;
   dbInfo(): Promise<DatabaseInfo>;
   wipeData(): Promise<void>;
+  uninstallApp(): Promise<{ ok: boolean; error?: string }>;
   onMenuAction(cb: (action: string) => void): () => void;
 }

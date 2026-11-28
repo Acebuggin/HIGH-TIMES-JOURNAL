@@ -431,7 +431,7 @@ export class JournalRepo {
       (i) => i.symbol === input.symbol.toUpperCase().trim()
     );
     if (!instrument) {
-      throw new Error(`Unknown instrument "${input.symbol}". Add it in Control Panel → Instruments.`);
+      throw new Error(`Unknown instrument "${input.symbol}". Add it in Settings → Instruments.`);
     }
     if (!this.listAccounts().some((a) => a.id === input.accountId)) {
       throw new Error('Select a valid account before saving this trade.');
@@ -978,7 +978,7 @@ export class JournalRepo {
       path.join(dir, 'manifest.json'),
       JSON.stringify(
         {
-          product: 'HIGH TIMES TRADINGS',
+          product: 'HIGH TIMES TRADINGS JOURNAL',
           appVersion: process.env.npm_package_version ?? '1.0.0',
           createdAt: new Date().toISOString(),
           tradeCount: this.listTrades().length,

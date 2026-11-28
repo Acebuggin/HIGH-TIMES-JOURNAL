@@ -37,9 +37,9 @@ Commands were run from the project root on 2026-11-26.
 
 Previous packaging evidence carried into the tracker, not rerun in this queue:
 
-- `release/HIGH-TIMES-TRADINGS-Setup-1.0.1-x64.exe` - 125,910,219 bytes; SHA-256 `f7de93c3053c0dd4995331e86906f0761ebff33f99ad48cafb3580f66777a93a`.
-- Extracted payload EXE and installer metadata report `HIGH TIMES TRADINGS`, version `1.0.1`.
-- Packaged asar matches `release/win-unpacked/resources/app.asar`; packed renderer assets match `dist/`.
+- `installers/HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1-x64.exe` - 102,811,719 bytes; SHA-256 `b82708eab837689ec36b9abc34e4c8c28a529a7667ff2717c64441fe056d6f77`.
+- Extracted payload EXE and installer metadata report `HIGH TIMES TRADINGS JOURNAL`, version `1.0.1`.
+- Both Windows installers in `installers/` carry the current app.asar; packed renderer assets match `dist/`.
 - Packaged smoke test exited 0 with `[SMOKE_OK]`.
 
 ## Changes
@@ -85,9 +85,61 @@ No application source, dependency, build configuration, installer or data file w
 - Queue 04: recorded import -> manual trade -> screenshots -> calendar -> restart scenario.
 - Queue 05: independent reconciliation of dashboard and Performance Lab totals with multiple accounts.
 - Queue 06: 10,000-trade profiling, malformed-input tests and measured performance changes.
-- Queue 07: CI, Windows ARM64, checksums and compatibility documentation; macOS remains blocked.
+- Queue 07: macOS DMGs remain unbuilt and the macOS Actions workflow has not been pushed or run; Windows ARM64, checksums, actual install test and compatibility documentation are complete.
 - Queue 08: versioned migrations, pre-migration backup, downgrade guard and real upgrade rehearsal.
 - Queue 09: full acceptance run and delivery report before requesting publication approval.
+
+## Packaging simplification - branding/installer review
+
+The 1.0.1 Windows package was rebuilt after removing runtime `node_modules` from the payload:
+
+- `sql.js` is bundled into `dist-electron/main.cjs`; only `sql-wasm.wasm` ships as an extra resource.
+- `app.asar` is 2,008,471 bytes with the renderer, Electron bundles and `package.json`; it contains no `node_modules` and no browser demo chunk. SHA-256 `08d05623239b6a0c6cdab2ba61328071802e0f13ab2062293e28ff7a47c1f5d1`.
+- Each installer's unpacked payload is 2.7 MB of resources (2.0 MB asar, 673 KB WASM, `elevate.exe`); there is no `app.asar.unpacked` directory and no duplicate window icon.
+- Windows installers: combined x64/ARM64 `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1.exe` 200,741,075 bytes; x64 `...-x64.exe` 102,811,719 bytes; ARM64 `...-arm64.exe` 98,525,800 bytes. Downloadable copies and SHA-256 checksums are in `installers/`.
+- Both Windows payloads carry the same `app.asar`, byte-identical to the current `dist/` and `dist-electron/`; the packaged renderer contains the single-rail `w-[72px]` marker. The packaged x64 smoke test passed; ARM64 is payload-checked only on this x64 host.
+- NSIS shortcut and uninstall labels use the top-level `productName` through `${productName}`; the EXE metadata uses the same top-level fields.
+- EXE metadata: ProductName and CompanyName `HIGH TIMES TRADINGS JOURNAL`; FileVersion `1.0.1`; ProductVersion `1.0.1.0`; LegalCopyright `Copyright © 2026 HIGH TIMES TRADINGS JOURNAL`.
+- Actual x64 NSIS installer test on a fresh install directory and fresh journal profile: install exit 0; installed app launched; `[SMOKE_OK] {"accounts":1,"instruments":12,"trades":0,"netPnl":18.75,"points":4,"accountsAfter":true,"accountRoundTrip":true}`; uninstaller present. The in-app uninstall flow is verified separately below; in-place upgrade remains untested.
+- Packaged smoke test: exit 0, `[SMOKE_OK] {"accounts":1,"instruments":12,"trades":0,"netPnl":18.75,"points":4,"accountsAfter":true,"accountRoundTrip":true}`.
+- The earlier 125,910,219-byte installer and its `f7de93c3...` hash are superseded by this rebuild.
+
+## In-app uninstall verification (2026-11-26)
+
+The Settings uninstall flow was exercised on a fresh x64 NSIS install of a current-source test build:
+
+- The installed **Uninstall app** button and confirmation dialog opened.
+- The helper waited for the app, force-stopped it, and only then started the NSIS uninstaller.
+- The install directory was removed, desktop and Start Menu shortcuts were removed, and the temp helper was deleted.
+- `%APPDATA%\HIGH TIMES TRADINGS\journal.db` remained at 106,496 bytes; `attachments` and `backups` were still present, along with Electron cache/state files.
+- The app process no longer ran after cleanup.
+
+Implementation detail: Electron's child helper was terminated with the app on exit, so the helper is now created through WMI outside the app's process job. The helper runs NSIS silently, waits for it, then removes any files or shortcuts NSIS leaves behind.
+
+`installers/` was rebuilt from the current source after this helper change. The shipped x64 installer passed the automated installed-button uninstall check; ARM64 remains payload-checked only on this x64 host.
+
+## Automated uninstall regression and helper hardening (2026-11-26)
+
+Added `scripts/test-installed-uninstall.mjs` and `npm run test:uninstall`. The test installs the shipped x64 installer into a disposable directory, launches the real app with `HTT_SMOKE_TEST`/`HTT_SMOKE_DIR` so the user's journal is untouched, clicks Settings -> Uninstall app, accepts the dialog, and verifies:
+
+- app process exit;
+- install directory, desktop shortcut, Start Menu shortcut and helper script cleanup;
+- an intact 106,496-byte journal in the disposable profile;
+- no demo trades.
+
+The first run exposed a Windows file-lock timing issue: NSIS sometimes left the main executable behind when cleanup ran immediately. The helper now retries install-directory removal for up to 20 attempts and the test waits for cleanup. The test passed twice against the hardened build and once against the shipped x64 artifact.
+
+Other helper hardening:
+
+- The app image name is derived from `app.getPath('exe')` instead of a hardcoded taskkill name.
+- WMI process creation is checked with `spawnSync`; a failed WMI create removes the helper and returns an error to the Settings UI instead of leaving a silent no-op.
+- Shortcut cleanup uses Electron's actual desktop and appData paths.
+
+Latest final Windows checksums:
+
+- x64: `b82708eab837689ec36b9abc34e4c8c28a529a7667ff2717c64441fe056d6f77`
+- ARM64: `6ef88b42799a9e11d77858deb4bf3689acf2c7d312db8bd32530da21555fae0f`
+- combined: `0b8eb03471e4cdf393feed3239233a7bf3ed3351cfb88749a58b585b376f1225`
 
 ## Recovery / push procedure (only after owner approval)
 

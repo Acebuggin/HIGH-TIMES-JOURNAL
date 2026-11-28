@@ -1,9 +1,9 @@
 import * as React from 'react';
 import {
+  CalendarDays,
   Camera,
   ChevronLeft,
   ChevronRight,
-  ChevronRight as ChevronRightSmall,
   FileText,
   Search,
 } from 'lucide-react';
@@ -33,6 +33,8 @@ const MONTHS = [
   'December',
 ];
 
+const CALENDAR_GRID = 'grid-cols-[repeat(7,minmax(0,1fr))_118px]';
+
 export function CalendarPage() {
   const { trades, reviews, settings, filters } = useJournal();
   const { navigate } = useRouter();
@@ -60,6 +62,8 @@ export function CalendarPage() {
   );
 
   const monthKey = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
+  const monthLabel = formatDate(`${monthKey}-15T12:00:00`, settings.timezone, 'MMMM yyyy');
+  const monthName = formatDate(`${monthKey}-15T12:00:00`, settings.timezone, 'MMMM');
   const monthTradesFiltered = React.useMemo(
     () =>
       scoped.filter(
@@ -74,6 +78,8 @@ export function CalendarPage() {
 
   const tradedDays = days.filter((day) => day.trades > 0);
   const maxAbs = Math.max(...tradedDays.map((day) => Math.abs(day.netPnl)), 1);
+  const reviewedTradingDays = tradedDays.filter((day) => day.hasReview).length;
+  const reviewCoverage = tradedDays.length ? Math.round((reviewedTradingDays / tradedDays.length) * 100) : 0;
 
   const firstWeekday = new Date(cursor.year, cursor.month, 1).getDay();
   const leading = (firstWeekday - settings.firstDayOfWeek + 7) % 7;
@@ -89,11 +95,28 @@ export function CalendarPage() {
   while (cells.length % 7 !== 0) cells.push({ day: null, date: '' });
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
 
+  const weekStats = weeks.map((week, index) => {
+    const entries = week.filter((cell) => Boolean(cell.day && cell.day.trades > 0)).map((cell) => cell.day!);
+    const tradeCount = entries.reduce((sum, day) => sum + day.trades, 0);
+    const wins = entries.reduce((sum, day) => sum + day.wins, 0);
+    return {
+      index,
+      trades: tradeCount,
+      net: entries.reduce((sum, day) => sum + day.netPnl, 0),
+      winRate: tradeCount ? wins / tradeCount : null,
+    };
+  });
+
   const shift = (delta: number) => {
     setCursor((current) => {
       const next = new Date(current.year, current.month + delta, 1);
       return { year: next.getFullYear(), month: next.getMonth() };
     });
+  };
+
+  const goToday = () => {
+    const [year, month] = today.split('-').map(Number);
+    setCursor({ year, month: month - 1 });
   };
 
   const overview = summarize(scoped, settings.timezone, 0, settings.sessionEnd);
@@ -118,10 +141,10 @@ export function CalendarPage() {
     <div className="page-enter">
       <PageHeader
         title="Trading Calendar"
-        subtitle="Daily P&L, completed trades and structured reviews. Grouped by trading day using your session boundary and display timezone."
+        subtitle="A calm month view of your executed edge. Each cell is a session-aligned trading day; the weekly rail shows how the month actually stacked up."
         actions={
           <>
-            <span className="hidden text-[10.5px] text-[#71717A] sm:inline">
+            <span className="hidden text-[10.5px] text-faint sm:inline">
               {overview.tradingDays} trading days · lifetime
             </span>
             <Badge tone="outline">{settings.timezone}</Badge>
@@ -133,213 +156,280 @@ export function CalendarPage() {
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         <Panel className="overflow-hidden xl:col-span-9">
-          <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-4 py-3">
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="icon-sm" onClick={() => shift(-1)} aria-label="Previous month">
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="secondary" size="icon-sm" onClick={() => shift(1)} aria-label="Next month">
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-            <Select
-              compact
-              className="w-[128px]"
-              value={String(cursor.month)}
-              onValueChange={(value) => setCursor((current) => ({ ...current, month: Number(value) }))}
-              options={MONTHS.map((month, index) => ({ value: String(index), label: month }))}
-            />
-            <Select
-              compact
-              className="w-[86px]"
-              value={String(cursor.year)}
-              onValueChange={(value) => setCursor((current) => ({ ...current, year: Number(value) }))}
-              options={Array.from({ length: 11 }, (_, index) => cursor.year - 5 + index).map((year) => ({
-                value: String(year),
-                label: String(year),
-              }))}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const [year, month] = today.split('-').map(Number);
-                setCursor({ year, month: month - 1 });
-              }}
-            >
-              Today
-            </Button>
-            <div className="ml-auto flex items-center gap-1.5 text-[10.5px]">
-              <span className="text-[#71717A]">Monthly net</span>
-              <span className={cn('num text-[13px] font-medium', summary.netPnl >= 0 ? 'text-[#72C784]' : 'text-[#f87171]')}>
-                {signedMoney(summary.netPnl, settings.currency)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 border-b border-line-soft bg-[#0E1118]/60">
-            {weekdayLabels.map((label) => (
-              <div
-                key={label}
-                className="px-2.5 py-2 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#71717A]"
-              >
-                {label}
+          <div className="relative overflow-hidden border-b border-line-soft bg-[radial-gradient(520px_170px_at_0%_0%,rgba(91,130,255,0.10),transparent_72%)] px-5 py-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-accent-soft">
+                  <CalendarDays className="h-3 w-3" />
+                  Performance calendar
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <Button variant="ghost" size="icon-sm" onClick={() => shift(-1)} aria-label="Previous month">
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <h2 className="min-w-[190px] text-[25px] font-semibold leading-none tracking-[-0.045em] text-ink">
+                    {monthName} <span className="font-normal text-faint">{cursor.year}</span>
+                  </h2>
+                  <Button variant="ghost" size="icon-sm" onClick={() => shift(1)} aria-label="Next month">
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="mt-2 text-[10.5px] text-muted">
+                  Session boundary {settings.sessionEnd} · {settings.timezone.replace('_', ' ')}
+                </p>
               </div>
-            ))}
+
+              <div className="flex items-center gap-2">
+                <div className="rounded-[10px] border border-line bg-panel-2/80 px-3 py-2">
+                  <p className="text-[8.5px] font-semibold uppercase tracking-[0.12em] text-faint">Monthly net</p>
+                  <p
+                    className={cn(
+                      'num mt-0.5 text-[18px] font-semibold leading-none tracking-[-0.03em]',
+                      summary.netPnl >= 0 ? 'text-pos' : 'text-neg'
+                    )}
+                  >
+                    {signedMoney(summary.netPnl, settings.currency)}
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={goToday}>
+                  Today
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <Select
+                compact
+                className="w-[128px]"
+                value={String(cursor.month)}
+                onValueChange={(value) => setCursor((current) => ({ ...current, month: Number(value) }))}
+                options={MONTHS.map((month, index) => ({ value: String(index), label: month }))}
+              />
+              <Select
+                compact
+                className="w-[86px]"
+                value={String(cursor.year)}
+                onValueChange={(value) => setCursor((current) => ({ ...current, year: Number(value) }))}
+                options={Array.from({ length: 11 }, (_, index) => cursor.year - 5 + index).map((year) => ({
+                  value: String(year),
+                  label: String(year),
+                }))}
+              />
+              <span className="ml-1 text-[9.5px] text-faint">
+                {summary.tradingDays} traded days · {summary.count} trades
+              </span>
+              <span className="ml-auto hidden text-[9.5px] text-faint sm:inline">Click a day to open its review</span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-7">
-            {cells.map((cell, index) => {
-              if (!cell.day) {
-                return (
+          <div className="overflow-x-auto">
+            <div className="min-w-[860px]">
+              <div className={cn('grid border-b border-line bg-[#0A0D13]/80', CALENDAR_GRID)}>
+                {weekdayLabels.map((label) => (
                   <div
-                    key={`blank-${index}`}
-                    className="min-h-[104px] border-b border-r border-[#1B2029] bg-[#0B0D12] last:border-r-0"
-                  />
-                );
-              }
-              const day = cell.day;
-              const intensity = Math.min(1, Math.abs(day.netPnl) / maxAbs);
-              const positive = day.netPnl > 0;
-              const negative = day.netPnl < 0;
-              const isToday = day.date === today;
-              return (
-                <button
-                  key={day.date}
-                  type="button"
-                  onClick={() => navigate(`calendar/${day.date}`)}
-                  className={cn(
-                    'group relative min-h-[104px] border-b border-r border-[#1B2029] p-2 text-left transition-colors hover:bg-[#1A2130] focus-visible:z-10',
-                    (index + 1) % 7 === 0 && 'border-r-0',
-                    isToday && 'ring-1 ring-inset ring-[#3b82f6]/45'
-                  )}
-                  style={{
-                    background: positive
-                      ? `linear-gradient(160deg, rgba(34,197,94,${0.05 + intensity * 0.13}), rgba(34,197,94,0.02))`
-                      : negative
-                        ? `linear-gradient(160deg, rgba(239,68,68,${0.05 + intensity * 0.12}), rgba(239,68,68,0.02))`
-                        : undefined,
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
+                    key={label}
+                    className="border-r border-line-soft px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-faint"
+                  >
+                    {label}
+                  </div>
+                ))}
+                <div className="border-l border-line-soft px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">
+                  Week
+                </div>
+              </div>
+
+              {weeks.map((week, weekIndex) => {
+                const stats = weekStats[weekIndex];
+                return (
+                  <div key={`week-${weekIndex}`} className={cn('grid', CALENDAR_GRID)}>
+                    {week.map((cell, dayIndex) => {
+                      if (!cell.day) {
+                        return (
+                          <div
+                            key={`blank-${weekIndex}-${dayIndex}`}
+                            className="min-h-[112px] border-b border-r border-line-soft bg-[#080A0F]/55"
+                          />
+                        );
+                      }
+                      const day = cell.day;
+                      const intensity = Math.min(1, Math.abs(day.netPnl) / maxAbs);
+                      const positive = day.netPnl > 0;
+                      const negative = day.netPnl < 0;
+                      const isToday = day.date === today;
+                      return (
+                        <button
+                          key={day.date}
+                          type="button"
+                          onClick={() => navigate(`calendar/${day.date}`)}
+                          aria-label={`Open ${day.date} review`}
+                          className={cn(
+                            'group relative min-h-[112px] border-b border-r border-line-soft p-3 text-left transition-colors hover:bg-[#192131] focus-visible:z-10',
+                            isToday && 'ring-1 ring-inset ring-accent/55'
+                          )}
+                          style={{
+                            background: positive
+                              ? `linear-gradient(155deg, rgba(92,214,149,${0.06 + intensity * 0.13}), rgba(92,214,149,0.015))`
+                              : negative
+                                ? `linear-gradient(155deg, rgba(255,122,133,${0.06 + intensity * 0.12}), rgba(255,122,133,0.015))`
+                                : undefined,
+                          }}
+                        >
+                          <div className="flex items-start justify-between gap-1">
+                            <span
+                              className={cn(
+                                'num flex h-6 min-w-6 items-center justify-center rounded-full text-[10.5px] font-medium',
+                                isToday
+                                  ? 'bg-accent text-white shadow-[0_0_0_3px_rgba(91,130,255,0.14)]'
+                                  : day.trades > 0
+                                    ? 'text-ink'
+                                    : 'text-faint'
+                              )}
+                            >
+                              {Number(day.date.slice(-2))}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {day.screenshots > 0 ? (
+                                <span className="flex items-center gap-0.5 text-[8px] text-[#7d93ad]">
+                                  <Camera className="h-2.5 w-2.5" />
+                                  {day.screenshots}
+                                </span>
+                              ) : null}
+                              {day.hasReview ? (
+                                <span className="h-1.5 w-1.5 rounded-full bg-accent-soft" title="Daily review saved" />
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {day.trades > 0 ? (
+                            <div className="mt-4">
+                              <p
+                                className={cn(
+                                  'num text-[15px] font-semibold leading-none tracking-[-0.03em]',
+                                  positive ? 'text-pos' : negative ? 'text-neg' : 'text-ink'
+                                )}
+                              >
+                                {signedMoney(day.netPnl, settings.currency)}
+                              </p>
+                              <div className="mt-2 flex items-center gap-1.5 text-[8.5px] text-muted">
+                                <span className="num">{day.trades}t</span>
+                                <span className="h-[3px] w-[3px] rounded-full bg-faint" />
+                                <span className="num">{pct(day.winRate, 0)} win</span>
+                              </div>
+                              <div className="mt-2 flex items-center gap-0.5">
+                                {Array.from({ length: Math.min(6, day.trades) }).map((_, dot) => (
+                                  <span
+                                    key={dot}
+                                    className={cn(
+                                      'h-1 w-1 rounded-full',
+                                      dot < day.wins ? 'bg-pos' : dot < day.wins + day.losses ? 'bg-neg' : 'bg-faint'
+                                    )}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="mt-4 text-[9px] text-faint transition-colors group-hover:text-muted">
+                              {day.hasReview ? 'Review saved' : 'No trades'}
+                            </p>
+                          )}
+                          <ChevronRight className="absolute bottom-3 right-3 h-3 w-3 text-faint opacity-0 transition-opacity group-hover:opacity-100" />
+                        </button>
+                      );
+                    })}
+
+                    <div
                       className={cn(
-                        'num text-[11px]',
-                        isToday ? 'rounded-[4px] bg-[#1e4b7a] px-1 py-0.5 text-white' : day.trades > 0 ? 'text-[#b7c9dc]' : 'text-[#54677f]'
+                        'flex min-h-[112px] flex-col justify-between border-b border-l border-line-soft bg-[#0B0E14]/85 p-3',
+                        stats.net > 0 ? 'shadow-[inset_2px_0_0_rgba(92,214,149,0.55)]' : stats.net < 0 ? 'shadow-[inset_2px_0_0_rgba(255,122,133,0.5)]' : ''
                       )}
                     >
-                      {Number(day.date.slice(-2))}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {day.screenshots > 0 ? (
-                        <span className="flex items-center gap-0.5 text-[8.5px] text-[#6f8aa8]">
-                          <Camera className="h-2.5 w-2.5" />
-                          {day.screenshots}
-                        </span>
-                      ) : null}
-                      {day.hasReview ? <span className="h-1 w-1 rounded-full bg-[#60a5fa]" title="Daily review saved" /> : null}
+                      <div>
+                        <p className="text-[8px] font-semibold uppercase tracking-[0.14em] text-faint">
+                          Week {String(stats.index + 1).padStart(2, '0')}
+                        </p>
+                        <p
+                          className={cn(
+                            'num mt-2 text-[13px] font-semibold leading-none',
+                            stats.net > 0 ? 'text-pos' : stats.net < 0 ? 'text-neg' : 'text-muted'
+                          )}
+                        >
+                          {stats.trades > 0 ? signedMoney(stats.net, settings.currency) : '—'}
+                        </p>
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-[8.5px] text-muted">
+                          {stats.trades > 0 ? `${stats.trades} trades` : 'No trades'}
+                        </p>
+                        <p className="mt-0.5 text-[8.5px] text-faint">
+                          {stats.trades > 0 ? `${pct(stats.winRate, 0)} win` : '—'}
+                        </p>
+                      </div>
                     </div>
                   </div>
-
-                  {day.trades > 0 ? (
-                    <>
-                      <p
-                        className={cn(
-                          'num mt-2 text-[14px] font-medium leading-none tracking-[-0.02em]',
-                          positive ? 'text-[#72C784]' : negative ? 'text-[#f87171]' : 'text-[#F8FAFC]'
-                        )}
-                      >
-                        {Math.abs(day.netPnl) >= 1000
-                          ? `${day.netPnl < 0 ? '-' : '+'}${(Math.abs(day.netPnl) / 1000).toFixed(1)}k`
-                          : `${day.netPnl < 0 ? '-' : '+'}${Math.round(Math.abs(day.netPnl))}`}
-                      </p>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[9px] text-[#A1A1AA]">
-                        <span className="num">{day.trades}t</span>
-                        <span className="h-[3px] w-[3px] rounded-full bg-[#3d5169]" />
-                        <span className="num">{pct(day.winRate, 0)}</span>
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-0.5">
-                        {Array.from({ length: Math.min(6, day.trades) }).map((_, dot) => (
-                          <span
-                            key={dot}
-                            className={cn(
-                              'h-1 w-1 rounded-full',
-                              dot < day.wins ? 'bg-[#72C784]' : dot < day.wins + day.losses ? 'bg-[#F87171]' : 'bg-[#71717A]'
-                            )}
-                          />
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="mt-3 text-[9px] text-[#71717A] transition-colors group-hover:text-[#6f87a2]">
-                      {day.hasReview ? 'Review saved' : 'No trades'}
-                    </p>
-                  )}
-                  <ChevronRightSmall className="absolute bottom-2 right-2 h-3 w-3 text-[#3d5169] opacity-0 transition-opacity group-hover:opacity-100" />
-                </button>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 px-4 py-2.5 text-[9.5px] text-[#71717A]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-[9px] text-faint">
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#72C784]/30" /> Profitable day
+              <span className="h-2 w-2 rounded-[2px] bg-pos/30" /> Profitable day
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#F87171]/30" /> Losing day
+              <span className="h-2 w-2 rounded-[2px] bg-neg/30" /> Losing day
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-1 w-1 rounded-full bg-[#72C784]" /> Winner
+              <span className="h-1 w-1 rounded-full bg-pos" /> Winner
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-1 w-1 rounded-full bg-[#F87171]" /> Loser
+              <span className="h-1 w-1 rounded-full bg-neg" /> Loser
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-1 w-1 rounded-full bg-[#60a5fa]" /> Review saved
+              <span className="h-1 w-1 rounded-full bg-accent-soft" /> Review saved
             </span>
-            <span className="ml-auto">Click any day to open the daily review</span>
           </div>
         </Panel>
 
         <div className="space-y-3 xl:col-span-3">
           <Panel>
-            <PanelHeader title={formatDate(`${monthKey}-15T12:00:00`, settings.timezone, 'MMMM yyyy')} subtitle="Month summary" />
+            <PanelHeader title={monthLabel} subtitle="Month summary" />
             <div className="space-y-3 px-4 py-4">
               <div>
-                <p className="text-[9.5px] font-semibold uppercase tracking-[0.07em] text-[#71717A]">Net P&L</p>
-                <p className={cn('num mt-1 text-[26px] font-semibold tracking-[-0.03em]', summary.netPnl >= 0 ? 'text-[#72C784]' : 'text-[#f87171]')}>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-faint">Net P&L</p>
+                <p className={cn('num mt-1 text-[27px] font-semibold tracking-[-0.04em]', summary.netPnl >= 0 ? 'text-pos' : 'text-neg')}>
                   {signedMoney(summary.netPnl, settings.currency)}
                 </p>
-                <p className="mt-0.5 text-[10px] text-[#71717A]">
+                <p className="mt-0.5 text-[9.5px] text-faint">
                   {money(summary.grossPnl)} gross · {money(summary.fees)} fees
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-line-soft pt-3">
+
+              <div className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-line-soft pt-3">
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Trading days</p>
-                  <p className="num mt-0.5 text-[13px] text-[#F8FAFC]">{summary.tradingDays}</p>
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Trading days</p>
+                  <p className="num mt-0.5 text-[13px] text-ink">{summary.tradingDays}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Win rate</p>
-                  <p className="num mt-0.5 text-[13px] text-[#F8FAFC]">{pct(summary.winRate, 1)}</p>
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Win rate</p>
+                  <p className="num mt-0.5 text-[13px] text-ink">{pct(summary.winRate, 1)}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Trades</p>
-                  <p className="num mt-0.5 text-[13px] text-[#F8FAFC]">{summary.count}</p>
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Trades</p>
+                  <p className="num mt-0.5 text-[13px] text-ink">{summary.count}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Avg / day</p>
-                  <p className="num mt-0.5 text-[13px] text-[#F8FAFC]">{signedMoney(summary.avgDaily, settings.currency)}</p>
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Avg / day</p>
+                  <p className="num mt-0.5 text-[13px] text-ink">{signedMoney(summary.avgDaily, settings.currency)}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Best day</p>
-                  <p className="num mt-0.5 text-[12px] text-[#72C784]">
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Best day</p>
+                  <p className="num mt-0.5 text-[12px] text-pos">
                     {summary.bestDay ? signedMoney(summary.bestDay.pnl, settings.currency) : '—'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.07em] text-[#71717A]">Worst day</p>
-                  <p className="num mt-0.5 text-[12px] text-[#f87171]">
+                  <p className="text-[8.5px] uppercase tracking-[0.08em] text-faint">Worst day</p>
+                  <p className="num mt-0.5 text-[12px] text-neg">
                     {summary.worstDay ? signedMoney(summary.worstDay.pnl, settings.currency) : '—'}
                   </p>
                 </div>
@@ -348,36 +438,30 @@ export function CalendarPage() {
           </Panel>
 
           <Panel>
-            <PanelHeader title="Weekly results" subtitle="Within this month" />
-            <div className="px-2 py-2">
-              {weeks.map((week, index) => {
-                const entries = week.filter((cell) => cell.day && cell.day.trades > 0).map((cell) => cell.day!);
-                if (entries.length === 0) return null;
-                const net = entries.reduce((sum, day) => sum + day.netPnl, 0);
-                const tradeCount = entries.reduce((sum, day) => sum + day.trades, 0);
-                const wins = entries.reduce((sum, day) => sum + day.wins, 0);
-                return (
-                  <div key={index} className="flex items-center justify-between rounded-[6px] px-2 py-1.5 hover:bg-[#131722]">
-                    <div>
-                      <p className="text-[10.5px] text-[#A1A1AA]">
-                        Week {index + 1}
-                        <span className="ml-1 text-[9px] text-[#71717A]">
-                          {entries[0].date.slice(5)}–{entries[entries.length - 1].date.slice(5)}
-                        </span>
-                      </p>
-                      <p className="text-[9px] text-[#71717A]">
-                        {tradeCount} trades · {pct(tradeCount ? wins / tradeCount : null, 0)} win
-                      </p>
-                    </div>
-                    <span className={cn('num text-[11px]', net >= 0 ? 'text-[#72C784]' : 'text-[#f87171]')}>
-                      {signedMoney(net, settings.currency)}
-                    </span>
-                  </div>
-                );
-              })}
-              {weeks.every((week) => week.every((cell) => !cell.day || cell.day.trades === 0)) ? (
-                <p className="px-2 py-4 text-[10.5px] text-[#71717A]">No trading days recorded this month.</p>
-              ) : null}
+            <PanelHeader title="Review coverage" subtitle="Trading days with written notes" />
+            <div className="space-y-3 px-4 py-4">
+              <div className="flex items-end justify-between gap-2">
+                <p className="num text-[26px] font-semibold leading-none tracking-[-0.04em] text-ink">
+                  {reviewCoverage}%
+                </p>
+                <p className="text-right text-[9px] leading-relaxed text-faint">
+                  {reviewedTradingDays} of {tradedDays.length}
+                  <br />
+                  trading days
+                </p>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#1A2130]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-accent-strong to-accent-soft transition-[width] duration-500"
+                  style={{ width: `${reviewCoverage}%` }}
+                />
+              </div>
+              <p className="text-[9.5px] leading-relaxed text-faint">
+                Close the loop while the session is fresh. A short note beats a perfect memory.
+              </p>
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => navigate('review')}>
+                Open review room
+              </Button>
             </div>
           </Panel>
         </div>
@@ -406,21 +490,21 @@ export function CalendarPage() {
             description="Open any calendar day and capture what went well, what broke down and what you will do next."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-px bg-[#1B2029] sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-px bg-line-soft sm:grid-cols-2 xl:grid-cols-3">
             {history.map((review) => (
               <button
                 key={review.id}
                 type="button"
                 onClick={() => navigate(`calendar/${review.date}`)}
-                className="bg-[#131722] px-4 py-3 text-left transition-colors hover:bg-[#1A2130]"
+                className="bg-panel px-4 py-3 text-left transition-colors hover:bg-[#192131]"
               >
-                <div className="flex items-center justify-between">
-                  <span className="num text-[10.5px] text-[#A1A1AA]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="num text-[10.5px] text-muted">
                     {formatDate(`${review.date}T12:00:00`, settings.timezone, 'EEE, MMM d, yyyy')}
                   </span>
                   {review.planAdherence ? <Badge tone="outline">Plan {review.planAdherence}/5</Badge> : null}
                 </div>
-                <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-[#A1A1AA]">
+                <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-muted">
                   {review.wentWell || review.lessons || review.wentWrong || 'Review saved without notes.'}
                 </p>
               </button>

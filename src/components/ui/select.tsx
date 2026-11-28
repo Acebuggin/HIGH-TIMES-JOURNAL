@@ -40,7 +40,7 @@ export function Select({
         className={cn(
           'input appearance-none pr-9 cursor-pointer',
           compact &&
-            'h-8 rounded-[7px] border-line bg-transparent pl-2.5 text-[12px] hover:border-[#3A4354]',
+            'h-8 rounded-[8px] border-line bg-transparent pl-3 text-[12px] hover:border-[#3A414E]',
           disabled && 'cursor-not-allowed opacity-50'
         )}
         {...props}
@@ -51,7 +51,7 @@ export function Select({
           </option>
         ) : null}
         {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled} className="bg-[#131722]">
+          <option key={option.value} value={option.value} disabled={option.disabled} className="bg-[#10131A]">
             {option.label}
           </option>
         ))}

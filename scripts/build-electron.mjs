@@ -6,7 +6,7 @@ const shared = {
   target: 'node22',
   sourcemap: false,
   logLevel: 'info',
-  external: ['electron', 'sql.js'],
+  external: ['electron'],
 };
 
 await build({

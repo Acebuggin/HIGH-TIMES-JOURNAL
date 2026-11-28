@@ -4,13 +4,13 @@ import { cn } from '@/lib/utils';
 type Tone = 'neutral' | 'blue' | 'green' | 'red' | 'amber' | 'violet' | 'outline';
 
 const tones: Record<Tone, string> = {
-  neutral: 'bg-[#1A2130] text-muted border-[#2A3140]',
-  blue: 'bg-[#14243D] text-accent-soft border-[#24405F]',
-  green: 'bg-[#11241B] text-pos border-[#1F3A2B]',
-  red: 'bg-[#2A1416] text-neg border-[#4A2229]',
-  amber: 'bg-[#2B2111] text-[#FBBF24] border-[#4A3A1A]',
-  violet: 'bg-[#1D1B32] text-[#C4B5FD] border-[#332E52]',
-  outline: 'bg-transparent text-muted border-[#2A3140]',
+  neutral: 'border-[#2A303B] bg-[#171B24] text-muted',
+  blue: 'border-[#26365A] bg-[#121B31] text-accent-soft',
+  green: 'border-[#1F3A2C] bg-[#0F2019] text-pos',
+  red: 'border-[#432229] bg-[#241417] text-neg',
+  amber: 'border-[#4A3A1A] bg-[#2B2111] text-[#F5C26B]',
+  violet: 'border-[#332E52] bg-[#1D1B32] text-[#C4B5FD]',
+  outline: 'border-[#2A303B] bg-transparent text-muted',
 };
 
 export function Badge({
@@ -27,7 +27,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-1.5 py-[1px] text-[10.5px] font-medium leading-[17px]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-1.5 py-[1px] text-[10.5px] font-medium leading-[17px] tracking-[-0.005em]',
         tones[tone],
         className
       )}

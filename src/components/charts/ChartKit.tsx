@@ -26,7 +26,7 @@ export function ChartTip({
   const firstPayload = payload[0]?.payload;
   return (
     <div className="chart-tooltip min-w-[132px]">
-      <p className="mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.05em] text-[#A1A1AA]">
+      <p className="mb-1.5 text-[10.5px] font-medium tracking-[0.01em] text-muted">
         {labelFormatter ? labelFormatter(label ?? '', firstPayload) : String(label ?? '')}
       </p>
       <div className="space-y-1">
@@ -42,14 +42,14 @@ export function ChartTip({
                   : String(item.value);
           return (
             <div key={String(item.dataKey ?? item.name)} className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-1.5 text-[11px] text-[#8fa3bb]">
+              <span className="flex items-center gap-1.5 text-[11px] text-muted">
                 <span
                   className="h-1.5 w-1.5 rounded-[1px]"
                   style={{ backgroundColor: item.color ?? '#60a5fa' }}
                 />
                 {item.name}
               </span>
-              <span className="num text-[11.5px] font-medium text-[#e8f0fa]">{shown}</span>
+              <span className="num text-[11.5px] font-medium text-ink">{shown}</span>
             </div>
           );
         })}
@@ -59,16 +59,16 @@ export function ChartTip({
 }
 
 export const AXIS_STYLE = {
-  tick: { fill: '#71717A', fontSize: 10, fontFamily: 'Geist Mono Variable' },
+  tick: { fill: '#68707D', fontSize: 10, fontFamily: 'Geist Mono Variable' },
   axisLine: false,
   tickLine: false,
 } as const;
 
-export const GRID_STROKE = '#182539';
+export const GRID_STROKE = '#1B2027';
 
 export function ChartLegendDot({ color, label }: { color: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-[10.5px] text-[#A1A1AA]">
+    <span className="inline-flex items-center gap-1.5 text-[10.5px] text-muted">
       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
       {label}
     </span>

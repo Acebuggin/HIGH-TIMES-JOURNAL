@@ -16,10 +16,13 @@ let demoPromise: Promise<JournalApi> | null = null;
 
 export function getApi(): Promise<DesktopApi> {
   if (typeof window !== 'undefined' && window.htt) return Promise.resolve(window.htt);
-  if (!demoPromise) {
-    demoPromise = import('./demo').then((module) => module.createDemoApi());
+  if (import.meta.env.DEV) {
+    if (!demoPromise) {
+      demoPromise = import('./demo').then((module) => module.createDemoApi());
+    }
+    return demoPromise as Promise<DesktopApi>;
   }
-  return demoPromise as Promise<DesktopApi>;
+  return Promise.reject(new Error('The desktop bridge is unavailable. Start HIGH TIMES TRADINGS JOURNAL through Electron.'));
 }
 
 export function fileToDataUrl(file: File): Promise<string> {
