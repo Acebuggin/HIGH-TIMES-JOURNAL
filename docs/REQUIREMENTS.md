@@ -144,7 +144,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Migrations and rollback | Built | `scripts/migrate.ts`; rollback procedure documented |
 | Encrypted off-server backups | Built (untested) | `infrastructure/backups/backup.sh`; needs a real target |
 | Health checks | Built | `/api/health` |
-| CI: install, typecheck, test, build, browser suite | Built, Tested | GitHub run `46192012990` at `4ea1061`: both jobs green, 17 browser tests passed |
+| CI: install, typecheck, test, build, browser suite | Built, Tested | GitHub run `46194029780` at `5b49bfd`: both jobs green; 17 browser tests pass locally and in the browser job |
 | Staging then approved production deploy | Built (not run) | `.github/workflows/deploy.yml`, manual approval |
 | Load testing | Not done | No capacity claim is made |
 

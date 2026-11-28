@@ -29,7 +29,7 @@ financing/swap/funding cost model are implemented and tested.
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
 | Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
 | Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 17 passed |
-| GitHub Actions | run `46192012990` at `4ea1061` | typecheck/test/build and 17 browser tests passed |
+| GitHub Actions | run `46194029780` at `5b49bfd` | typecheck/test/build and the Playwright browser job passed |
 
 Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
 listing, reading by id, updating, deleting, posting into another customer's account,
