@@ -134,11 +134,16 @@ export async function registerUser(input: RegisterInput, meta: SessionMeta): Pro
   return toSessionUser(user);
 }
 
+export interface LoginResult {
+  user: SessionUser;
+  mfaRequired: boolean;
+}
+
 export async function loginUser(
   email: string,
   password: string,
   meta: SessionMeta
-): Promise<SessionUser> {
+): Promise<LoginResult> {
   await db();
   const normalized = normalizeEmail(email);
   const dbc = getDb();
@@ -165,9 +170,15 @@ export async function loginUser(
     );
   }
 
+  if (user.mfaEnabled && user.mfaSecret) {
+    // Password accepted, but no session is issued until the second factor is verified.
+    await logSecurity('login_mfa_challenge', `Password accepted, MFA required for ${normalized}`, meta, user.id);
+    return { user: toSessionUser(user), mfaRequired: true };
+  }
+
   await createSession(user.id, meta);
   await logSecurity('login_success', `Login for ${normalized}`, meta, user.id);
-  return toSessionUser(user);
+  return { user: toSessionUser(user), mfaRequired: false };
 }
 
 export async function verifyEmail(token: string): Promise<void> {

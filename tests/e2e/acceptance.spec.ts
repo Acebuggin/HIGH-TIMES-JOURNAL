@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
+import { totpNow } from './totp';
 
 const DEMO_EMAIL = process.env.DEMO_EMAIL ?? 'demo@hightimestradings.local';
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'DemoPass1234';
+const ADMIN_MFA_SECRET = process.env.ADMIN_MFA_SECRET ?? 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL('**/dashboard');
+  await page.waitForURL(/\/dashboard|\/login\/mfa/, { timeout: 20_000 });
+  if (page.url().includes('/login/mfa')) {
+    await page.getByLabel('Authentication code').fill(totpNow(ADMIN_MFA_SECRET));
+    await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  }
+  await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
 }
 
 test.describe('public site', () => {
@@ -114,6 +121,28 @@ test.describe('customer journey', () => {
     expect(response, 'no upload request was sent').not.toBeNull();
     expect(response!.status()).toBe(201);
     await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
+  });
+
+  test('a customer can enrol and disable TOTP two-factor', async ({ page }) => {
+    await page.goto('/settings?section=security');
+    await page.getByRole('button', { name: 'Set up two-factor' }).click();
+    await page.waitForURL(/mfa=started/);
+
+    const secret = (await page.locator('p.break-all.font-mono').first().innerText()).trim();
+    expect(secret.length).toBeGreaterThan(15);
+    await page.locator('#mfaCode').fill(totpNow(secret));
+    await page.getByRole('button', { name: 'Confirm and enable' }).click();
+    await page.waitForURL(/mfa=enabled/);
+
+    await expect(page.getByText('Enabled').first()).toBeVisible();
+    await expect(page.getByText(/Save these recovery codes/)).toBeVisible();
+
+    // Turn it off again so the seeded demo account stays repeatable. The next
+    // 30-second step is accepted by the drift window and is not a replay.
+    await page.getByPlaceholder('Current password').fill(DEMO_PASSWORD);
+    await page.getByPlaceholder('123456 or recovery code').fill(totpNow(secret, Date.now() + 30_000));
+    await page.getByRole('button', { name: 'Disable two-factor' }).click();
+    await page.waitForURL(/mfa=disabled/);
   });
 
   test('export returns a CSV', async ({ page }) => {

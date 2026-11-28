@@ -13,6 +13,7 @@ application — Stripe Checkout and the billing portal handle them.
 | --- | --- |
 | Passwords | scrypt (N=16384, r=8, p=1), 16-byte random salt, constant-time verification, minimum length/entropy policy, breached-pattern rejection for the most obvious values |
 | Sessions | 256-bit random token, only its SHA-256 hash stored, HttpOnly + SameSite=Lax cookie, Secure in production, 30-day expiry, per-device revocation |
+| MFA | RFC 6238 TOTP (SHA-1, 6 digits, 30s step) with ±1 step drift. Optional for customers, **mandatory before the owner console renders**. Recovery codes are single-use, stored only as salted hashes, and switch MFA off so the account must re-enrol. Login challenges are rate limited per IP (15/10 min) and per account (5/10 min), a code cannot be replayed (`mfa_last_counter`), and the pending challenge cookie is HMAC-signed and expires in 10 minutes |
 | Login abuse | Database-backed rate limits per IP and per email on login, registration, password reset and contact form |
 | Password reset | Single-use token, hashed at rest, one-hour expiry, all other tokens invalidated |
 | Email verification | Single-use token, 24-hour expiry |
@@ -29,21 +30,17 @@ application — Stripe Checkout and the billing portal handle them.
 
 ## Known gaps before public launch
 
-1. **No MFA.** The owner console is protected only by password + session. Mitigations
-   today: a long random owner password, the admin route not being linked publicly, rate
-   limiting, and full session revocation. The fix is TOTP enrolment with recovery codes,
-   mandatory for `role='admin'`; it is the top item in `DEVELOPMENT_PROGRESS.md`.
-2. **Email verification is not a gate.** An unverified account can browse; it cannot
+1. **Email verification is not a gate.** An unverified account can browse; it cannot
    reset a password by email. Decide whether registration must verify before access.
-3. **Single-instance rate limiting.** The database limiter is correct on one VDS but not
+2. **Single-instance rate limiting.** The database limiter is correct on one VDS but not
    a shared-nothing cluster; move to Redis when adding instances.
-4. **No WAF or bot protection.** nginx rate limits only; put the site behind Cloudflare
+3. **No WAF or bot protection.** nginx rate limits only; put the site behind Cloudflare
    or equivalent if abuse appears.
-5. **Backups are scripts until executed.** Encryption and off-server copying are
+4. **Backups are scripts until executed.** Encryption and off-server copying are
    implemented but have never run against a real target.
-6. **Local disk storage** is private but not replicated; use the S3 backend for
+5. **Local disk storage** is private but not replicated; use the S3 backend for
    production durability.
-7. **No CSP header yet.** Adding one requires auditing inline styles from the chart
+6. **No CSP header yet.** Adding one requires auditing inline styles from the chart
    library; it is deliberately not half-done.
 
 ## Production checklist
@@ -54,8 +51,7 @@ application — Stripe Checkout and the billing portal handle them.
 - [ ] TLS with auto-renewal; HSTS enabled after all subdomains are HTTPS.
 - [ ] Uploads on encrypted storage with no public read policy.
 - [ ] Backups encrypted, copied off-server, and a restore has been performed.
-- [ ] Admin MFA enrolled (once implemented) or an explicit, documented acceptance of
-      the risk.
+- [ ] Admin MFA enrolled and recovery codes stored offline before the console is used.
 - [ ] `npm audit --omit=dev` reviewed.
 - [ ] Logs do not contain tokens, passwords or full request bodies.
 - [ ] Account deletion and export verified on the deployed origin.

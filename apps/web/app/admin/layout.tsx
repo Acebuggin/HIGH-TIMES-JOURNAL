@@ -17,6 +17,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await getSessionUser();
   if (!user) redirect('/login?next=/admin');
   if (user.role !== 'admin') redirect('/dashboard');
+  // Mandatory second factor: the owner console never renders without TOTP.
+  if (!user.mfaEnabled) redirect('/settings?section=security&mfa=required');
 
   return (
     <div className="min-h-screen bg-[#04060b]">

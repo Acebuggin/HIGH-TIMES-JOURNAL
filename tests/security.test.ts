@@ -5,6 +5,16 @@ import { verifyStripeSignature } from '@/lib/billing/stripe';
 import { detectImageType, signedFileUrl, verifyFileSignature } from '@/lib/storage';
 import { evaluateEntitlement } from '@/lib/entitlement';
 import { computeTradeMetrics, INSTRUMENTS } from '@htt/engine';
+import {
+  base32Decode,
+  base32Encode,
+  generateRecoveryCodes,
+  hashRecoveryCode,
+  hotp,
+  matchesRecoveryCode,
+  normalizeRecoveryCode,
+  verifyTotp,
+} from '@/lib/auth/totp';
 
 describe('password hashing', () => {
   it('verifies a correct password and rejects a wrong one', async () => {
@@ -147,6 +157,58 @@ describe('subscription entitlements', () => {
     const result = evaluateEntitlement({ suspended: false }, { ...base, status: 'past_due' });
     expect(result.active).toBe(true);
     expect(result.state).toBe('past_due');
+  });
+});
+
+describe('TOTP two-factor codes', () => {
+  // RFC 6238 test secret: ASCII "12345678901234567890".
+  const RFC_SECRET = base32Encode(Buffer.from('12345678901234567890'));
+
+  it('matches the RFC 4226 HOTP vectors', () => {
+    expect(hotp(RFC_SECRET, 0)).toBe('755224');
+    expect(hotp(RFC_SECRET, 1)).toBe('287082');
+    expect(hotp(RFC_SECRET, 8)).toBe('399871');
+  });
+
+  it('matches the RFC 6238 TOTP vectors at 30-second steps', () => {
+    expect(verifyTotp(RFC_SECRET, '287082', { timestampMs: 59_000, window: 0 }).ok).toBe(true);
+    expect(verifyTotp(RFC_SECRET, '081804', { timestampMs: 1_111_111_109_000, window: 0 }).ok).toBe(true);
+    expect(verifyTotp(RFC_SECRET, '050471', { timestampMs: 1_111_111_111_000, window: 0 }).ok).toBe(true);
+    expect(verifyTotp(RFC_SECRET, '005924', { timestampMs: 1_234_567_890_000, window: 0 }).ok).toBe(true);
+    expect(verifyTotp(RFC_SECRET, '279037', { timestampMs: 2_000_000_000_000, window: 0 }).ok).toBe(true);
+  });
+
+  it('accepts one step of clock drift and rejects an unrelated code', () => {
+    const at = 1_700_000_000_000;
+    const code = hotp(RFC_SECRET, Math.floor(at / 30_000) + 1);
+    expect(verifyTotp(RFC_SECRET, code, { timestampMs: at, window: 1 }).ok).toBe(true);
+    expect(verifyTotp(RFC_SECRET, '000000', { timestampMs: at, window: 1 }).ok).toBe(false);
+    expect(verifyTotp(RFC_SECRET, '12345', { timestampMs: at }).reason).toBe('malformed');
+  });
+
+  it('rejects a code that already signed in once', () => {
+    const at = 1_700_000_000_000;
+    const counter = Math.floor(at / 30_000);
+    const code = hotp(RFC_SECRET, counter);
+    const first = verifyTotp(RFC_SECRET, code, { timestampMs: at, lastCounter: 0 });
+    expect(first.ok).toBe(true);
+    expect(first.counter).toBe(counter);
+    const replay = verifyTotp(RFC_SECRET, code, { timestampMs: at, lastCounter: first.counter! });
+    expect(replay.ok).toBe(false);
+    expect(replay.reason).toBe('replayed');
+  });
+
+  it('round-trips base32 and generates 8 recovery codes that only match once each', () => {
+    expect(base32Encode(base32Decode(RFC_SECRET))).toBe(RFC_SECRET.replace(/=+$/, ''));
+    const codes = generateRecoveryCodes();
+    expect(codes).toHaveLength(8);
+    expect(new Set(codes).size).toBe(8);
+    const hashes = codes.map((code) => hashRecoveryCode('user-1', code));
+    expect(matchesRecoveryCode('user-1', codes[3]!, hashes)).toBe(3);
+    expect(matchesRecoveryCode('user-1', codes[3]!.toUpperCase(), hashes)).toBe(3);
+    expect(matchesRecoveryCode('user-2', codes[3]!, hashes)).toBe(-1);
+    expect(normalizeRecoveryCode(codes[0]!)).toBe(codes[0]!.replace('-', '').toUpperCase());
+    expect(matchesRecoveryCode('user-1', 'dead-beef', hashes)).toBe(-1);
   });
 });
 

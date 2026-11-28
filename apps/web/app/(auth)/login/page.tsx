@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   account_suspended: 'This account is suspended. Contact support to restore access.',
   account_closed: 'This account has been closed.',
   rate: 'Too many attempts. Wait a few minutes and try again.',
+  mfa_expired: 'Your verification window expired. Sign in again.',
   invalid: 'Enter your email address and password.',
   unexpected: 'Something went wrong. Please try again.',
 };

@@ -11,6 +11,7 @@ async function requireAdmin() {
   const user = await getSessionUser();
   if (!user) redirect('/login?next=/admin');
   if (user.role !== 'admin') redirect('/dashboard');
+  if (!user.mfaEnabled) redirect('/settings?section=security&mfa=required');
   return user;
 }
 

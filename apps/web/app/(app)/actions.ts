@@ -319,6 +319,57 @@ export async function reverseImportAction(formData: FormData): Promise<void> {
   redirect(`/import?reversed=${removed}`);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Two-factor authentication (security settings, available even read-only)     */
+/* -------------------------------------------------------------------------- */
+
+async function currentSessionUser() {
+  const user = await getSessionUser();
+  if (!user) redirect('/login?next=/settings');
+  return user;
+}
+
+export async function beginMfaAction(): Promise<void> {
+  const user = await currentSessionUser();
+  const { beginMfaEnrolment } = await import('@/lib/auth/mfa');
+  await beginMfaEnrolment(user.id);
+  revalidatePath('/settings');
+  redirect('/settings?section=security&mfa=started');
+}
+
+export async function confirmMfaAction(formData: FormData): Promise<void> {
+  const user = await currentSessionUser();
+  const { confirmMfaEnrolment } = await import('@/lib/auth/mfa');
+  const codes = await confirmMfaEnrolment(user.id, text(formData, 'code'));
+  if (!codes) redirect('/settings?section=security&mfa=invalid');
+  revalidatePath('/settings');
+  redirect('/settings?section=security&mfa=enabled');
+}
+
+export async function cancelMfaAction(): Promise<void> {
+  const user = await currentSessionUser();
+  const { cancelMfaEnrolment } = await import('@/lib/auth/mfa');
+  await cancelMfaEnrolment(user.id);
+  revalidatePath('/settings');
+  redirect('/settings?section=security&mfa=cancelled');
+}
+
+export async function disableMfaAction(formData: FormData): Promise<void> {
+  const user = await currentSessionUser();
+  const { disableMfa } = await import('@/lib/auth/mfa');
+  const ok = await disableMfa(user.id, text(formData, 'password'), text(formData, 'code'));
+  revalidatePath('/settings');
+  redirect(`/settings?section=security&mfa=${ok ? 'disabled' : 'disable_failed'}`);
+}
+
+export async function dismissRecoveryCodesAction(): Promise<void> {
+  await currentSessionUser();
+  const { clearRecoveryCodesCookie } = await import('@/lib/auth/mfa');
+  await clearRecoveryCodesCookie();
+  revalidatePath('/settings');
+  redirect('/settings?section=security');
+}
+
 export async function saveSettingsAction(formData: FormData): Promise<void> {
   const user = await guardWrite();
   const timezone = text(formData, 'timezone') || 'America/New_York';

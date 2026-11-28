@@ -7,13 +7,13 @@ Last updated: 2026-11-28. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 59 unit/integration + 13 browser acceptance tests passing |
+| Automated tests | 64 unit/integration + 14 browser acceptance tests |
 | Production build | Passing; 46 routes generated |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
 | Production | Not deployed — no server, DNS, Stripe live keys, domain or authorization |
 
-**Completion estimate: ~80% of the cloud directive.** The remaining 22% is mostly work
+**Completion estimate: ~82% of the cloud directive.** The remaining 22% is mostly work
 that cannot be done without the owner's server, credentials and live payment approval,
 plus three genuine feature gaps (admin MFA, image annotations, saved import templates)
 and load testing.
@@ -28,7 +28,7 @@ and load testing.
 | Migrations on real PostgreSQL engine | `npm run db:migrate` | 2 migrations applied |
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
 | Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
-| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 13 passed (49 s) |
+| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 14 passed (1.4 min) |
 
 Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
 listing, reading by id, updating, deleting, posting into another customer's account,
@@ -42,6 +42,10 @@ attaching a screenshot, exporting, and RLS session settings.
   help, FAQ, contact, changelog, status, legal drafts, auth pages.
 - Auth: register, email verification, login, forgot/reset password, password change,
   session listing and revocation, login rate limiting, security events, audit log.
+- Two-factor authentication: RFC 6238 TOTP (validated against the RFC vectors), optional
+  for customers, mandatory before the owner console renders, eight single-use recovery
+  codes stored as salted hashes, replay protection via the last accepted counter, and
+  rate-limited challenges (per IP and per account).
 - Entitlements: active / past-due / canceled-until-period-end / expired read-only /
   suspended, enforced on every mutation.
 - Billing: plan selection, Stripe checkout creation, portal, webhook verification and
@@ -61,13 +65,14 @@ attaching a screenshot, exporting, and RLS session settings.
 - Project cleanup: Electron shell, installer pipelines, hardware licensing, desktop QA
   scripts, generated installers and the desktop renderer removed; ~386 MB recovered.
 
-### Verified in a browser (Playwright, 13 tests)
+### Verified in a browser (Playwright, 14 tests)
 
 Public homepage and pricing, unauthenticated redirect, synthetic demo labelling,
 registration, sign-in, Command Center data, ledger → trade detail, calendar,
 Performance Lab, Trade Vault, billing plan display, session list, admin route
-blocked for customers, CSV export, screenshot upload through private storage, and
-the owner console (revenue, customers, operations).
+blocked for customers, CSV export, screenshot upload through private storage,
+customer TOTP enrolment and disable, the owner sign-in challenge (password →
+TOTP → console), and the owner console (revenue, customers, operations).
 
 Screenshots of the running application are in `docs/media/`.
 
@@ -83,10 +88,6 @@ Screenshots of the running application are in `docs/media/`.
 
 ### Not built
 
-- **MFA** (optional for customers, mandatory for admins). This is the most important
-  security gap before a public launch; `docs/SECURITY.md` records the mitigation
-  (long random owner password, owner account not exposed to customers, sessions
-  revocable) and the plan (TOTP enrolment with recovery codes).
 - Image annotations on screenshots.
 - Saved CSV mapping templates.
 - Guided SQLite → PostgreSQL migration wizard. The desktop CSV export imports cleanly
@@ -120,8 +121,8 @@ them.
 
 ## Immediate next steps
 
-1. Add TOTP MFA and enforce it for the owner account.
-2. Install Playwright browsers and add the customer-journey suite to CI.
-3. Stand up staging from `infrastructure/` and run the backup/restore drill.
-4. Load test import and analytics endpoints with realistic volumes.
-5. Saved import templates and screenshot annotations.
+1. Diagnose the Linux-only upload 500 seen in GitHub Actions.
+2. Stand up staging from `infrastructure/` and run the backup/restore drill.
+3. Load test import and analytics endpoints with realistic volumes.
+4. Saved import templates and screenshot annotations.
+5. Make email verification a gate before trading (product decision).

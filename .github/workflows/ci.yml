@@ -74,6 +74,7 @@ jobs:
           RATE_LIMIT_DISABLED: '1'
           ADMIN_EMAIL: owner@hightimestradings.local
           ADMIN_PASSWORD: OwnerPass1234
+          ADMIN_MFA_SECRET: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
           DEMO_EMAIL: demo@hightimestradings.local
           DEMO_PASSWORD: DemoPass1234
 

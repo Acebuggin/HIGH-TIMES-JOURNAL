@@ -364,6 +364,15 @@ export const MIGRATIONS: Migration[] = [
     id: '0002_row_level_security',
     statements: rls,
   },
+  {
+    id: '0003_totp_mfa',
+    statements: [
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_secret text`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_recovery_codes text[] NOT NULL DEFAULT '{}'`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_last_counter integer NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

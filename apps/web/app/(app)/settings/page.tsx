@@ -5,10 +5,20 @@ import { Badge, Button, ButtonLink, Card, Field, Input, Notice, Select } from '@
 import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
+import { getMfaState, readRecoveryCodesCookie } from '@/lib/auth/mfa';
 import { listInstruments } from '@/lib/services/instruments';
 import { storageUsage } from '@/lib/services/images';
 import { changePasswordAction } from '@/app/(auth)/actions';
-import { deleteMyAccountAction, saveInstrumentAction, saveSettingsAction } from '@/app/(app)/actions';
+import {
+  beginMfaAction,
+  cancelMfaAction,
+  confirmMfaAction,
+  deleteMyAccountAction,
+  disableMfaAction,
+  dismissRecoveryCodesAction,
+  saveInstrumentAction,
+  saveSettingsAction,
+} from '@/app/(app)/actions';
 import { TIMEZONES, ASSET_CLASSES, pointValueOf } from '@htt/engine';
 import { bytes, money } from '@/lib/utils';
 
@@ -25,17 +35,20 @@ const SECTIONS = [
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; saved?: string; updated?: string; error?: string }>;
+  searchParams: Promise<{ section?: string; saved?: string; updated?: string; error?: string; mfa?: string }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
   const section = SECTIONS.find((item) => item.key === params.section)?.key ?? 'preferences';
 
-  const [instruments, usage, entitlement] = await Promise.all([
+  const [instruments, usage, entitlement, mfa, recoveryCodes] = await Promise.all([
     listInstruments(user.id),
     storageUsage(user.id),
     getEntitlement(user),
+    getMfaState(user.id, user.email),
+    readRecoveryCodesCookie(),
   ]);
+  const mfaRequired = params.mfa === 'required';
 
   return (
     <div>
@@ -225,6 +238,146 @@ export default async function SettingsPage({
 
       {section === 'security' ? (
         <div className="grid gap-4 xl:grid-cols-2">
+          {mfaRequired ? (
+            <div className="xl:col-span-2">
+              <Notice tone="danger" title="Two-factor authentication is required">
+                The owner console only opens for accounts with an authenticator app enrolled. Set it up below to
+                continue.
+              </Notice>
+            </div>
+          ) : null}
+          {params.mfa === 'reset' ? (
+            <div className="xl:col-span-2">
+              <Notice tone="warn" title="Recovery code used">
+                Two-factor authentication was switched off so you can sign in. Enrol again now to protect the account.
+              </Notice>
+            </div>
+          ) : null}
+          {params.mfa === 'enabled' || params.mfa === 'disabled' ? (
+            <div className="xl:col-span-2">
+              <Notice tone="success">
+                {params.mfa === 'enabled' ? 'Two-factor authentication is now on.' : 'Two-factor authentication is off.'}
+              </Notice>
+            </div>
+          ) : null}
+          {params.mfa === 'invalid' ? (
+            <div className="xl:col-span-2">
+              <Notice tone="danger">That code did not match. Check the time on your device and try again.</Notice>
+            </div>
+          ) : null}
+          {params.mfa === 'disable_failed' ? (
+            <div className="xl:col-span-2">
+              <Notice tone="danger">Password or code was incorrect. Two-factor authentication is still on.</Notice>
+            </div>
+          ) : null}
+
+          <div className="space-y-4 xl:col-span-2">
+            <Panel
+              title="Two-factor authentication"
+              description="TOTP codes from any authenticator app, with single-use recovery codes."
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={mfa.enabled ? 'gain' : 'warn'}>{mfa.enabled ? 'Enabled' : 'Not enabled'}</Badge>
+                {mfa.enabled ? (
+                  <span className="text-[11px] text-[color:var(--color-muted)]">
+                    {mfa.recoveryCodesRemaining} recovery code{mfa.recoveryCodesRemaining === 1 ? '' : 's'} remaining
+                  </span>
+                ) : null}
+              </div>
+
+              {mfa.enabled ? (
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 p-3">
+                    <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                      Your password alone no longer opens this account. Recovery codes still work once each and
+                      switch two-factor off so you can re-enrol.
+                    </p>
+                  </div>
+                  <form action={disableMfaAction} className="space-y-2">
+                    <p className="text-[11px] text-[color:var(--color-muted)]">
+                      Turn off two-factor authentication. Requires your password and a current code.
+                    </p>
+                    <Input name="password" type="password" placeholder="Current password" autoComplete="current-password" required />
+                    <Input name="code" placeholder="123456 or recovery code" autoComplete="one-time-code" required className="font-mono" />
+                    <Button type="submit" variant="danger" size="sm">
+                      Disable two-factor
+                    </Button>
+                  </form>
+                </div>
+              ) : mfa.pendingSecret ? (
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <p className="text-[11.5px] text-[color:var(--color-muted)]">
+                      Add this secret to your authenticator app — manually or by the setup link — then confirm the
+                      six-digit code it shows.
+                    </p>
+                    <p className="mt-2 break-all rounded-lg border border-[color:var(--color-line-soft)] bg-black/30 p-2 font-mono text-[11.5px] text-white">
+                      {mfa.pendingSecret}
+                    </p>
+                    {mfa.otpauth ? (
+                      <a
+                        href={mfa.otpauth}
+                        className="mt-2 block break-all text-[10px] text-[color:var(--color-blue-300)] hover:text-white"
+                      >
+                        {mfa.otpauth}
+                      </a>
+                    ) : null}
+                    <form action={cancelMfaAction} className="mt-3">
+                      <Button type="submit" variant="ghost" size="sm">
+                        Cancel setup
+                      </Button>
+                    </form>
+                  </div>
+                  <form action={confirmMfaAction} className="space-y-2">
+                    <Field label="Code from the app" htmlFor="mfaCode" hint="Six digits">
+                      <Input
+                        id="mfaCode"
+                        name="code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        required
+                        placeholder="123456"
+                        className="font-mono tracking-[0.3em]"
+                      />
+                    </Field>
+                    <Button type="submit" className="w-full">
+                      Confirm and enable
+                    </Button>
+                  </form>
+                </div>
+              ) : (
+                <div className="mt-3">
+                  <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                    Protect the account with a time-based code from an authenticator app. Recovery codes let you back
+                    in if the device is lost.
+                  </p>
+                  <form action={beginMfaAction} className="mt-3">
+                    <Button type="submit">Set up two-factor</Button>
+                  </form>
+                </div>
+              )}
+
+              {recoveryCodes && recoveryCodes.length > 0 ? (
+                <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] p-3">
+                  <p className="text-[11.5px] font-medium text-amber-200">
+                    Save these recovery codes now. They are shown only once.
+                  </p>
+                  <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-[11.5px] text-white sm:grid-cols-4">
+                    {recoveryCodes.map((code) => (
+                      <li key={code}>{code}</li>
+                    ))}
+                  </ul>
+                  <form action={dismissRecoveryCodesAction} className="mt-3">
+                    <Button type="submit" size="sm" variant="secondary">
+                      I have saved them
+                    </Button>
+                  </form>
+                </div>
+              ) : null}
+            </Panel>
+          </div>
+
           <Panel title="Change password" description="Minimum 10 characters with a letter and a number.">
             <form action={changePasswordAction} className="space-y-3">
               <Field label="Current password" htmlFor="currentPassword">

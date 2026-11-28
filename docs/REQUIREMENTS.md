@@ -118,8 +118,8 @@ cloud requirements and what actually exists. Status vocabulary:
 | CSRF protection | Built | SameSite cookies + Next server-action origin checks |
 | Rate limiting and brute-force protection | Built | DB-backed limiter on login, register, reset, contact |
 | Audit and security logging | Built | `audit_logs`, `security_events`, admin view |
-| Optional customer MFA | Not built | |
-| Mandatory admin MFA | Not built | **Security gap for production**; see `docs/SECURITY.md` |
+| Optional customer MFA | Built, Tested | TOTP enrolment in Settings → Security, RFC vectors in `tests/security.test.ts` |
+| Mandatory admin MFA | Built, Tested | Admin layout and admin server actions redirect to enrolment until TOTP is enabled; browser test signs in with a generated code |
 | Entitlement enforcement server-side | Built, Tested | `requireWriteAccess` on every mutation |
 | Read-only after expiry, export always | Built, Tested | Entitlement tests |
 | Account deletion and export | Built | Type-email confirmation, CSV export |

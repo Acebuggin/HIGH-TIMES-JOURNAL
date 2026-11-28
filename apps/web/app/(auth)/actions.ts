@@ -12,7 +12,9 @@ import {
   resetPassword,
   verifyEmail,
 } from '@/lib/auth/account';
-import { destroyCurrentSession, getSessionUser } from '@/lib/auth/session';
+import { createSession, destroyCurrentSession, getSessionUser } from '@/lib/auth/session';
+import { clearPendingMfa, readPendingMfa, setPendingMfa, verifyMfaLogin, clearRecoveryCodesCookie } from '@/lib/auth/mfa';
+import { audit } from '@/lib/audit';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 
 async function requestMeta() {
@@ -40,15 +42,69 @@ export async function loginAction(formData: FormData): Promise<void> {
   if (!limit.allowed) redirect('/login?error=rate');
 
   let failure: string | null = null;
+  let mfaRequired = false;
+  let userId = '';
   try {
-    await loginUser(parsed.data.email, parsed.data.password, meta);
+    const result = await loginUser(parsed.data.email, parsed.data.password, meta);
+    mfaRequired = result.mfaRequired;
+    userId = result.user.id;
   } catch (error) {
     failure = codeOf(error);
   }
   if (failure) redirect(`/login?error=${failure}`);
 
   const next = String(formData.get('next') ?? '');
-  redirect(next.startsWith('/') ? next : '/dashboard');
+  const destination = next.startsWith('/') ? next : '/dashboard';
+
+  if (mfaRequired) {
+    await setPendingMfa(userId);
+    redirect(`/login/mfa?next=${encodeURIComponent(destination)}`);
+  }
+
+  redirect(destination);
+}
+
+/**
+ * Second factor step. Rate limited per IP and per account, and only reachable
+ * with the short-lived cookie issued after a correct password.
+ */
+export async function verifyMfaAction(formData: FormData): Promise<void> {
+  const next = String(formData.get('next') ?? '');
+  const destination = next.startsWith('/') ? next : '/dashboard';
+  const meta = await requestMeta();
+
+  const ipLimit = await rateLimit(`mfa:${meta.ip}`, 15, 10 * 60);
+  if (!ipLimit.allowed) redirect('/login/mfa?error=rate');
+
+  const pendingUserId = await readPendingMfa();
+  if (!pendingUserId) redirect('/login?error=mfa_expired');
+
+  const userLimit = await rateLimit(`mfa:user:${pendingUserId}`, 5, 10 * 60);
+  if (!userLimit.allowed) redirect(`/login/mfa?error=rate&next=${encodeURIComponent(destination)}`);
+
+  const code = String(formData.get('code') ?? '').trim();
+  if (!code) redirect(`/login/mfa?error=invalid&next=${encodeURIComponent(destination)}`);
+
+  const result = await verifyMfaLogin(pendingUserId, code);
+  if (!result.ok) {
+    redirect(`/login/mfa?error=${result.reason === 'replayed' ? 'replayed' : 'invalid'}&next=${encodeURIComponent(destination)}`);
+  }
+
+  await clearPendingMfa();
+  await clearRecoveryCodesCookie();
+  await createSession(pendingUserId, meta);
+  await audit({
+    actorId: pendingUserId,
+    actorRole: 'customer',
+    action: 'auth.mfa_verified',
+    targetType: 'user',
+    targetId: pendingUserId,
+    ip: meta.ip,
+    metadata: { recovery: result.usedRecovery },
+  });
+
+  if (result.usedRecovery) redirect('/settings?section=security&mfa=reset');
+  redirect(destination);
 }
 
 export async function registerAction(formData: FormData): Promise<void> {
@@ -120,6 +176,8 @@ export async function verifyEmailAction(formData: FormData): Promise<void> {
 
 export async function logoutAction(): Promise<void> {
   await destroyCurrentSession();
+  await clearPendingMfa();
+  await clearRecoveryCodesCookie();
   redirect('/');
 }
 

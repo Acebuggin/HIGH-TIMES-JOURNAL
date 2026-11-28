@@ -23,6 +23,9 @@ import { activateFixtureSubscription } from '../lib/billing/service';
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? 'owner@hightimestradings.local').toLowerCase();
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'OwnerPass1234';
+// Deterministic development-only TOTP secret so the owner console can be tested.
+// Production enrols through Settings and never uses this value.
+const ADMIN_MFA_SECRET = process.env.ADMIN_MFA_SECRET ?? 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const DEMO_EMAIL = (process.env.DEMO_EMAIL ?? 'demo@hightimestradings.local').toLowerCase();
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'DemoPass1234';
 
@@ -55,6 +58,29 @@ async function upsertUser(email: string, password: string, role: 'admin' | 'cust
     .returning({ id: schema.users.id });
   console.log(`· created ${role}: ${email}`);
   return created!.id;
+}
+
+async function ensureAdminMfa(userId: string) {
+  const rows = await getDb()
+    .select({ secret: schema.users.mfaSecret, enabled: schema.users.mfaEnabled })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .limit(1);
+  if (rows[0]?.secret && rows[0]?.enabled) {
+    console.log('· admin MFA already enrolled');
+    return;
+  }
+  await getDb()
+    .update(schema.users)
+    .set({
+      mfaSecret: ADMIN_MFA_SECRET,
+      mfaEnabled: true,
+      mfaRecoveryCodes: [],
+      mfaLastCounter: 0,
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.users.id, userId));
+  console.log('· admin MFA enrolled with the development secret');
 }
 
 async function seedDemoTrades(userId: string) {
@@ -155,10 +181,16 @@ async function main() {
   console.log('Schema ready.');
 
   const adminId = await upsertUser(ADMIN_EMAIL, ADMIN_PASSWORD, 'admin', 'Owner');
+  await ensureAdminMfa(adminId);
   await activateFixtureSubscription(adminId, 'annual');
 
   if (wantDemo) {
     const demoId = await upsertUser(DEMO_EMAIL, DEMO_PASSWORD, 'customer', 'Demo Trader');
+    // The demo customer starts without MFA so enrolment can be exercised repeatedly.
+    await getDb()
+      .update(schema.users)
+      .set({ mfaEnabled: false, mfaSecret: null, mfaRecoveryCodes: [], mfaLastCounter: 0 })
+      .where(eq(schema.users.id, demoId));
     await activateFixtureSubscription(demoId, 'monthly');
     await seedDemoTrades(demoId);
   }
@@ -166,6 +198,7 @@ async function main() {
   console.log('\nLocal accounts:');
   console.log(`  admin  ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   if (wantDemo) console.log(`  demo   ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+  console.log(`\n  admin TOTP secret (development only): ${ADMIN_MFA_SECRET}`);
   console.log('\nThese are development credentials. Do not reuse them on a public deployment.');
   await closeDb();
 }

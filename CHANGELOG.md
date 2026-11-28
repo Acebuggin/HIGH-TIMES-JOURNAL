@@ -20,6 +20,9 @@ maintained or distributed.
 - Account system: scrypt password hashing, HMAC session cookies stored hashed,
   email verification, password reset, session listing and revocation, login
   rate limiting, security-event and audit logging.
+- TOTP two-factor authentication (RFC 6238): optional for customers, mandatory
+  before the owner console renders, eight single-use recovery codes stored as
+  salted hashes, replay protection and rate-limited verification.
 - Subscriptions: $5/month and $35/year with identical features. Stripe Checkout,
   billing portal, idempotent webhook handling, past-due and cancellation
   lifecycle, read-only access after expiry, export at any time.

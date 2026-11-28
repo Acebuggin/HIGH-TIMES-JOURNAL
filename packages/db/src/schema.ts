@@ -35,6 +35,8 @@ export const users = pgTable(
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     mfaSecret: text('mfa_secret'),
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+    mfaRecoveryCodes: text('mfa_recovery_codes').array().notNull().default([]),
+    mfaLastCounter: integer('mfa_last_counter').notNull().default(0),
     suspendedAt: timestamp('suspended_at', { withTimezone: true }),
     suspendedReason: text('suspended_reason'),
     timezone: text('timezone').notNull().default('America/New_York'),
