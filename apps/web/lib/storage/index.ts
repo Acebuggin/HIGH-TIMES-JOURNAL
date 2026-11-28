@@ -9,9 +9,10 @@ import type { S3Config, StoredObject } from '@/lib/storage/types';
 export type { StoredObject } from '@/lib/storage/types';
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-export const ALLOWED_IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg', 'image/avif'] as const;
 
-const EXTENSION: Record<string, string> = {
+export type ImageContentType = 'image/webp' | 'image/png' | 'image/jpeg' | 'image/avif';
+
+const EXTENSION: Record<ImageContentType, string> = {
   'image/webp': 'webp',
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -31,7 +32,7 @@ const MIME_BY_EXT: Record<string, string> = {
  * HTML is rejected — extensions and client-provided MIME types are never
  * trusted.
  */
-export function detectImageType(buffer: Buffer): string | null {
+export function detectImageType(buffer: Buffer): ImageContentType | null {
   if (buffer.length < 12) return null;
   if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
@@ -60,19 +61,12 @@ function localPath(key: string): string {
   return target;
 }
 
-export async function putImage(
-  userId: string,
-  data: Buffer,
-  contentType: string
-): Promise<StoredObject> {
+export async function putImage(userId: string, data: Buffer): Promise<StoredObject> {
   const detected = detectImageType(data);
   if (!detected) throw new Error('Unsupported or corrupt image file.');
-  if (!ALLOWED_IMAGE_TYPES.includes(detected as (typeof ALLOWED_IMAGE_TYPES)[number])) {
-    throw new Error('Unsupported image type.');
-  }
   if (data.byteLength > MAX_IMAGE_BYTES) throw new Error('Image exceeds the 8 MB limit.');
 
-  const key = `${userId}/${randomUUID()}.${EXTENSION[detected] ?? 'webp'}`;
+  const key = `${userId}/${randomUUID()}.${EXTENSION[detected]}`;
 
   if (storageDriver() === 's3') {
     const config = s3Config() as S3Config;
@@ -96,19 +90,15 @@ export async function putImage(
 
 export async function readImage(key: string): Promise<{ body: Buffer; contentType: string } | null> {
   if (!isValidStorageKey(key)) return null;
+  const contentType = MIME_BY_EXT[key.split('.').pop() ?? ''] ?? 'application/octet-stream';
   if (storageDriver() === 's3') {
-    const config = s3Config() as S3Config;
-    const url = presign(config, 'GET', key, 60);
+    const url = presign(s3Config() as S3Config, 'GET', key, 60);
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) return null;
-    const body = Buffer.from(await response.arrayBuffer());
-    const ext = key.split('.').pop() ?? 'webp';
-    return { body, contentType: MIME_BY_EXT[ext] ?? 'application/octet-stream' };
+    return { body: Buffer.from(await response.arrayBuffer()), contentType };
   }
   try {
-    const body = await readFile(localPath(key));
-    const ext = key.split('.').pop() ?? 'webp';
-    return { body, contentType: MIME_BY_EXT[ext] ?? 'application/octet-stream' };
+    return { body: await readFile(localPath(key)), contentType };
   } catch {
     return null;
   }

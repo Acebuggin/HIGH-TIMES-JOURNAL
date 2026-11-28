@@ -1,6 +1,7 @@
 import 'server-only';
 import { mkdir, appendFile } from 'node:fs/promises';
 import path from 'node:path';
+import { appOrigin } from '@/lib/env';
 
 export interface EmailMessage {
   to: string;
@@ -13,10 +14,6 @@ export interface SendResult {
   delivered: boolean;
   provider: 'resend' | 'outbox';
   note?: string;
-}
-
-export function appOrigin(): string {
-  return process.env.APP_ORIGIN?.replace(/\/$/, '') ?? 'http://127.0.0.1:3100';
 }
 
 /**

@@ -42,6 +42,7 @@ export default async function DashboardPage({
   }));
 
   const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: user.timezone });
+  const todayPnl = days.find((day) => day.date === todayKey)?.pnl ?? 0;
   const todayReview = reviews.find((review) => review.date === todayKey);
   const reviewsThisMonth = reviews.filter((review) => review.date.startsWith(todayKey.slice(0, 7))).length;
   const lastSessions = days.slice(-6).reverse();
@@ -130,9 +131,7 @@ export default async function DashboardPage({
             <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">{formatDate(new Date(), user.timezone)}</p>
             <div className="mt-3 flex items-center justify-between rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2">
               <span className="text-[11.5px] text-[color:var(--color-muted)]">Today&apos;s realised</span>
-              <span className={`font-mono text-[12.5px] ${pnlClass(days.find((day) => day.date === todayKey)?.pnl ?? 0)}`}>
-                {money(days.find((day) => day.date === todayKey)?.pnl ?? 0, user.currency, true)}
-              </span>
+              <span className={`font-mono text-[12.5px] ${pnlClass(todayPnl)}`}>{money(todayPnl, user.currency, true)}</span>
             </div>
             <div className="mt-3 flex gap-2">
               <Link href="/review" className="flex-1 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
@@ -150,7 +149,6 @@ export default async function DashboardPage({
               {[
                 ['Unreviewed trades', String(unreviewed), unreviewed > 0 ? 'text-amber-300' : 'text-white'],
                 ['Reviews this month', String(reviewsThisMonth), 'text-white'],
-                ['Screenshots stored', String(usage.usedBytes > 0 ? '—' : '0'), 'text-white'],
                 ['Storage used', `${bytes(usage.usedBytes)} / ${bytes(usage.allowanceBytes)}`, 'text-white'],
                 ['Current streak', summary.streak.type === 'none' ? '—' : `${summary.streak.count} ${summary.streak.type}s`, 'text-white'],
               ].map(([label, value, tone]) => (
@@ -179,10 +177,7 @@ export default async function DashboardPage({
         >
           <TradeTable
             currency={user.currency}
-            rows={[...trades]
-              .sort((a, b) => new Date(b.exitTime).getTime() - new Date(a.exitTime).getTime())
-              .slice(0, 8)
-              .map((trade) => ({
+            rows={trades.slice(0, 8).map((trade) => ({
                 id: trade.id,
                 symbol: trade.symbol,
                 direction: trade.direction,
@@ -194,9 +189,9 @@ export default async function DashboardPage({
                 rMultiple: trade.rMultiple,
                 grade: trade.grade,
                 reviewed: trade.reviewed,
-                imageCount: trade.imageCount ?? 0,
-                assetClass: trade.assetClass,
-              }))}
+              imageCount: trade.imageCount ?? 0,
+              assetClass: trade.assetClass,
+            }))}
           />
         </Panel>
 

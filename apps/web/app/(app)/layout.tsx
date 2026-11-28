@@ -12,10 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await getSessionUser();
   if (!user) redirect('/login');
 
-  const [entitlement, maintenance] = await Promise.all([
-    getEntitlement(user),
-    getMaintenanceMode().catch(() => false),
-  ]);
+  const [entitlement, maintenance] = await Promise.all([getEntitlement(user), getMaintenanceMode()]);
 
   return (
     <TerminalShell

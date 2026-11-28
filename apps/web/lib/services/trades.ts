@@ -12,7 +12,7 @@ import {
 } from '@htt/engine';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
-import { findInstrument, ensureInstruments, listInstruments } from '@/lib/services/instruments';
+import { findInstrument, ensureInstruments } from '@/lib/services/instruments';
 import { deleteImage } from '@/lib/storage';
 import { assertAccountOwned } from '@/lib/services/accounts';
 
@@ -106,7 +106,7 @@ export async function pageTrades(
       .select()
       .from(trades)
       .where(where)
-      .orderBy(desc(trades.exitTime))
+      .orderBy(desc(trades.exitTime), desc(trades.createdAt))
       .limit(Math.min(query.limit ?? 50, 500))
       .offset(query.offset ?? 0),
     dbc.select({ total: sql<number>`count(*)::int` }).from(trades).where(where),
@@ -139,6 +139,51 @@ export interface SaveTradeOptions {
   source?: 'manual' | 'import' | 'demo' | 'api';
   importBatchId?: string | null;
   dedupeKey?: string | null;
+}
+
+type InstrumentRow = NonNullable<Awaited<ReturnType<typeof findInstrument>>>;
+
+/** Columns shared by insert and update, so a new field cannot drift between them. */
+function tradeColumns(
+  input: TradeInput,
+  symbol: string,
+  instrument: InstrumentRow,
+  metrics: ReturnType<typeof computeTradeMetrics>
+) {
+  return {
+    accountId: input.accountId,
+    strategyId: input.strategyId ?? null,
+    symbol,
+    assetClass: instrument.assetClass,
+    direction: input.direction,
+    quantity: input.quantity,
+    entryPrice: input.entryPrice,
+    exitPrice: input.exitPrice,
+    entryTime: new Date(input.entryTime),
+    exitTime: new Date(input.exitTime),
+    stopLoss: input.stopLoss ?? null,
+    takeProfit: input.takeProfit ?? null,
+    fees: roundMoney(input.fees ?? 0),
+    fxRate: metrics.basis.fxRate,
+    grossPnl: metrics.grossPnl,
+    netPnl: metrics.netPnl,
+    brokerPnl: input.brokerPnl ?? null,
+    pnlOverride: input.pnlOverride ?? null,
+    points: metrics.points,
+    ticks: metrics.ticks,
+    riskAmount: metrics.riskAmount,
+    rMultiple: metrics.rMultiple,
+    session: input.session ?? null,
+    setupQuality: input.setupQuality ?? null,
+    grade: input.grade ?? null,
+    emotion: input.emotion ?? null,
+    mistakes: input.mistakes ?? [],
+    tags: input.tags ?? [],
+    lessons: input.lessons ?? '',
+    notes: input.notes ?? '',
+    reviewed: input.reviewed ?? false,
+    calculatorVersion: metrics.calculatorVersion,
+  };
 }
 
 export async function createTrade(
@@ -186,41 +231,10 @@ export async function createTrade(
     .insert(trades)
     .values({
       userId,
-      accountId: input.accountId,
-      strategyId: input.strategyId ?? null,
       importBatchId: options.importBatchId ?? null,
-      symbol,
-      assetClass: instrument.assetClass,
-      direction: input.direction,
-      quantity: input.quantity,
-      entryPrice: input.entryPrice,
-      exitPrice: input.exitPrice,
-      entryTime,
-      exitTime,
-      stopLoss: input.stopLoss ?? null,
-      takeProfit: input.takeProfit ?? null,
-      fees: roundMoney(input.fees ?? 0),
-      fxRate: metrics.basis.fxRate,
-      grossPnl: metrics.grossPnl,
-      netPnl: metrics.netPnl,
-      brokerPnl: input.brokerPnl ?? null,
-      pnlOverride: input.pnlOverride ?? null,
-      points: metrics.points,
-      ticks: metrics.ticks,
-      riskAmount: metrics.riskAmount,
-      rMultiple: metrics.rMultiple,
-      session: input.session ?? null,
-      setupQuality: input.setupQuality ?? null,
-      grade: input.grade ?? null,
-      emotion: input.emotion ?? null,
-      mistakes: input.mistakes ?? [],
-      tags: input.tags ?? [],
-      lessons: input.lessons ?? '',
-      notes: input.notes ?? '',
-      reviewed: input.reviewed ?? false,
       dedupeKey,
       source,
-      calculatorVersion: metrics.calculatorVersion,
+      ...tradeColumns(input, symbol, instrument, metrics),
     })
     .onConflictDoNothing()
     .returning();
@@ -257,38 +271,7 @@ export async function updateTrade(userId: string, id: string, input: TradeInput)
   const rows = await getDb()
     .update(trades)
     .set({
-      accountId: input.accountId,
-      strategyId: input.strategyId ?? null,
-      symbol,
-      assetClass: instrument.assetClass,
-      direction: input.direction,
-      quantity: input.quantity,
-      entryPrice: input.entryPrice,
-      exitPrice: input.exitPrice,
-      entryTime,
-      exitTime,
-      stopLoss: input.stopLoss ?? null,
-      takeProfit: input.takeProfit ?? null,
-      fees: roundMoney(input.fees ?? 0),
-      fxRate: metrics.basis.fxRate,
-      grossPnl: metrics.grossPnl,
-      netPnl: metrics.netPnl,
-      brokerPnl: input.brokerPnl ?? null,
-      pnlOverride: input.pnlOverride ?? null,
-      points: metrics.points,
-      ticks: metrics.ticks,
-      riskAmount: metrics.riskAmount,
-      rMultiple: metrics.rMultiple,
-      session: input.session ?? null,
-      setupQuality: input.setupQuality ?? null,
-      grade: input.grade ?? null,
-      emotion: input.emotion ?? null,
-      mistakes: input.mistakes ?? [],
-      tags: input.tags ?? [],
-      lessons: input.lessons ?? '',
-      notes: input.notes ?? '',
-      reviewed: input.reviewed ?? false,
-      calculatorVersion: metrics.calculatorVersion,
+      ...tradeColumns(input, symbol, instrument, metrics),
       updatedAt: new Date(),
     })
     .where(and(eq(trades.userId, userId), eq(trades.id, id)))
@@ -419,20 +402,4 @@ export function tradesToCsv(rows: Trade[], timezone: string): string {
       .join(',')
   );
   return [`# timezone=${timezone}`, header.join(','), ...lines].join('\n');
-}
-
-export async function tradeStatsForAccount(userId: string, accountId: string) {
-  await db();
-  const rows = await getDb()
-    .select({
-      count: sql<number>`count(*)::int`,
-      net: sql<number>`coalesce(sum(coalesce(${trades.pnlOverride}, ${trades.netPnl})), 0)::double precision`,
-    })
-    .from(trades)
-    .where(and(eq(trades.userId, userId), eq(trades.accountId, accountId)));
-  return rows[0] ?? { count: 0, net: 0 };
-}
-
-export async function allInstrumentsForUser(userId: string) {
-  return listInstruments(userId);
 }

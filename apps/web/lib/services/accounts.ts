@@ -64,49 +64,32 @@ export async function saveAccount(userId: string, input: AccountInput): Promise<
   const dbc = getDb();
   const name = input.name.trim().slice(0, 120);
   if (!name) throw new Error('Account name is required.');
+  const values = {
+    name,
+    firm: input.firm ?? '',
+    externalAccountId: input.externalAccountId ?? '',
+    type: input.type ?? 'personal',
+    startingBalance: input.startingBalance ?? 0,
+    profitTarget: input.profitTarget ?? null,
+    maxLoss: input.maxLoss ?? null,
+    dailyLossLimit: input.dailyLossLimit ?? null,
+    consistencyPct: input.consistencyPct ?? null,
+    status: input.status ?? 'active',
+    currency: input.currency ?? 'USD',
+    notes: input.notes ?? '',
+  };
 
   if (input.id) {
     const rows = await dbc
       .update(tradingAccounts)
-      .set({
-        name,
-        firm: input.firm ?? '',
-        externalAccountId: input.externalAccountId ?? '',
-        type: input.type ?? 'personal',
-        startingBalance: input.startingBalance ?? 0,
-        profitTarget: input.profitTarget ?? null,
-        maxLoss: input.maxLoss ?? null,
-        dailyLossLimit: input.dailyLossLimit ?? null,
-        consistencyPct: input.consistencyPct ?? null,
-        status: input.status ?? 'active',
-        currency: input.currency ?? 'USD',
-        notes: input.notes ?? '',
-        updatedAt: new Date(),
-      })
+      .set({ ...values, updatedAt: new Date() })
       .where(and(eq(tradingAccounts.userId, userId), eq(tradingAccounts.id, input.id)))
       .returning();
     if (!rows[0]) throw new Error('Account not found.');
     return toAccount(rows[0]);
   }
 
-  const rows = await dbc
-    .insert(tradingAccounts)
-    .values({
-      userId,
-      name,
-      firm: input.firm ?? '',
-      externalAccountId: input.externalAccountId ?? '',
-      type: input.type ?? 'personal',
-      startingBalance: input.startingBalance ?? 0,
-      profitTarget: input.profitTarget ?? null,
-      maxLoss: input.maxLoss ?? null,
-      dailyLossLimit: input.dailyLossLimit ?? null,
-      consistencyPct: input.consistencyPct ?? null,
-      status: input.status ?? 'active',
-      currency: input.currency ?? 'USD',
-      notes: input.notes ?? '',
-    })
-    .returning();
+  const rows = await dbc.insert(tradingAccounts).values({ userId, ...values }).returning();
   return toAccount(rows[0]!);
 }
 

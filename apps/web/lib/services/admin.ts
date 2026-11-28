@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, count, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
 import {
   appSettings,
   auditLogs,
@@ -14,6 +14,7 @@ import {
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
 import { audit } from '@/lib/audit';
+import { appVersion } from '@/lib/env';
 
 export interface AdminOverview {
   totalUsers: number;
@@ -103,10 +104,8 @@ export async function adminOverview(): Promise<AdminOverview> {
     } else if (row.status === 'past_due') {
       pastDue += 1;
     }
-    if (row.status === 'canceled' || row.lastInvoiceStatus === 'refunded') {
-      if (row.status === 'canceled') canceled += 1;
-      if (row.lastInvoiceStatus === 'refunded') refunded += 1;
-    }
+    if (row.status === 'canceled') canceled += 1;
+    if (row.lastInvoiceStatus === 'refunded') refunded += 1;
     if (row.lastInvoiceStatus === 'failed') failedPayments += 1;
   }
 
@@ -166,9 +165,12 @@ export async function listCustomers(search?: string, limit = 100): Promise<Admin
     .from(users)
     .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
     .where(
-      search && search.trim()
-        ? sql`(${users.email} ilike ${`%${search.trim()}%`} OR ${users.displayName} ilike ${`%${search.trim()}%`})`
-        : sql`${users.deletedAt} is null`
+      and(
+        sql`${users.deletedAt} is null`,
+        search?.trim()
+          ? sql`(${users.email} ilike ${`%${search.trim()}%`} OR ${users.displayName} ilike ${`%${search.trim()}%`})`
+          : undefined
+      )
     )
     .orderBy(desc(users.createdAt))
     .limit(Math.min(limit, 500));
@@ -295,16 +297,6 @@ export async function systemHealth() {
     uptimeSeconds: Math.round(process.uptime()),
     memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
     nodeVersion: process.version,
-    version: process.env.APP_VERSION ?? '2.0.0',
+    version: appVersion(),
   };
-}
-
-export async function adminCustomerIdsWithRecentSignups(days = 7): Promise<string[]> {
-  await db();
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const rows = await getDb()
-    .select({ id: users.id })
-    .from(users)
-    .where(and(gte(users.createdAt, since), inArray(users.role, ['customer', 'admin'])));
-  return rows.map((row) => row.id);
 }

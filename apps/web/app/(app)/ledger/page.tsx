@@ -24,13 +24,11 @@ export default async function LedgerPage({
   searchParams: Promise<{
     account?: string;
     symbol?: string;
-    direction?: string;
     page?: string;
     new?: string;
     error?: string;
     created?: string;
     deleted?: string;
-    reviewed?: string;
   }>;
 }) {
   const user = await requireUser();

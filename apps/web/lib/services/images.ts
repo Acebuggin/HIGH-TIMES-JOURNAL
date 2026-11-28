@@ -71,7 +71,7 @@ export async function addTradeImage(
     throw new Error('Storage allowance reached. Remove unused screenshots or contact support.');
   }
 
-  const stored = await putImage(userId, data, 'image/webp');
+  const stored = await putImage(userId, data);
   const order = await dbc
     .select({ max: sql<number>`coalesce(max(${tradeImages.sortOrder}), -1)::int` })
     .from(tradeImages)

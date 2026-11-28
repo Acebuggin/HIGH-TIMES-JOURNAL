@@ -29,10 +29,12 @@ export function uploadDir(): string {
   return path.join(workspaceRoot(), '.data/uploads');
 }
 
-export function appOrigin(requestOrigin?: string | null): string {
+export function appOrigin(): string {
   const configured = process.env.APP_ORIGIN?.replace(/\/$/, '');
   if (configured) return configured;
-  if (requestOrigin) return requestOrigin.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('APP_ORIGIN must be set in production, or emailed links point at localhost.');
+  }
   return 'http://127.0.0.1:3100';
 }
 
@@ -43,12 +45,17 @@ export function appVersion(): string {
 export function s3Config() {
   const bucket = process.env.S3_BUCKET;
   if (!bucket) return null;
+  const accessKeyId = process.env.S3_ACCESS_KEY_ID ?? '';
+  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY ?? '';
+  if (!accessKeyId || !secretAccessKey) {
+    throw new Error('S3_BUCKET is set but S3_ACCESS_KEY_ID or S3_SECRET_ACCESS_KEY is missing.');
+  }
   return {
     bucket,
     region: process.env.S3_REGION ?? 'us-east-1',
     endpoint: process.env.S3_ENDPOINT?.replace(/\/$/, '') ?? null,
-    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+    accessKeyId,
+    secretAccessKey,
     forcePathStyle: process.env.S3_FORCE_PATH_STYLE === '1',
   };
 }
