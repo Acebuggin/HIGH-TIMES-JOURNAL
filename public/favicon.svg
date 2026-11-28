@@ -1,17 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#101A2B"/>
-      <stop offset="1" stop-color="#070B12"/>
-    </linearGradient>
-    <linearGradient id="mark" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#3B82F6"/>
-      <stop offset="1" stop-color="#60A5FA"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#bg)" stroke="#1E2B40" stroke-width="2"/>
-  <path d="M19 20v24M39 20v24" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round"/>
-  <path d="M19 32h20" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round"/>
-  <path d="M22 40l11-9 8-7" stroke="url(#mark)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <circle cx="43" cy="22" r="3" fill="#22C55E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HIGH TIMES TRADINGS">
+  <rect width="64" height="64" rx="14" fill="#04060b"/>
+  <rect x="1" y="1" width="62" height="62" rx="13.5" fill="none" stroke="#1b2438"/>
+  <path d="M16 44V20h6v9h8v-9h6v24h-6v-9h-8v9z" fill="#f4f7ff"/>
+  <path d="M40 44V20h6v18h8v6z" fill="#3d7bff"/>
 </svg>

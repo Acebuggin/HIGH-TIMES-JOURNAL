@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
+
+## [2.0.0] — 2026-11-28
+
+The desktop application is discontinued. This release is a browser-based,
+multi-tenant SaaS platform. The previous product is preserved on the
+`archive/desktop-v1` branch and in an external Git bundle; it is no longer
+maintained or distributed.
+
+### Added
+
+- Next.js 15 application with marketing site, authentication, trading terminal
+  and a separate owner administration console.
+- Multi-tenant PostgreSQL schema (Drizzle) with `user_id` scoping on every
+  service query, row-level security policies, indexes and transactional writes.
+- Embedded PGlite database for local development and tests, using the same
+  migrations as production PostgreSQL.
+- Account system: scrypt password hashing, HMAC session cookies stored hashed,
+  email verification, password reset, session listing and revocation, login
+  rate limiting, security-event and audit logging.
+- Subscriptions: $5/month and $35/year with identical features. Stripe Checkout,
+  billing portal, idempotent webhook handling, past-due and cancellation
+  lifecycle, read-only access after expiry, export at any time.
+- Fixture billing mode so the full journey can be exercised without Stripe keys,
+  hard-blocked in production unless explicitly enabled.
+- Multi-asset engine: futures, forex, CFDs, equities, options, crypto spot and
+  perpetuals, plus custom and paper instruments. Point/tick values, pip and lot
+  values, contract multipliers, fees, FX conversion, R multiples and broker
+  reconciliation.
+- CSV Import Center: drag and drop, header-based format detection, column
+  mapping, execution-level FIFO reconstruction, duplicate detection, preview,
+  batch history and reversal.
+- Terminal modules: Command Center, Calendar, Ledger, Performance Lab, Trade
+  Vault, Account Center, Strategy Playbook, Review Room, Import Center,
+  Backtesting Journal, Notebook, Settings, Sessions and Billing.
+- Private screenshot storage with magic-byte validation, 8 MB cap, WebP
+  normalisation, storage quotas, signed expiring URLs and owner checks.
+- Analytics with explicit sample sizes: equity curve, drawdown, profit factor,
+  expectancy, streaks, hour/session/weekday buckets, per-instrument and
+  per-strategy breakdowns.
+- Owner console: MRR/ARR, subscriber mix, registrations, cancellations, failed
+  payments, storage, runtime health, security events, audit log, maintenance
+  mode, per-customer suspension and feature flags.
+- Vitest suites covering financial calculations, analytics, security controls
+  and cross-tenant isolation (59 tests).
+- Docker Compose, Dockerfile, nginx TLS proxy, systemd unit, encrypted backup
+  script and CI workflow for the VDS deployment.
+
+### Changed
+
+- Commercial storage moved from local SQLite to PostgreSQL.
+- Distribution moved from signed installers to the web; customers receive
+  updates automatically on deploy.
+- Licensing moved from hardware fingerprints to account sessions and
+  server-enforced subscription entitlements.
+
+### Removed
+
+- Electron main/preload processes, IPC layer, builder configuration and icons.
+- NSIS/DMG/ZIP installer pipelines, Windows ARM64/x64 and macOS packaging.
+- Hardware fingerprinting and one-computer activation.
+- Desktop update installer and its manual update flow.
+- `installers/`, `dist/`, `dist-electron/`, `build/`, `src/` (desktop renderer),
+  `electron/`, desktop QA scripts and the macOS installer workflow.

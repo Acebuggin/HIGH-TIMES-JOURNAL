@@ -1,0 +1,76 @@
+# Security
+
+## Data we hold
+
+Email address, display name, hashed password, session metadata (IP, user agent),
+subscription identifiers, and the customer's own trading records: trades, notes,
+strategies, reviews, imported CSVs and screenshots. No card numbers ever reach this
+application — Stripe Checkout and the billing portal handle them.
+
+## Controls in place
+
+| Area | Control |
+| --- | --- |
+| Passwords | scrypt (N=16384, r=8, p=1), 16-byte random salt, constant-time verification, minimum length/entropy policy, breached-pattern rejection for the most obvious values |
+| Sessions | 256-bit random token, only its SHA-256 hash stored, HttpOnly + SameSite=Lax cookie, Secure in production, 30-day expiry, per-device revocation |
+| Login abuse | Database-backed rate limits per IP and per email on login, registration, password reset and contact form |
+| Password reset | Single-use token, hashed at rest, one-hour expiry, all other tokens invalidated |
+| Email verification | Single-use token, 24-hour expiry |
+| CSRF | SameSite cookies plus Next.js server-action origin validation; destructive operations are POST-only server actions |
+| Authorisation | Session check in layouts, `requireWriteAccess()` in every mutation, `role === 'admin'` on the admin area |
+| Tenancy | `user_id` predicate on every query; RLS policies as a second layer; 9 automated cross-tenant tests |
+| Uploads | Magic-byte type detection (client MIME ignored), 8 MB cap, per-user storage allowance, generated keys, no executable extensions, stored outside the web root |
+| Attachment reads | HMAC-signed URL with 5-minute expiry **and** session-owner check; permanent public URLs do not exist |
+| Secrets | Environment variables only; no secret in the repository; `.env` ignored; production refuses to start billing without a webhook secret |
+| Stripe | Signature verification with timestamp tolerance and constant-time compare; event id recorded before processing so replays are idempotent |
+| Headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, restrictive `Permissions-Policy`, no `X-Powered-By` |
+| Admin privacy | Admin queries never select trade, note, strategy or image content |
+| Logging | Authentication events, admin actions and billing events are recorded with actor, target and IP |
+
+## Known gaps before public launch
+
+1. **No MFA.** The owner console is protected only by password + session. Mitigations
+   today: a long random owner password, the admin route not being linked publicly, rate
+   limiting, and full session revocation. The fix is TOTP enrolment with recovery codes,
+   mandatory for `role='admin'`; it is the top item in `DEVELOPMENT_PROGRESS.md`.
+2. **Email verification is not a gate.** An unverified account can browse; it cannot
+   reset a password by email. Decide whether registration must verify before access.
+3. **Single-instance rate limiting.** The database limiter is correct on one VDS but not
+   a shared-nothing cluster; move to Redis when adding instances.
+4. **No WAF or bot protection.** nginx rate limits only; put the site behind Cloudflare
+   or equivalent if abuse appears.
+5. **Backups are scripts until executed.** Encryption and off-server copying are
+   implemented but have never run against a real target.
+6. **Local disk storage** is private but not replicated; use the S3 backend for
+   production durability.
+7. **No CSP header yet.** Adding one requires auditing inline styles from the chart
+   library; it is deliberately not half-done.
+
+## Production checklist
+
+- [ ] `AUTH_SECRET` and `FILE_SIGNING_SECRET` ≥ 32 random bytes, distinct values.
+- [ ] `ALLOW_FIXTURE_BILLING` unset; Stripe keys are live or test, never mixed.
+- [ ] PostgreSQL not reachable from the internet; app connects as a non-owner role.
+- [ ] TLS with auto-renewal; HSTS enabled after all subdomains are HTTPS.
+- [ ] Uploads on encrypted storage with no public read policy.
+- [ ] Backups encrypted, copied off-server, and a restore has been performed.
+- [ ] Admin MFA enrolled (once implemented) or an explicit, documented acceptance of
+      the risk.
+- [ ] `npm audit --omit=dev` reviewed.
+- [ ] Logs do not contain tokens, passwords or full request bodies.
+- [ ] Account deletion and export verified on the deployed origin.
+
+## Incident response
+
+1. Revoke the affected sessions (`/sessions` or a direct `DELETE FROM sessions WHERE user_id = …`).
+2. Rotate `AUTH_SECRET` (invalidates every session), `FILE_SIGNING_SECRET` (invalidates
+   outstanding file links), Stripe and Resend keys as applicable.
+3. Preserve `security_events`, `audit_logs` and nginx logs before rotating anything that
+   would make them harder to interpret.
+4. Notify affected customers with what was exposed; do not speculate beyond evidence.
+5. Record the timeline and the fix in `CHANGELOG.md` under a security entry.
+
+## Disclosure
+
+Security reports: `security@hightimestradings.com` (configure before launch). Do not open
+a public issue for a vulnerability. We aim to acknowledge within 72 hours.

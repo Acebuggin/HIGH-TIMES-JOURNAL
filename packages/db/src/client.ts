@@ -1,0 +1,128 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
+import { PGlite } from '@electric-sql/pglite';
+import { Pool } from 'pg';
+import * as schema from './schema';
+import { MIGRATIONS } from './migrations';
+
+export type Database = NodePgDatabase<typeof schema>;
+
+/**
+ * One database handle per process.
+ *
+ * Production: DATABASE_URL=postgres://user:pass@host:5432/htt
+ * Local dev / tests: no DATABASE_URL → PGlite (real PostgreSQL compiled to
+ * WASM) persisted under .data/pg. Both speak the same SQL and run the same
+ * migrations, so behaviour does not diverge between environments.
+ */
+const globalForDb = globalThis as unknown as {
+  __httDb?: Database;
+  __httPool?: Pool;
+  __httPglite?: PGlite;
+  __httMigrated?: Promise<void>;
+};
+
+/**
+ * Finds the workspace root so the embedded database and uploads land in one
+ * place whether a script runs from the repo root or the web workspace.
+ */
+export function workspaceRoot(): string {
+  let dir = process.cwd();
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (existsSync(path.join(dir, 'package.json')) && existsSync(path.join(dir, 'apps'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return process.cwd();
+}
+
+function databaseUrl(): string | undefined {
+  return process.env.DATABASE_URL || process.env.HTT_DATABASE_URL || undefined;
+}
+
+export function isEmbeddedDatabase(): boolean {
+  const url = databaseUrl();
+  return !url || !/^postgres(ql)?:\/\//i.test(url);
+}
+
+function createDb(): Database {
+  if (!isEmbeddedDatabase()) {
+    const pool = new Pool({
+      connectionString: databaseUrl(),
+      max: Number(process.env.DATABASE_POOL_MAX ?? 10),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+      ssl: process.env.DATABASE_SSL === 'require' ? { rejectUnauthorized: false } : undefined,
+    });
+    globalForDb.__httPool = pool;
+    return drizzlePg(pool, { schema });
+  }
+
+  const dataDir = process.env.PGLITE_DATA_DIR || path.join(workspaceRoot(), '.data/pg');
+  mkdirSync(dataDir, { recursive: true });
+  const client = new PGlite(dataDir);
+  globalForDb.__httPglite = client;
+  return drizzlePglite(client, { schema }) as unknown as Database;
+}
+
+export function getDb(): Database {
+  if (!globalForDb.__httDb) globalForDb.__httDb = createDb();
+  return globalForDb.__httDb;
+}
+
+/** Applies every migration exactly once per process. */
+export async function ensureSchema(db: Database = getDb()): Promise<void> {
+  if (!globalForDb.__httMigrated) {
+    globalForDb.__httMigrated = (async () => {
+      await db.execute(sql`CREATE TABLE IF NOT EXISTS htt_migrations (
+        id text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )`);
+      for (const migration of MIGRATIONS) {
+        const applied = await db.execute<{ id: string }>(
+          sql`SELECT id FROM htt_migrations WHERE id = ${migration.id}`
+        );
+        if (applied.rows.length > 0) continue;
+        for (const statement of migration.statements) {
+          if (!statement.trim()) continue;
+          await db.execute(sql.raw(statement));
+        }
+        await db.execute(sql`INSERT INTO htt_migrations (id) VALUES (${migration.id})`);
+      }
+    })();
+  }
+  return globalForDb.__httMigrated;
+}
+
+/**
+ * Runs a unit of work with the tenant identity set for the connection, so
+ * row-level security policies apply when the app connects as a non-owner role.
+ * Application queries additionally filter on user_id; neither layer alone is
+ * trusted for tenant isolation.
+ */
+export async function withTenant<T>(
+  userId: string,
+  fn: (db: Database) => Promise<T>
+): Promise<T> {
+  const db = getDb();
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+    return fn(tx as unknown as Database);
+  });
+}
+
+export async function closeDb(): Promise<void> {
+  await globalForDb.__httPool?.end();
+  await globalForDb.__httPglite?.close();
+  globalForDb.__httDb = undefined;
+  globalForDb.__httPool = undefined;
+  globalForDb.__httPglite = undefined;
+  globalForDb.__httMigrated = undefined;
+}
+
+export { schema };
+export * from './schema';

@@ -1,0 +1,127 @@
+# Development progress
+
+Last updated: 2026-11-28. This file records what is true, not what is planned.
+
+## Where the work stands
+
+| Layer | State |
+| --- | --- |
+| Local implementation | Complete for the modules listed below |
+| Automated tests | 59 unit/integration + 13 browser acceptance tests passing |
+| Production build | Passing; 46 routes generated |
+| Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
+| Staging | Not deployed — no server details or authorization |
+| Production | Not deployed — no server, DNS, Stripe live keys, domain or authorization |
+
+**Completion estimate: ~80% of the cloud directive.** The remaining 22% is mostly work
+that cannot be done without the owner's server, credentials and live payment approval,
+plus three genuine feature gaps (admin MFA, image annotations, saved import templates)
+and load testing.
+
+## Verified in this session
+
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
+| Financial + analytics + security + tenancy tests | `npx vitest run` | 59 passed, 0 failed |
+| Production build | `npm run build` | exit 0, 46 routes |
+| Migrations on real PostgreSQL engine | `npm run db:migrate` | 2 migrations applied |
+| Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
+| Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
+| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 13 passed (49 s) |
+
+Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
+listing, reading by id, updating, deleting, posting into another customer's account,
+attaching a screenshot, exporting, and RLS session settings.
+
+## Module status
+
+### Complete and exercised
+
+- Marketing: home, features, markets index + 7 market pages, pricing, demo, about,
+  help, FAQ, contact, changelog, status, legal drafts, auth pages.
+- Auth: register, email verification, login, forgot/reset password, password change,
+  session listing and revocation, login rate limiting, security events, audit log.
+- Entitlements: active / past-due / canceled-until-period-end / expired read-only /
+  suspended, enforced on every mutation.
+- Billing: plan selection, Stripe checkout creation, portal, webhook verification and
+  idempotency, cancellation, resume, fixture test activation.
+- Terminal: Command Center, Calendar (month + day detail), Ledger (filter, paginate,
+  detail, edit, duplicate, review), Performance Lab, Trade Vault, Account Center,
+  Playbook, Review Room, Import Center, Backtesting Journal, Notebook, Settings,
+  Sessions, Billing.
+- Multi-asset engine and 31-instrument catalogue with custom instrument overrides.
+- CSV import: detection, mapping, preview, duplicate detection, commit, history,
+  reversal; executions matched FIFO into round trips.
+- Attachments: upload, private read via signed URL, gallery, captions, categories,
+  delete, storage accounting.
+- Export: CSV of all trades, available in read-only state.
+- Admin: revenue and subscriber overview, customer search, suspension, feature flags,
+  runtime health, security events, audit log, billing events, maintenance mode.
+- Project cleanup: Electron shell, installer pipelines, hardware licensing, desktop QA
+  scripts, generated installers and the desktop renderer removed; ~386 MB recovered.
+
+### Verified in a browser (Playwright, 13 tests)
+
+Public homepage and pricing, unauthenticated redirect, synthetic demo labelling,
+registration, sign-in, Command Center data, ledger → trade detail, calendar,
+Performance Lab, Trade Vault, billing plan display, session list, admin route
+blocked for customers, CSV export, screenshot upload through private storage, and
+the owner console (revenue, customers, operations).
+
+Screenshots of the running application are in `docs/media/`.
+
+### Built but unverified (needs external credentials)
+
+- Stripe live/test-mode checkout end to end (no keys; fixture mode is what runs).
+- Resend transactional email (falls back to `.data/outbox/emails.log`).
+- S3-compatible storage (local private disk is what runs; SigV4 presigning untested
+  against a real bucket).
+- Docker Compose, nginx TLS, systemd, backup and restore scripts (never executed on a
+  server).
+- GitHub Actions (not yet run on GitHub).
+
+### Not built
+
+- **MFA** (optional for customers, mandatory for admins). This is the most important
+  security gap before a public launch; `docs/SECURITY.md` records the mitigation
+  (long random owner password, owner account not exposed to customers, sessions
+  revocable) and the plan (TOTP enrolment with recovery codes).
+- Image annotations on screenshots.
+- Saved CSV mapping templates.
+- Guided SQLite → PostgreSQL migration wizard. The desktop CSV export imports cleanly
+  today; silent upload is deliberately forbidden.
+- Load testing and any concurrent-user claim.
+- Load testing against a deployed staging environment (browser acceptance suite exists locally and passes).
+
+## Known limitations
+
+- Import parsing happens in the request; 25 MB is the practical ceiling without a worker.
+- Financing/swap and funding rates are mapped on import but not modelled as separate
+  P&L components in analytics.
+- Rate limiting is database-backed for a single instance; move to Redis before scaling
+  horizontally.
+- Fixture billing must stay disabled in production (`ALLOW_FIXTURE_BILLING` unset).
+- Email verification is not enforced before browsing; it is enforced for password reset
+  delivery only. Decide the policy before launch.
+
+## Blockers for deployment
+
+1. VDS operating system, resources and access method.
+2. Domain/DNS authorization and TLS certificates.
+3. `AUTH_SECRET`, `FILE_SIGNING_SECRET`.
+4. Stripe live keys, monthly and annual price IDs, webhook secret, business approval.
+5. Resend API key and a verified sending domain.
+6. S3/R2 bucket and credentials (or a decision to keep local disk).
+7. Authorization to deploy and to push the repository.
+
+None of these block local development, which is why the platform runs fully without
+them.
+
+## Immediate next steps
+
+1. Add TOTP MFA and enforce it for the owner account.
+2. Install Playwright browsers and add the customer-journey suite to CI.
+3. Stand up staging from `infrastructure/` and run the backup/restore drill.
+4. Load test import and analytics endpoints with realistic volumes.
+5. Saved import templates and screenshot annotations.

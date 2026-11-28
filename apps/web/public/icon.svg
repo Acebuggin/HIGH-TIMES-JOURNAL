@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HIGH TIMES TRADINGS">
+  <rect width="64" height="64" rx="14" fill="#04060b"/>
+  <rect x="1" y="1" width="62" height="62" rx="13.5" fill="none" stroke="#1b2438"/>
+  <path d="M16 44V20h6v9h8v-9h6v24h-6v-9h-8v9z" fill="#f4f7ff"/>
+  <path d="M40 44V20h6v18h8v6z" fill="#3d7bff"/>
+</svg>

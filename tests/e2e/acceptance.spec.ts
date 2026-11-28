@@ -1,0 +1,135 @@
+import { expect, test } from '@playwright/test';
+
+const DEMO_EMAIL = process.env.DEMO_EMAIL ?? 'demo@hightimestradings.local';
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'DemoPass1234';
+
+async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL('**/dashboard');
+}
+
+test.describe('public site', () => {
+  test('homepage renders the product and pricing', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle(/HIGH TIMES/i);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: /pricing/i }).first().click();
+    await expect(page).toHaveURL(/\/pricing/);
+    await expect(page.getByText(/\$5/).first()).toBeVisible();
+    await expect(page.getByText(/\$35/).first()).toBeVisible();
+  });
+
+  test('an unauthenticated visitor is redirected away from the terminal', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test('the demo page is labelled as synthetic', async ({ page }) => {
+    await page.goto('/demo');
+    await expect(page.getByText(/synthetic|sample|demo data/i).first()).toBeVisible();
+  });
+});
+
+test.describe('registration', () => {
+  test('a new customer can create an account and reach the journal', async ({ page }) => {
+    const email = `e2e-${Date.now()}@example.test`;
+    await page.goto('/register');
+    await page.locator('#displayName').fill('E2E Trader');
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill('E2e-Trader-2026x');
+    await page.getByRole('button', { name: /create|register|start/i }).first().click();
+    await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // A brand-new account has no subscription yet, so it lands in read-only mode.
+    await expect(page.getByText(/read-only|membership|choose a plan/i).first()).toBeVisible();
+  });
+});
+
+test.describe('customer journey', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, DEMO_EMAIL, DEMO_PASSWORD);
+  });
+
+  test('the command center shows the journal summary and recent trades', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/good (morning|afternoon|evening)/i);
+    await expect(page.getByText(/closed trades/i)).toBeVisible();
+    await expect(page.getByText('NQ').first()).toBeVisible();
+  });
+
+  test('the ledger lists trades and opens a trade detail', async ({ page }) => {
+    await page.goto('/ledger');
+    await expect(page.getByRole('heading', { name: 'Trade Ledger' })).toBeVisible();
+    const tradeLink = page.locator('a[href^="/ledger/"]').first();
+    await expect(tradeLink).toBeVisible();
+    const href = await tradeLink.getAttribute('href');
+    expect(href).toMatch(/\/ledger\/[0-9a-f-]{36}/);
+    await page.goto(href!);
+    await expect(page).toHaveURL(/\/ledger\/[0-9a-f-]{36}/);
+    await expect(page.getByText(/gross|net p&l/i).first()).toBeVisible();
+  });
+
+  test('calendar, analytics and vault render with real data', async ({ page }) => {
+    await page.goto('/calendar');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.goto('/analytics');
+    await expect(page.getByText(/profit factor/i).first()).toBeVisible();
+    await page.goto('/vault');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('billing shows the two plans and the active membership', async ({ page }) => {
+    await page.goto('/billing');
+    await expect(page.getByText(/\$5/).first()).toBeVisible();
+    await expect(page.getByText('active', { exact: false }).first()).toBeVisible();
+  });
+
+  test('sessions lists the current device', async ({ page }) => {
+    await page.goto('/sessions');
+    await expect(page.getByText(/this device/i)).toBeVisible();
+  });
+
+  test('a customer cannot open the owner console', async ({ page }) => {
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test('a screenshot uploads into private storage', async ({ page }) => {
+    await page.goto('/ledger');
+    await page.locator('a[href^="/ledger/"]').first().click();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    await page.locator('input[type=file]').setInputFiles({ name: 'e2e-shot.png', mimeType: 'image/png', buffer: png });
+    await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
+  });
+
+  test('export returns a CSV', async ({ page }) => {
+    const response = await page.request.get('/api/export');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('text/csv');
+    const body = await response.text();
+    expect(body).toMatch(/symbol/i);
+    expect(body).toContain('NQ');
+  });
+});
+
+test.describe('owner console', () => {
+  test('the owner sees revenue, customers and operations', async ({ page }) => {
+    await signIn(
+      page,
+      process.env.ADMIN_EMAIL ?? 'owner@hightimestradings.local',
+      process.env.ADMIN_PASSWORD ?? 'OwnerPass1234'
+    );
+    await page.goto('/admin');
+    await expect(page.getByText(/MRR/i).first()).toBeVisible();
+    await expect(page.getByText(/active subscribers/i).first()).toBeVisible();
+    await page.goto('/admin/customers');
+    await expect(page.getByText(DEMO_EMAIL)).toBeVisible();
+    await page.goto('/admin/ops');
+    await expect(page.getByText(/database/i).first()).toBeVisible();
+  });
+});

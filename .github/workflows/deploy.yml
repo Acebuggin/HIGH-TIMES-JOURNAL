@@ -1,0 +1,92 @@
+name: Deploy
+
+# Manual, approved deployment to the owner's VDS.
+# Requires repository secrets:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH
+# and the production environment to be approved in GitHub.
+#
+# This workflow has never been executed against a live server.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (tag or SHA)
+        required: true
+        default: main
+      skip_backup:
+        description: Skip the pre-deploy database dump (not recommended)
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Production deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://hightimestradings.com
+    timeout-minutes: 30
+
+    steps:
+      - name: Preflight
+        run: |
+          test -n "${{ secrets.DEPLOY_HOST }}" || { echo "DEPLOY_HOST missing"; exit 1; }
+          test -n "${{ secrets.DEPLOY_PATH }}" || { echo "DEPLOY_PATH missing"; exit 1; }
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Deploy ${{ inputs.ref }}
+        env:
+          REF: ${{ inputs.ref }}
+          SKIP_BACKUP: ${{ inputs.skip_backup }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "REF='$REF' SKIP_BACKUP='$SKIP_BACKUP' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "${{ secrets.DEPLOY_PATH }}"
+
+          if [ "$SKIP_BACKUP" != "true" ]; then
+            echo "==> Pre-deploy database dump"
+            docker compose -f infrastructure/docker/docker-compose.yml exec -T db \
+              pg_dump -U htt -d htt | gzip -9 > "backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+          fi
+
+          echo "==> Fetching $REF"
+          git fetch --all --tags
+          git checkout --force "$REF"
+
+          echo "==> Building"
+          docker compose -f infrastructure/docker/docker-compose.yml build
+
+          echo "==> Starting (migrations run on first request)"
+          docker compose -f infrastructure/docker/docker-compose.yml up -d
+
+          echo "==> Health check"
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/api/health >/dev/null; then
+              echo "healthy"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed — restarting previous image" >&2
+          docker compose -f infrastructure/docker/docker-compose.yml logs --tail=80 app >&2
+          docker compose -f infrastructure/docker/docker-compose.yml up -d
+          exit 1
+          REMOTE
+
+      - name: Report
+        if: success()
+        run: echo "Deployed ${{ inputs.ref }} to production. Verify the origin manually."

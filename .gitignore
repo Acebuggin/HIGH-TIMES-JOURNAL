@@ -1,74 +1,61 @@
 # ---------------------------------------------------------------------------
-# HIGH TIMES TRADINGS - repository hygiene
+# HIGH TIMES TRADINGS — repository hygiene
 #
-# Never commit real trading records, databases, customer screenshots,
+# Never commit real trading records, database dumps, customer screenshots,
 # backups, personal exports, credentials or signing material.
-# Automated fixtures must be synthetic and may live under tests/fixtures/.
-# Customer data belongs only in the OS user-data directory.
+# Test fixtures must be synthetic and live under tests/.
 # ---------------------------------------------------------------------------
 
-# Dependencies and generated build output
+# Dependencies
 node_modules/
+.pnp.*
+.npm/
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts.timestamp
+.turbo/
+
+# Generated build output
 dist/
 dist-electron/
 release/
+build/
 *.tsbuildinfo
-.vite/
-.cache/
+coverage/
+playwright-report/
+test-results/
+blob-report/
 
-# Local journal data (must never enter source control)
+# Local runtime state (never committed)
+.data/
 *.db
 *.db-*
 *.sqlite
 *.sqlite3
 *.journal
 attachments/
+uploads/
 backups/
-data/
-exports/
-imports/
-.smoke-data/
-
-# Owner-supplied briefs, prompts and reference images (kept local only)
-.cloud-attachments/
-.reference/
-.freebuff/
-
-# Synthetic QA captures and reports (kept local; not customer data)
-screenshots/
-coverage/
-playwright-report/
-test-results/
 *.log
+.htt-dev.log
+.install.log
 
-# Environment files and signing credentials
+# Secrets
 .env
 .env.*
 !.env.example
 *.pem
-*.p12
-*.pfx
 *.key
-*.cer
-*.mobileprovision
+!apps/web/public/**/*.svg
 
-# Installer / archive binaries (distributed through the approved channel)
-*.exe
-*.msi
-*.dmg
-*.pkg
-*.AppImage
-*.deb
-*.blockmap
-*.zip
-*.7z
-!tests/fixtures/**/*.zip
+# Owner briefs and private reference material
+.cloud-attachments/
+.reference/
+.freebuff/
 
-# Editor and OS noise
+# OS noise
 .DS_Store
 Thumbs.db
 desktop.ini
-.idea/
-.vscode/
-*.swp
-*~

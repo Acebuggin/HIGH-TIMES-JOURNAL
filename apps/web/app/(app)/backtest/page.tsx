@@ -1,0 +1,108 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { History } from 'lucide-react';
+import { Badge, ButtonLink, Card, EmptyState } from '@/components/ui';
+import { EquityChart } from '@/components/charts';
+import { PageHeader, Panel, StatGrid } from '@/components/terminal/widgets';
+import { requireUser } from '@/lib/auth/session';
+import { listAccounts } from '@/lib/services/accounts';
+import { listTrades } from '@/lib/services/trades';
+import { equityCurve, summarize } from '@htt/analytics';
+import { money, num, pct, pnlClass } from '@/lib/utils';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Backtesting Journal' };
+
+export default async function BacktestPage() {
+  const user = await requireUser();
+  const [accounts, trades] = await Promise.all([
+    listAccounts(user.id),
+    listTrades(user.id, { limit: 20000 }),
+  ]);
+
+  const backtestAccounts = accounts.filter((account) => account.type === 'backtest' || account.type === 'simulated');
+  const ids = new Set(backtestAccounts.map((account) => account.id));
+  const simulated = trades.filter((trade) => ids.has(trade.accountId));
+  const summary = summarize(simulated, user.timezone, 0, user.sessionEnd);
+  const curve = equityCurve(simulated).map((point) => ({
+    date: new Date(point.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    equity: point.equity,
+  }));
+  const liveTrades = trades.filter((trade) => !ids.has(trade.accountId));
+  const liveSummary = summarize(liveTrades, user.timezone, 0, user.sessionEnd);
+
+  return (
+    <div>
+      <PageHeader
+        title="Backtesting Journal"
+        description="Simulated and backtested results are kept in their own books so they never flatter live performance."
+        actions={<ButtonLink href="/accounts" size="sm" variant="secondary">Create a backtest account</ButtonLink>}
+      />
+
+      {backtestAccounts.length === 0 ? (
+        <EmptyState
+          icon={<History size={22} />}
+          title="No simulated books yet"
+          description="Create an account with type Backtest or Simulated, then log or import trades against it. Its results stay separate from every live account."
+          action={<ButtonLink href="/accounts" size="sm">Open Account Center</ButtonLink>}
+        />
+      ) : (
+        <>
+          <StatGrid
+            items={[
+              { label: 'Simulated trades', value: String(summary.count), note: `${backtestAccounts.length} book(s)` },
+              { label: 'Simulated net', value: money(summary.netPnl, user.currency, true), tone: summary.netPnl >= 0 ? 'gain' : 'loss' },
+              { label: 'Simulated win rate', value: pct(summary.winRate), note: `${summary.wins}W / ${summary.losses}L` },
+              { label: 'Live net (for contrast)', value: money(liveSummary.netPnl, user.currency, true), note: `${liveSummary.count} live trades` },
+            ]}
+          />
+
+          <div className="mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <Panel title="Simulated equity" description="Excludes every live account.">
+              <EquityChart data={curve} height={240} />
+            </Panel>
+
+            <Panel title="Books" description="Backtest and simulated accounts.">
+              <ul className="space-y-2">
+                {backtestAccounts.map((account) => {
+                  const accountTrades = simulated.filter((trade) => trade.accountId === account.id);
+                  const accountSummary = summarize(accountTrades, user.timezone, account.startingBalance, user.sessionEnd);
+                  return (
+                    <li key={account.id}>
+                      <Link
+                        href={`/ledger?account=${account.id}`}
+                        className="flex items-center justify-between rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2 hover:border-[color:var(--color-blue-500)]/40"
+                      >
+                        <span>
+                          <span className="block text-[12px] text-white">{account.name}</span>
+                          <span className="text-[10px] text-[color:var(--color-muted-dim)]">
+                            {account.type} · {accountSummary.count} trades
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <Badge>{num(accountSummary.profitFactor ?? 0)} PF</Badge>
+                          <span className={`font-mono text-[11.5px] ${pnlClass(accountSummary.netPnl)}`}>
+                            {money(accountSummary.netPnl, account.currency, true)}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          </div>
+
+          <Card className="mt-4 p-5">
+            <h2 className="text-[13px] font-semibold text-white">Why keep them separate?</h2>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-[color:var(--color-muted)]">
+              A backtest has no slippage, no partial fills and perfect hindsight. Mixing simulated trades into a live
+              equity curve produces a number that cannot be traded. This page deliberately reports them apart, and the
+              Performance Lab follows whichever account filter you choose.
+            </p>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

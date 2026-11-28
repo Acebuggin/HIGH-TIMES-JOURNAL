@@ -1,141 +1,127 @@
-# HIGH TIMES TRADINGS JOURNAL
+# HIGH TIMES TRADINGS
 
-A local-first futures trading journal and performance terminal for Windows and macOS.
+A cloud trading journal for futures, forex, CFDs, equities, options and crypto. One
+membership ($5/month or $35/year, identical features), accessed in the browser on any
+device. No installers, no license keys, no per-computer activation.
 
-HIGH TIMES TRADINGS JOURNAL (HTT) runs entirely on your machine: the journal database, chart screenshots,
-imports and backups never leave the device. No HTT login, subscription or cloud service is required.
+**Status: built and running locally; not deployed.** Production billing, email, object
+storage and the VDS itself need credentials and authorization that have not been
+provided. See `docs/DEVELOPMENT_PROGRESS.md` for exactly what is verified and what is not.
 
-## What is included
+## What it does
 
-- **Command Center** — account-scoped P&L, win rate, profit factor, drawdown, equity curve, session
-  pulse, daily P&L, R distribution, instrument performance and recent activity.
-- **Trading Calendar** — an eight-column month grid grouped by trading day in your display
-  timezone: larger day cells, daily P&L, trade counts, screenshots, review indicators, weekly
-  totals, month summary and review coverage.
-- **Trade Ledger** — sortable, filterable, paginated TanStack table with saved column visibility,
-  multi-select actions, review marking, CSV export and keyboard-friendly controls.
-- **Performance Lab** — edge broken down by instrument, weekday, hour, session, strategy, direction,
-  duration, size and more, with sample-size warnings and drill-down into the underlying trades.
-- **Firms & Accounts** — connect Lucid Trading, Apex Trader Funding, Futures Elite,
-  MyFundedFutures or another firm/broker with an account name, account ID, size, status and rules.
-  Each account keeps its own starting balance, profit target, drawdown usage and performance, and
-  can log a trade directly. Connections are local records: HTT does not sign into firm portals,
-  place orders or claim external API sync.
-- **Playbook** — documented setups with entry/exit rules, risk rules, confluences, sessions,
-  instruments, checklists and real linked performance.
-- **Review Room** — daily, weekly and monthly reviews with wins, mistakes, lessons, next-session
-  plans, grades, discipline and screenshots.
-- **Trade Vault** — chronological screenshot archive with day, instrument and account filters,
-  full-text tags and a zoom/pan lightbox.
-- **Import Center** — CSV import for completed trades and executions with header mapping,
-  duplicate detection, invalid-row reporting, preview totals, batch commit and undo.
-- **Settings** — identity, timezone, currency, date format, week start, session start/end,
-  instrument specifications, local data tools, manual installer updates, a danger zone and an
-  in-app uninstall action.
+- **Journal** multi-asset trades with market-correct maths: contract multipliers, tick
+  and point values, pip values, lot sizes, option premiums, fees, FX conversion.
+- **Import** broker CSVs (completed trades or executions) with format detection, column
+  mapping, FIFO reconstruction, duplicate detection, preview, history and reversal.
+- **Analyse** equity curve, drawdown, profit factor, expectancy, streaks, session and
+  hour buckets, day-of-week, per-instrument and per-strategy breakdowns — always with
+  sample sizes.
+- **Review** every trading day: P&L, trades, notes, screenshots, daily/weekly/monthly
+  reviews, mistakes and discipline tracking.
+- **Store screenshots** privately: uploads are validated by magic bytes, converted to
+  WebP, kept out of the public directory and served through expiring signed URLs.
+- **Bill** through Stripe subscriptions with server-verified, idempotent webhooks. A
+  canceled membership stays readable and exportable; nothing is deleted.
+- **Administer** the business from a separate console that never shows customer trade
+  content.
 
-## Futures coverage
+## Stack
 
-NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL, MCL.
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix primitives ·
+Recharts · Drizzle ORM · PostgreSQL (PGlite embedded for local dev) · Zod · Stripe REST ·
+Resend · private S3-compatible or local-disk storage · Vitest · Docker Compose.
 
-Each instrument carries its own tick size, tick value, point value and typical session profile.
-Execution imports are matched FIFO into round-turn trades. Open positions are reported separately
-and are not silently turned into completed trades. Broker-reported P&L is kept separate from the
-calculated P&L, so imported statements stay auditable.
+Monorepo layout:
 
-Daily grouping follows the configurable session end (default 17:00 in the display timezone).
-Trades closed at or after that boundary roll into the next trading day, so an overnight winner is
-attributed to the session in which it closed. Set the session end to 00:00 for calendar-day
-grouping. Day Review reports closed and opened trades separately to keep overnight positions from
-inflating a day's results.
+```
+apps/web            Next.js application (marketing, auth, terminal, admin, APIs)
+packages/engine     Asset classes, instruments, P&L maths, dedupe keys
+packages/analytics  Aggregations: equity, drawdown, calendar, breakdowns
+packages/import     CSV parsing, format detection, FIFO execution matching
+packages/db         Drizzle schema, SQL migrations, PGlite/PostgreSQL driver
+packages/validation Zod schemas shared by server actions and APIs
+infrastructure/     Docker, nginx, systemd, backups
+tests/              Unit, financial, security and tenant-isolation tests
+docs/               Requirements, architecture, deployment, security, release
+```
 
-## Run locally
+## Run it locally
 
-Requires Node.js 20+ and npm.
+Requirements: Node 20.9+ (22 LTS recommended) and npm 10+.
 
 ```bash
 npm install
-npm run dev        # Electron + Vite on 127.0.0.1:5180
-npm run dev:web    # browser preview with a local demo journal
-npm test           # engine tests
-npm run typecheck  # TypeScript
-npm run test:uninstall  # Windows installed-app uninstall regression test
+cp .env.example .env          # optional: the app runs without any secrets
+npm run db:migrate            # creates the embedded database in .data/pg
+npm run db:seed -- --demo     # owner + demo customer with 18 synthetic trades
+npm run dev                   # http://127.0.0.1:3100
 ```
 
-The browser preview is a fully functional demo backed by `localStorage`. The desktop application
-uses SQLite through `sql.js` with Drizzle ORM and stores everything under Electron's `userData`
-folder.
+Development accounts created by the seed:
 
-## Build installers
+| Role     | Email                              | Password        |
+| -------- | ---------------------------------- | --------------- |
+| Owner    | `owner@hightimestradings.local`    | `OwnerPass1234` |
+| Customer | `demo@hightimestradings.local`     | `DemoPass1234`  |
+
+Both are development-only. The customer has a test-mode subscription so every terminal
+module is writable immediately. Never reuse these credentials on a public host.
+
+Without `DATABASE_URL` the app uses **PGlite** — real PostgreSQL compiled to WebAssembly,
+persisted in `.data/pg`. The same migrations run against a server PostgreSQL when
+`DATABASE_URL` is set, so behaviour does not diverge.
+
+## Verify
 
 ```bash
-npm run dist:win   # Windows NSIS installers (x64 + ARM64)
-npm run dist:mac   # macOS DMG (x64 + arm64; must be built on macOS)
+npm run typecheck   # tsc across the web app and packages
+npm test            # 59 tests: financial maths, analytics, security, tenant isolation
+npm run build       # production build of all routes
+
+# browser acceptance (uses installed Chrome; 13 tests)
+PLAYWRIGHT_CHANNEL=chrome npx playwright test
 ```
 
-Outputs are written to `release/`. Windows builds produce assisted NSIS installers with a
-desktop shortcut, Start Menu entry and user-selectable install directory. The current Windows
-installer set supports x64 and ARM64, including a combined installer; downloadable copies and
-checksums are kept in `installers/`. They are unsigned, so Windows SmartScreen may ask for
-confirmation on first run. macOS Intel and Apple Silicon DMGs must be built on macOS; see
-`installers/README.md` for the platform matrix and `.github/workflows/macos-installers.yml`
-for the manual GitHub Actions build.
+The tenant-isolation suite starts a real PostgreSQL engine (PGlite) and proves that one
+customer cannot read, edit, delete, export or attach a screenshot to another customer's
+records through the service layer every API route uses.
 
-Current Windows downloads:
+## Billing
 
-- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1.exe` — combined x64/ARM64
-- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1-x64.exe` — x64
-- `HIGH-TIMES-TRADINGS-JOURNAL-Setup-1.0.1-arm64.exe` — ARM64
+Two plans, identical functionality:
 
-## Local data and safety
+- **Monthly — $5 USD/month**
+- **Annual — $35 USD/year**
 
-- Journal database: `%APPDATA%/HIGH TIMES TRADINGS/journal.db` on Windows,
-  `~/Library/Application Support/HIGH TIMES TRADINGS/journal.db` on macOS. The internal folder
-  name is intentionally retained so journals survive the public brand rename; the app displays
-  **HIGH TIMES TRADINGS JOURNAL**.
-- Screenshots: original files and generated thumbnails under the same `userData` folder.
-- Backups contain the SQLite database **and** every original screenshot. Restore validates the
-  archive, creates a safety backup of the current journal, then replaces the data.
-- Writes to the database are atomic (temporary file + rename), and the app refuses to run two
-  instances against the same journal at once.
-- Deleting journal data keeps accounts, instruments, strategies and settings.
+Prices live on the server; the browser never supplies an amount. Access is granted only
+after a signed webhook confirms the subscription — the checkout return page cannot
+activate anything.
 
-## Verification status
+Without Stripe keys the app runs in **fixture mode**: test activations only, and it
+refuses to grant paid access in production unless `ALLOW_FIXTURE_BILLING=1` is set
+explicitly. See `docs/DEPLOYMENT.md` for the live Stripe checklist.
 
-Verified on this Windows host:
+## Privacy and tenant isolation
 
-- `npm test` — 17/17 engine tests passing (calculations, drawdown, timezone and session-boundary
-  grouping, FIFO and reversal matching, fee allocation, duplicate detection).
-- `npx tsc --noEmit` — clean.
-- `npm run build` — production renderer and Electron bundles build successfully.
-- Electron smoke test against real SQLite — bootstrap, save trade, load trade, calculated net P&L,
-  account association and delete all verified through the preload/IPC bridge.
-- Packaged Windows build — the unpacked installer payload boots with the bundled sql.js WASM,
-  seeds accounts and instruments, saves a trade through IPC, verifies the computed net P&L and
-  deletes it (exit 0).
-- Actual x64 NSIS installer — silent install to a fresh directory exited 0; the installed app
-  launched against a fresh journal profile and reported 1 account, 12 instruments and 0 trades;
-  the uninstaller was present. See `installers/README.md` for the full result.
-- Automated installed-app uninstall — `npm run test:uninstall` installs the shipped x64
-  installer into a disposable directory, launches the real app with an isolated smoke profile,
-  clicks Settings → Uninstall app and confirms the dialog, then verifies process exit, install
-  directory removal, shortcut/helper cleanup, and preservation of the 106,496-byte journal. The
-  test passed against the shipped artifact and twice against the same hardened build before
-  copying.
+Every query is scoped by `user_id` in the service layer, and the schema also enables
+row-level security with an `app.user_id` policy for deployments that connect as a
+non-owner role. Attachments are never public: the file route requires a valid HMAC
+signature *and* a live session that owns the object.
 
-  The original manual Settings-panel test also verified the button and dialog against an
-  installed build; the real `%APPDATA%\HIGH TIMES TRADINGS\journal.db` (106,496 bytes) remained
-  intact with attachments and backups.
-- The redesigned calendar rendered at 1500×940 in the local Chromium preview with no
-  post-reload console errors.
+The admin console shows customers, subscriptions, revenue, storage and security events —
+not trade content, notes, strategies or screenshots.
 
-Not verified on this host:
+## Documentation
 
-- macOS build, signing, notarization and installed-app testing (requires macOS; the Actions
-  workflow builds unsigned DMGs but must be run on GitHub before it can be verified).
-- In-place upgrade behavior. The uninstall flow and fresh launch are verified; in-place
-  upgrade is still untested.
-- Running the macOS Actions workflow (it is included locally but has not been pushed or run).
-- SmartScreen/code-signing (the installer is unsigned).
-- Native image paste/drag from the OS clipboard.
-- Individual certification of every broker's CSV export; the importer supports generic
-trade/execution headers and reports unmapped or invalid rows instead of guessing.
+- `docs/REQUIREMENTS.md` — every requirement and its current status
+- `docs/ARCHITECTURE.md` — how the pieces fit together
+- `docs/DEVELOPMENT_PROGRESS.md` — evidence-based status, blockers, next steps
+- `docs/DEPLOYMENT.md` — VDS, Docker, nginx, TLS, migrations, rollback
+- `docs/SECURITY.md` — threat model, controls, disclosure
+- `docs/RELEASE.md` — release and hotfix procedure
+- `CHANGELOG.md` — version history
+
+## License
+
+Proprietary. All rights reserved. Not for redistribution.

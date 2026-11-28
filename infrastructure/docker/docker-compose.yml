@@ -1,0 +1,61 @@
+# Production compose for a single VDS.
+# Run from the repository root:
+#   docker compose -f infrastructure/docker/docker-compose.yml up -d --build
+
+name: htt
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: htt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: htt
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U htt -d htt']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+    # No published ports: PostgreSQL must never be reachable from the internet.
+
+  app:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+    image: htt-web:${APP_VERSION:-2.0.0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://htt:${POSTGRES_PASSWORD}@db:5432/htt
+      UPLOAD_DIR: /app/.data/uploads
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+    ports:
+      - 127.0.0.1:3100:3100
+    volumes:
+      - uploads:/app/.data/uploads
+    networks:
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+volumes:
+  pgdata:
+  uploads:
+
+networks:
+  internal:
+    driver: bridge

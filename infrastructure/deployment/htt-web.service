@@ -1,0 +1,46 @@
+# systemd unit for running the standalone Next.js build directly on the VDS.
+# Prefer Docker Compose; use this when containers are not available.
+#
+#   npm ci && npm run build
+#   cp infrastructure/deployment/htt-web.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now htt-web
+
+[Unit]
+Description=HIGH TIMES TRADINGS web application
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=htt
+Group=htt
+WorkingDirectory=/srv/htt/app/apps/web
+EnvironmentFile=/srv/htt/app/.env
+Environment=NODE_ENV=production
+Environment=PORT=3100
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node /srv/htt/app/apps/web/.next/standalone/apps/web/server.js
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/htt/app/.data /srv/htt/uploads
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=htt-web
+
+[Install]
+WantedBy=multi-user.target
