@@ -32,7 +32,7 @@ all blocked on access rather than code.
 | Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 18 passed |
 | Load probe (local) | `npm run load` (120 requests, concurrency 8) | 0 failures · p50 203 ms · p95 470 ms · p99 539 ms |
 | Documentation screenshots | `node scripts/capture-media.mjs` | 16 pages captured into `docs/media/` and inspected |
-| GitHub Actions | run `46194029780` at `5b49bfd` | typecheck/test/build and the Playwright browser job passed |
+| GitHub Actions | run `46448143685` at `26aa2b1` | both jobs success: typecheck, 94 tests and the production build; 18 browser tests |
 
 Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
 listing, reading by id, updating, deleting, posting into another customer's account,
