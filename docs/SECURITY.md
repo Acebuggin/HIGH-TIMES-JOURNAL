@@ -16,22 +16,24 @@ application — Stripe Checkout and the billing portal handle them.
 | MFA | RFC 6238 TOTP (SHA-1, 6 digits, 30s step) with ±1 step drift. Optional for customers, **mandatory before the owner console renders**. Recovery codes are single-use, stored only as salted hashes, and switch MFA off so the account must re-enrol. Login challenges are rate limited per IP (15/10 min) and per account (5/10 min), a code cannot be replayed (`mfa_last_counter`), and the pending challenge cookie is HMAC-signed and expires in 10 minutes |
 | Login abuse | Database-backed rate limits per IP and per email on login, registration, password reset and contact form |
 | Password reset | Single-use token, hashed at rest, one-hour expiry, all other tokens invalidated |
-| Email verification | Single-use token, 24-hour expiry |
+| Email verification | Single-use token, 24-hour expiry; re-sending from Settings is limited to 3 per hour and invalidates earlier unused verify tokens |
 | CSRF | SameSite cookies plus Next.js server-action origin validation; destructive operations are POST-only server actions |
 | Authorisation | Session check in layouts, `requireWriteAccess()` in every mutation, `role === 'admin'` on the admin area |
-| Tenancy | `user_id` predicate on every query; RLS policies as a second layer; 9 automated cross-tenant tests |
+| Tenancy | `user_id` predicate on every query; RLS policies as a second layer, including `import_mapping_templates` added with its own policy in `0006`; automated cross-tenant tests for trades, accounts, attachments, exports, support replies and saved mappings |
 | Uploads | Magic-byte type detection (client MIME ignored), 8 MB cap, per-user storage allowance, generated keys, no executable extensions, stored outside the web root |
-| Attachment reads | HMAC-signed URL with 5-minute expiry **and** session-owner check; administrators have no bypass and permanent public URLs do not exist |
+| Attachment reads | HMAC-signed URL with 5-minute expiry **and** session-owner check; administrators have no bypass and permanent public URLs do not exist. Annotations are rendered in the browser and uploaded as a new image through the same magic-byte, size, allowance and ownership checks; the original is never overwritten |
 | Secrets | Environment variables only; no secret in the repository; `.env` ignored; production refuses to start billing without a webhook secret |
 | Stripe | Signature verification with timestamp tolerance and constant-time compare; event id is recorded before processing, processed events are deduplicated, and an event whose application failed remains retryable instead of being silently lost. Integration tests push synthetically signed events through the real route and database for checkout, renewal, cancellation, failed payment, refund and duplicate delivery |
 | Headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, restrictive `Permissions-Policy`, no `X-Powered-By` |
-| Admin privacy | Admin queries never select trade, note, strategy or image content; private attachment delivery has no administrator bypass; every admin page and action re-checks role and MFA |
+| Admin privacy | Admin queries never select trade, note, strategy or image content; private attachment delivery has no administrator bypass; every admin page and action re-checks role and MFA. The support inbox reads only contact-form fields (name, email, subject, message) and records every reply or status change in the audit log |
 | Logging | Authentication events, admin actions and billing events are recorded with actor, target and IP |
 
 ## Known gaps before public launch
 
 1. **Email verification is not a gate.** An unverified account can browse; it cannot
-   reset a password by email. Decide whether registration must verify before access.
+   reset a password by email. Re-sending a link is available in Settings and rate
+   limited. Decide whether registration must verify before access; enforcing it without
+   a verified sending domain risks locking customers out.
 2. **Single-instance rate limiting.** The database limiter is correct on one VDS but not
    a shared-nothing cluster; move to Redis when adding instances.
 3. **No WAF or bot protection.** nginx rate limits only; put the site behind Cloudflare

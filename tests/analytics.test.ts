@@ -126,6 +126,21 @@ describe('breakdowns', () => {
     expect(rows[0]!.netPnl).toBe(500);
   });
 
+  it('groups by asset class with readable labels across asset types', () => {
+    const mixed = [
+      ...TRADES,
+      makeTrade({ id: 't7', netPnl: -50, assetClass: 'forex', symbol: 'EURUSD', exitTime: '2026-02-05T15:00:00.000Z' }),
+      makeTrade({ id: 't8', netPnl: 120, assetClass: 'crypto', symbol: 'BTCUSD', exitTime: '2026-02-05T16:00:00.000Z' }),
+    ];
+    const rows = breakdown(mixed, 'assetClass', TZ);
+    expect(rows.find((row) => row.key === 'future')?.label).toBe('Futures');
+    expect(rows.find((row) => row.key === 'future')?.count).toBe(5);
+    expect(rows.find((row) => row.key === 'forex')?.label).toBe('Forex');
+    expect(rows.find((row) => row.key === 'forex')?.netPnl).toBe(-50);
+    expect(rows.find((row) => row.key === 'crypto')?.label).toBe('Crypto');
+    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(mixed.length);
+  });
+
   it('groups by symbol with per-group statistics', () => {
     const mixed = [
       ...TRADES,

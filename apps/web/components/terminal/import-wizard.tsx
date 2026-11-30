@@ -2,21 +2,51 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, FileUp, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, Bookmark, CheckCircle2, FileUp, Loader2, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Notice, Select } from '@/components/ui';
 import { bytes, money } from '@/lib/utils';
 import type { ImportAnalysis, ImportPreview } from '@htt/engine';
 
 type Issue = { file: string; row: number; message: string; severity: string };
+type SavedTemplate = { id: string; name: string; kind: string; mapping: Record<string, string> };
 
+const FIELD_LABELS: Record<string, string> = {
+  symbol: 'Symbol',
+  side: 'Side',
+  quantity: 'Quantity',
+  price: 'Fill price',
+  entryPrice: 'Entry price',
+  exitPrice: 'Exit price',
+  time: 'Fill time',
+  entryTime: 'Entry time',
+  exitTime: 'Exit time',
+  fees: 'Fees',
+  financing: 'Financing',
+  swap: 'Swap',
+  funding: 'Funding',
+  pnl: 'P&L',
+  stopLoss: 'Stop loss',
+  takeProfit: 'Take profit',
+  strategy: 'Strategy',
+  notes: 'Notes',
+  tags: 'Tags',
+};
+
+/**
+ * Import flow: read files → show the detected header mapping (editable) →
+ * preview reconstructed trades → commit. Saved templates are customer-owned
+ * header mappings; they are applied only to files of the same kind.
+ */
 export function ImportWizard({
   accountId,
   accounts,
   readOnly,
+  templates,
 }: {
   accountId: string;
   accounts: { id: string; name: string; currency: string }[];
   readOnly: boolean;
+  templates: SavedTemplate[];
 }) {
   const router = useRouter();
   const [selectedAccount, setSelectedAccount] = useState(accountId || accounts[0]?.id || '');
@@ -24,9 +54,13 @@ export function ImportWizard({
   const [files, setFiles] = useState<{ name: string; text: string; size: number }[]>([]);
   const [analyses, setAnalyses] = useState<ImportAnalysis[]>([]);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [busy, setBusy] = useState<'analyze' | 'commit' | null>(null);
+  const [busy, setBusy] = useState<'analyze' | 'commit' | 'template' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ imported: number; duplicates: number } | null>(null);
+  const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>(templates);
+  const [templateId, setTemplateId] = useState('');
+  const [templateName, setTemplateName] = useState('');
+  const [mappingDirty, setMappingDirty] = useState(false);
 
   async function readFiles(list: FileList | File[]) {
     setError(null);
@@ -45,6 +79,8 @@ export function ImportWizard({
     if (incoming.length === 0) return;
     const next = [...files, ...incoming].slice(0, 10);
     setFiles(next);
+    setTemplateId('');
+    setMappingDirty(false);
     await analyze(next.map((file) => ({ name: file.name, text: file.text })));
   }
 
@@ -81,10 +117,77 @@ export function ImportWizard({
       }
       setAnalyses(data.analyses ?? []);
       setPreview(data.preview ?? null);
+      setMappingDirty(false);
     } catch {
       setError('Network error while analysing the file.');
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function applyTemplate(id: string) {
+    setTemplateId(id);
+    const template = savedTemplates.find((item) => item.id === id);
+    if (!template) return;
+    if (analyses.length === 0) return;
+    const matched = analyses.filter((analysis) => analysis.kind === template.kind);
+    if (matched.length === 0) {
+      setError(
+        `“${template.name}” is a ${template.kind} mapping, and none of the current files were detected as ${template.kind}.`
+      );
+      return;
+    }
+    const overrides = matched.map((analysis) => ({
+      ...analysis,
+      mapping: template.mapping as ImportAnalysis['mapping'],
+    }));
+    await analyze(
+      files.map((file) => ({ name: file.name, text: file.text })),
+      overrides
+    );
+  }
+
+  function updateMapping(fileName: string, field: string, header: string) {
+    setAnalyses((list) =>
+      list.map((analysis) =>
+        analysis.fileName === fileName
+          ? { ...analysis, mapping: { ...analysis.mapping, [field]: header } }
+          : analysis
+      )
+    );
+    setMappingDirty(true);
+  }
+
+  async function saveTemplate() {
+    const source = analyses[0];
+    if (!source) return;
+    setBusy('template');
+    setError(null);
+    try {
+      const response = await fetch('/api/import/templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: templateName, kind: source.kind, mapping: source.mapping }),
+      });
+      const data = (await response.json()) as { error?: string; template?: SavedTemplate };
+      if (!response.ok || !data.template) {
+        setError(data.error ?? 'Could not save the mapping.');
+        return;
+      }
+      setSavedTemplates((list) => [data.template!, ...list.filter((item) => item.id !== data.template!.id)]);
+      setTemplateName('');
+    } catch {
+      setError('Network error while saving the mapping.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function deleteTemplate(id: string) {
+    const response = await fetch(`/api/import/templates?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (response.ok) {
+      setSavedTemplates((list) => list.filter((item) => item.id !== id));
+      if (templateId === id) setTemplateId('');
     }
   }
 
@@ -120,6 +223,7 @@ export function ImportWizard({
       setFiles([]);
       setAnalyses([]);
       setPreview(null);
+      setMappingDirty(false);
       router.refresh();
     } catch {
       setError('Network error while committing the import.');
@@ -145,10 +249,10 @@ export function ImportWizard({
         </Notice>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <label className="mb-1 block text-[10px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">Destination account</label>
-          <Select value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
+          <Select aria-label="Destination account" value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
@@ -158,13 +262,51 @@ export function ImportWizard({
         </div>
         <div>
           <label className="mb-1 block text-[10px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">Commissions</label>
-          <Select value={commissionMode} onChange={(event) => setCommissionMode(event.target.value as typeof commissionMode)}>
+          <Select aria-label="Commissions" value={commissionMode} onChange={(event) => setCommissionMode(event.target.value as typeof commissionMode)}>
             <option value="from-file">Use the commission column when present</option>
             <option value="none">No commission</option>
             <option value="default">Use instrument default fees</option>
           </Select>
         </div>
+        <div>
+          <label className="mb-1 block text-[10px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">Saved mapping</label>
+          <Select
+            aria-label="Saved mapping"
+            value={templateId}
+            onChange={(event) => void applyTemplate(event.target.value)}
+            disabled={savedTemplates.length === 0}
+          >
+            <option value="">{savedTemplates.length === 0 ? 'None saved yet' : 'Detect automatically'}</option>
+            {savedTemplates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name} ({template.kind})
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
+
+      {savedTemplates.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {savedTemplates.map((template) => (
+            <span
+              key={template.id}
+              className="inline-flex items-center gap-1 rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-2 py-1 text-[10.5px] text-[color:var(--color-muted)]"
+            >
+              <Bookmark size={10} />
+              {template.name}
+              <button
+                type="button"
+                onClick={() => void deleteTemplate(template.id)}
+                className="ml-0.5 text-[color:var(--color-muted-dim)] hover:text-[color:var(--color-loss)]"
+                aria-label={`Delete mapping ${template.name}`}
+              >
+                <Trash2 size={10} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       <div
         className="rounded-xl border border-dashed border-[color:var(--color-line)] bg-black/20 px-5 py-10 text-center"
@@ -220,16 +362,62 @@ export function ImportWizard({
                   <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">{analysis.rowCount} rows</span>
                 </div>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <p className="mt-2 text-[10px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">
+                Header mapping — edit a value to point at a different column
+              </p>
+              <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
                 {(Object.entries(analysis.mapping) as [string, string][]).map(([field, header]) => (
-                  <div key={field} className="flex items-center justify-between gap-2 rounded border border-[color:var(--color-line-soft)] px-2 py-1">
-                    <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">{field}</span>
-                    <span className="truncate font-mono text-[10.5px] text-white">{header}</span>
-                  </div>
+                  <label key={field} className="flex items-center justify-between gap-2 rounded border border-[color:var(--color-line-soft)] px-2 py-1">
+                    <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">{FIELD_LABELS[field] ?? field}</span>
+                    <input
+                      value={header}
+                      onChange={(event) => updateMapping(analysis.fileName, field, event.target.value)}
+                      className="w-[55%] truncate rounded bg-transparent px-1 py-0.5 text-right font-mono text-[10.5px] text-white outline-none focus:bg-white/[0.06]"
+                      aria-label={`Column for ${FIELD_LABELS[field] ?? field}`}
+                    />
+                  </label>
                 ))}
               </div>
             </div>
           ))}
+
+          {mappingDirty ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void analyze(files.map((file) => ({ name: file.name, text: file.text })), analyses)}
+              disabled={busy !== null}
+            >
+              {busy === 'analyze' ? <Loader2 size={13} className="animate-spin" /> : null}
+              Re-run preview with edited mapping
+            </Button>
+          ) : null}
+
+          <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[color:var(--color-line-soft)] bg-black/20 p-3">
+            <div className="min-w-[200px] flex-1">
+              <label className="mb-1 block text-[10px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">
+                Save this mapping for next time
+              </label>
+              <input
+                value={templateName}
+                onChange={(event) => setTemplateName(event.target.value)}
+                maxLength={60}
+                aria-label="Mapping template name"
+                placeholder="e.g. Tradovate executions"
+                className="w-full rounded-lg border border-[color:var(--color-line)] bg-black/30 px-2.5 py-1.5 text-[12px] text-white outline-none placeholder:text-[color:var(--color-muted-dim)]"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy !== null || !templateName.trim()}
+              onClick={() => void saveTemplate()}
+            >
+              {busy === 'template' ? <Loader2 size={13} className="animate-spin" /> : <Bookmark size={13} />}
+              Save mapping
+            </Button>
+          </div>
         </div>
       ) : null}
 
@@ -318,6 +506,7 @@ export function ImportWizard({
                 setFiles([]);
                 setAnalyses([]);
                 setPreview(null);
+                setMappingDirty(false);
               }}
             >
               Discard

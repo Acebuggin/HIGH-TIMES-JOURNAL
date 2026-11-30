@@ -191,6 +191,32 @@ export async function verifyEmail(token: string): Promise<void> {
   await getDb().update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId));
 }
 
+/**
+ * Re-issues the verification link for the signed-in account. Previous unused
+ * verify tokens are consumed so only the newest link works.
+ */
+export async function resendVerification(userId: string, meta: SessionMeta): Promise<void> {
+  await db();
+  const dbc = getDb();
+  const rows = await dbc
+    .select({ email: users.email, displayName: users.displayName, emailVerifiedAt: users.emailVerifiedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  const user = rows[0];
+  if (!user) throw new AuthError('Account not found.', 'not_found');
+  if (user.emailVerifiedAt) throw new AuthError('This email address is already verified.', 'already_verified');
+
+  await dbc
+    .update(authTokens)
+    .set({ consumedAt: new Date() })
+    .where(and(eq(authTokens.userId, userId), eq(authTokens.kind, 'verify'), isNull(authTokens.consumedAt)));
+
+  const token = await issueToken(userId, 'verify', 24 * 60 * 60 * 1000);
+  await sendEmail({ ...verificationEmail(user.displayName, token), to: user.email });
+  await logSecurity('verification_email_sent', 'Verification email re-sent from settings', meta, userId);
+}
+
 export async function requestPasswordReset(email: string, meta: SessionMeta): Promise<void> {
   await db();
   const normalized = normalizeEmail(email);

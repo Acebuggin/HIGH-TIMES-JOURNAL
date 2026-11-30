@@ -1,34 +1,37 @@
 # Development progress
 
-Last updated: 2026-11-28. This file records what is true, not what is planned.
+Last updated: 2026-11-30. This file records what is true, not what is planned.
 
 ## Where the work stands
 
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 82 unit/integration + 17 browser acceptance tests |
+| Automated tests | 94 unit/integration + 18 browser acceptance tests |
 | Production build | Passing |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
 | Production | Not deployed — no server, DNS, Stripe live keys, domain or authorization |
 
-The commercial cloud build is implemented and exercised. This is not a claim that every
-line of the master directive is complete: image annotations, saved import templates,
-guided desktop migration and load testing remain below. Admin MFA and the split
-financing/swap/funding cost model are implemented and tested.
+The commercial cloud build is implemented and exercised. Screenshot annotations, saved
+import mapping templates, the guided desktop migration walkthrough, the owner support
+inbox, verification resend and a repeatable load probe are now built and tested. What
+remains is deployment to a real VDS, live provider credentials and the restore drill —
+all blocked on access rather than code.
 
 ## Verified in this session
 
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
-| Financial + analytics + security + tenancy + export tests | `npx vitest run` | 82 passed, 0 failed |
+| Financial + analytics + security + tenancy + export + platform tests | `npx vitest run` | 94 passed, 0 failed |
 | Production build | `npm run build` | exit 0 |
-| Migrations on real PostgreSQL engine | `npm run db:migrate` | 5 migrations applied |
+| Migrations on real PostgreSQL engine | `npm run db:migrate` | 6 migrations applied |
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
 | Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
-| Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 17 passed |
+| Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 18 passed |
+| Load probe (local) | `npm run load` (120 requests, concurrency 8) | 0 failures · p50 203 ms · p95 470 ms · p99 539 ms |
+| Documentation screenshots | `node scripts/capture-media.mjs` | 16 pages captured into `docs/media/` and inspected |
 | GitHub Actions | run `46194029780` at `5b49bfd` | typecheck/test/build and the Playwright browser job passed |
 
 Tenant isolation is tested against a live PostgreSQL engine (PGlite), not mocks:
@@ -64,10 +67,15 @@ attaching a screenshot, exporting, and RLS session settings.
 - Multi-asset engine and 31-instrument catalogue with custom instrument overrides;
   financing, swap and funding are stored and deducted as separate cost lines in
   manual entry, completed-trade CSV import, trade detail, CSV export and JSON archive.
-- CSV import: detection, mapping, preview, duplicate detection, commit, history,
-  reversal; executions matched FIFO into round trips.
+- CSV import: detection, editable header mapping, preview, duplicate detection, commit,
+  history, reversal; executions matched FIFO into round trips. Mappings can be saved per
+  customer under a name, applied only to files of the same kind, and deleted.
+- Guided desktop migration at `/import/guide`: platform-neutral steps, usual export
+  locations, duplicate behaviour and the reversibility rules, with honest wording about
+  presets not being verified broker integrations.
 - Attachments: upload, private read via signed URL, gallery, captions, categories,
-  delete, storage accounting.
+  delete, storage accounting, and a freehand annotation editor that saves the marked-up
+  chart as a new private image without modifying the original.
 - Export: complete JSON archive (profile, subscription, accounts, instruments,
   strategies, trades, reviews, notebook, import batches, screenshot metadata, support
   messages) plus the trade-ledger CSV, both available in read-only state.
@@ -75,20 +83,26 @@ attaching a screenshot, exporting, and RLS session settings.
   billing is hard-disabled, private attachments are owner-only with no admin bypass, and
   failed webhook events remain retryable instead of being treated as duplicates.
 - Admin: revenue and subscriber overview, customer search, suspension, feature flags,
-  runtime health, security events, audit log, billing events, maintenance mode.
+  runtime health, security events, audit log, billing events, maintenance mode, and a
+  support inbox that replies to contact messages by email, resolves or reopens them, and
+  writes an audit entry for every privileged action.
+- Verification: Settings re-sends the verification link (3/hour, rate limited, earlier
+  unused tokens invalidated) and reports delivery state.
 - Project cleanup: Electron shell, installer pipelines, hardware licensing, desktop QA
   scripts, generated installers and the desktop renderer removed; ~386 MB recovered.
 
-### Verified in a browser (Playwright, 17 tests)
+### Verified in a browser (Playwright, 18 tests)
 
 Public homepage and pricing, unauthenticated redirect, synthetic demo labelling,
 registration, sign-in, Command Center data, ledger → trade detail, calendar
-month and selected-day panel, Performance Lab, Trade Vault, billing plan
-display, session list, admin route blocked for customers, CSV export, screenshot
-upload through private storage, customer TOTP enrolment and disable, the owner
-sign-in challenge (password → TOTP → console), the owner console (revenue,
-customers, operations), the full CSV Import Center journey (header analysis,
-automatic mapping, preview, commit, duplicate rejection, reversal), and the
+month and selected-day panel, Performance Lab (including the cross-asset panel),
+Trade Vault, billing plan display, session list, admin route blocked for
+customers, CSV export, screenshot upload through private storage, drawing an
+annotation and saving it as a new private image, customer TOTP enrolment and
+disable, the owner sign-in challenge (password → TOTP → console), the owner
+console (revenue, customers, operations, support inbox reply and resolution),
+the full CSV Import Center journey (header analysis, automatic mapping, saved
+template apply/delete, preview, commit, duplicate rejection, reversal), and the
 fixture membership lifecycle (activate → cancel at period end → expire →
 read-only dashboard and Import Center).
 
@@ -104,13 +118,12 @@ Screenshots of the running application are in `docs/media/`.
 - Docker Compose, nginx TLS, systemd, backup and restore scripts (never executed on a
   server).
 
-### Not built
+### Deliberately not built
 
-- Image annotations on screenshots.
-- Saved CSV mapping templates.
-- Guided SQLite → PostgreSQL migration wizard. The desktop CSV export imports cleanly
-  today; silent upload is deliberately forbidden.
-- Load testing and any concurrent-user claim.
+- Direct SQLite/desktop database ingestion. Silent upload is forbidden; the supported
+  path is the desktop CSV export plus `/import/guide`, with a preview and reversal.
+- Any concurrent-user or capacity claim from the local load probe. A staging drill with
+  realistic volumes is still required before launch.
 
 ## Known limitations
 
@@ -118,8 +131,11 @@ Screenshots of the running application are in `docs/media/`.
 - Rate limiting is database-backed for a single instance; move to Redis before scaling
   horizontally.
 - Fixture billing is hard-disabled in production; there is no environment override.
-- Email verification is not enforced before browsing; it is enforced for password reset
-  delivery only. Decide the policy before launch.
+- Email verification is not enforced before browsing; re-sending is available and rate
+  limited. Decide the gate policy before launch — enforcing it without a verified
+  sending domain risks locking customers out.
+- The load probe measures one local Node process and one embedded database; it is a
+  regression check, not a capacity study.
 
 ## Blockers for deployment
 
@@ -137,6 +153,7 @@ them.
 ## Immediate next steps
 
 1. Stand up staging from `infrastructure/` and run the backup/restore drill.
-2. Load test import and analytics endpoints with realistic volumes.
-3. Saved import templates, screenshot annotations and guided desktop migration.
-4. Make email verification a gate before trading (product decision).
+2. Point the load probe at staging and run import/analytics volumes with realistic data.
+3. Connect the live Stripe, Resend and S3/R2 credentials and repeat the provider checks.
+4. Make email verification a gate before trading (product decision, after a verified
+   sending domain exists).

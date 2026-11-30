@@ -415,10 +415,30 @@ export const supportMessages = pgTable(
     subject: text('subject').notNull().default(''),
     message: text('message').notNull(),
     status: text('status').notNull().default('open'),
+    adminReply: text('admin_reply').notNull().default(''),
+    repliedAt: timestamp('replied_at', { withTimezone: true }),
+    repliedBy: uuid('replied_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   },
   (table) => [index('support_messages_status_idx').on(table.status, table.createdAt)]
+);
+
+/** Per-customer reusable header mappings for CSV imports. */
+export const importMappingTemplates = pgTable(
+  'import_mapping_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: text('kind').notNull().default('trades'),
+    mapping: jsonb('mapping').$type<Record<string, string>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('import_mapping_templates_user_name_unique').on(table.userId, table.name)]
 );
 
 export const appSettings = pgTable('app_settings', {

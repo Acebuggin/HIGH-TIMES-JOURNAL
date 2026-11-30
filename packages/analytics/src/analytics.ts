@@ -370,6 +370,7 @@ export function streaks(
 
 export type Dimension =
   | 'symbol'
+  | 'assetClass'
   | 'strategy'
   | 'direction'
   | 'session'
@@ -384,6 +385,20 @@ export type Dimension =
   | 'rMultiple';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const ASSET_CLASS_LABELS: Record<string, string> = {
+  future: 'Futures',
+  forex: 'Forex',
+  cfd: 'CFDs',
+  equity: 'Equities',
+  option: 'Options',
+  crypto: 'Crypto',
+  custom: 'Custom',
+};
+
+function assetClassLabel(value: string): string {
+  return ASSET_CLASS_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 export function breakdown(
   trades: Trade[],
@@ -400,6 +415,10 @@ export function breakdown(
     switch (dimension) {
       case 'symbol':
         key = trade.symbol;
+        break;
+      case 'assetClass':
+        key = trade.assetClass || 'unknown';
+        labels.set(key, assetClassLabel(key));
         break;
       case 'strategy':
         key = trade.strategyId ?? 'none';

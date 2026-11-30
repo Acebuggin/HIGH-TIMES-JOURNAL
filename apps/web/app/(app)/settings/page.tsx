@@ -16,6 +16,7 @@ import {
   deleteMyAccountAction,
   disableMfaAction,
   dismissRecoveryCodesAction,
+  resendVerificationAction,
   saveInstrumentAction,
   saveSettingsAction,
 } from '@/app/(app)/actions';
@@ -35,7 +36,14 @@ const SECTIONS = [
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; saved?: string; updated?: string; error?: string; mfa?: string }>;
+  searchParams: Promise<{
+    section?: string;
+    saved?: string;
+    updated?: string;
+    error?: string;
+    mfa?: string;
+    verification?: string;
+  }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
@@ -410,9 +418,33 @@ export default async function SettingsPage({
             <Card className="p-5">
               <h2 className="text-[13px] font-semibold text-white">Email verification</h2>
               <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
-                {user.emailVerified ? 'Your email address is verified.' : 'Your email address is not verified yet.'}
+                {user.emailVerified
+                  ? 'Your email address is verified.'
+                  : 'Confirm your address to prove you can receive account mail. Verification is not required to use the journal.'}
               </p>
               <Badge tone={user.emailVerified ? 'gain' : 'warn'}>{user.emailVerified ? 'Verified' : 'Unverified'}</Badge>
+              {params.verification === 'sent' ? (
+                <p className="mt-2 text-[11px] text-[color:var(--color-gain)]">
+                  A new verification link is on its way. It expires in 24 hours.
+                </p>
+              ) : null}
+              {params.verification === 'rate' ? (
+                <p className="mt-2 text-[11px] text-[color:var(--color-loss)]">
+                  Too many requests. Wait an hour before requesting another link.
+                </p>
+              ) : null}
+              {params.verification === 'error' ? (
+                <p className="mt-2 text-[11px] text-[color:var(--color-loss)]">
+                  A new link could not be sent. If the address is already verified, no further link is needed.
+                </p>
+              ) : null}
+              {!user.emailVerified ? (
+                <form action={resendVerificationAction} className="mt-3">
+                  <Button type="submit" size="sm" variant="secondary">
+                    Send verification link
+                  </Button>
+                </form>
+              ) : null}
             </Card>
           </div>
         </div>

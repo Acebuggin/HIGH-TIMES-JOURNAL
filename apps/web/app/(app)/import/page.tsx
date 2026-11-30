@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Badge, Button, Card, Notice } from '@/components/ui';
 import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { ImportWizard } from '@/components/terminal/import-wizard';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
 import { listAccounts } from '@/lib/services/accounts';
-import { listImportBatches } from '@/lib/services/imports';
+import { listImportBatches, listMappingTemplates } from '@/lib/services/imports';
 import { reverseImportAction } from '@/app/(app)/actions';
 import { formatDateTime } from '@/lib/utils';
 
@@ -19,10 +20,11 @@ export default async function ImportPage({
 }) {
   const user = await requireUser();
   const params = await searchParams;
-  const [accounts, batches, entitlement] = await Promise.all([
+  const [accounts, batches, entitlement, templates] = await Promise.all([
     listAccounts(user.id),
     listImportBatches(user.id),
     getEntitlement(user),
+    listMappingTemplates(user.id),
   ]);
 
   return (
@@ -44,17 +46,29 @@ export default async function ImportPage({
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card className="p-5">
+        <Card className="self-start p-5">
           <h2 className="mb-4 text-[13px] font-semibold text-white">New import</h2>
           <ImportWizard
             accountId={params.account ?? ''}
             accounts={accounts.map((account) => ({ id: account.id, name: account.name, currency: account.currency }))}
             readOnly={!entitlement.active}
+            templates={templates.map((template) => ({
+              id: template.id,
+              name: template.name,
+              kind: template.kind,
+              mapping: template.mapping,
+            }))}
           />
         </Card>
 
         <div className="space-y-4">
           <Panel title="Supported formats" description="Detection is header-based, not filename-based.">
+            <Link
+              href="/import/guide"
+              className="mb-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+            >
+              New to importing? Open the guided migration →
+            </Link>
             <ul className="space-y-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               <li>· Completed trades: one row per round trip with entry and exit prices.</li>
               <li>· Executions: one row per fill, matched FIFO into round trips.</li>

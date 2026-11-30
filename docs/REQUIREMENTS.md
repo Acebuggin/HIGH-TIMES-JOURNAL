@@ -50,7 +50,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Command Center, Calendar, Ledger, Performance Lab, Vault, Accounts, Playbook, Review Room, Import Center, Backtest, Notebook, Settings | Built | All routes present and rendering with seeded data |
 | Billing and sessions screens | Built, Tested | |
 | Calendar day detail with trades, P&L, notes, screenshots | Built | Day panel plus `/ledger?date=` |
-| Screenshot gallery, zoom, captions, categories | Built | Lightbox with keyboard navigation; annotation is **not** built |
+| Screenshot gallery, zoom, captions, categories | Built, Tested | Lightbox with zoom, captions and categories; drawing annotations are saved as a new image beside the original |
 | Advanced analytics with sample sizes | Built, Tested | `tests/analytics.test.ts` |
 | Prop firm tracking | Built | Account type, targets, drawdown fields |
 | Every control functional | Partly verified | Build, typecheck and a browser smoke pass; not every control individually clicked |
@@ -75,7 +75,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | --- | --- | --- |
 | Drag and drop, multiple files, large files | Built | 25 MB cap, Papa Parse streaming |
 | Format detection and custom mapping | Built | Header-based detection, manual mapping fallback |
-| Saved import templates | Not built | Mapping is re-selected per import |
+| Saved import templates | Built, Tested | Per-customer named mappings, edited per column, applied only to files of the same kind, upserted by name and deletable |
 | Duplicate prevention | Built, Tested | Per-user unique dedupe key |
 | FIFO reconstruction of executions | Built | `matchExecutions` |
 | Timezone handling | Built | Wall-clock inputs converted server-side |
@@ -94,7 +94,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Signed temporary downloads | Built, Tested | Tamper and expiry tests |
 | Storage usage display and allowance | Built | Settings and admin |
 | S3-compatible backend | Blocked | SigV4 presigner implemented; untested without bucket credentials |
-| Annotations | Not built | |
+| Annotations | Built, Tested | Freehand pen in four colours, undo/clear, composited to WebP and uploaded through the validated, owner-scoped image path |
 | Daily gallery | Built | `/vault` and calendar day panel |
 
 ## 8. Database and tenancy
@@ -106,13 +106,13 @@ cloud requirements and what actually exists. Status vocabulary:
 | Enforce on every server operation | Built, Tested | Service-layer assertion suite |
 | RLS where appropriate | Built | Policies in `0002_row_level_security`; enforced when connecting as non-owner |
 | Constraints, transactions, indexes | Built | Unique dedupe key, FKs, per-user indexes |
-| Local SQLite migration path | Not built | Deliberately: silent upload is forbidden. A guided importer is a follow-up, and the desktop CSV export already imports cleanly |
+| Local SQLite migration path | Guided CSV only | Silent database upload remains forbidden. `/import/guide` walks through export → map → preview → commit for desktop platforms; direct SQLite ingestion is deliberately absent |
 
 ## 9. Authentication and security
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| Registration, verification, login, reset | Built | Email delivery falls back to a local outbox without a provider key |
+| Registration, verification, login, reset | Built, Tested | Email delivery falls back to a local outbox without a provider key; Settings re-sends verification links (3/hour, previous unused tokens invalidated) |
 | Strong password hashing | Built, Tested | scrypt with per-password salt |
 | Session revocation, secure cookies | Built, Tested | HttpOnly, SameSite=Lax, Secure in production |
 | CSRF protection | Built | SameSite cookies + Next server-action origin checks |
@@ -134,7 +134,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Storage, runtime health, security events, audit log | Built | `/admin/ops` |
 | Maintenance mode | Built | Banner + admin toggle; does not lock accounts |
 | No access to customer trade content | Built, Tested | Admin queries never select trade, note, strategy or image rows; the private file route no longer has an admin bypass, and tenant tests prove owner-only reads |
-| Audited support access | Not built | No impersonation tool exists |
+| Audited support access | Built | `/admin/support` inbox for contact messages with reply-by-email, resolve/reopen and an audit entry per privileged action. No impersonation tool exists and no trade content is readable |
 
 ## 11. Deployment and operations
 
@@ -146,7 +146,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Health checks | Built | `/api/health` |
 | CI: install, typecheck, test, build, browser suite | Built, Tested | GitHub run `46194029780` at `5b49bfd`: both jobs green; 17 browser tests pass locally and in the browser job |
 | Staging then approved production deploy | Built (not run) | `.github/workflows/deploy.yml`, manual approval |
-| Load testing | Not done | No capacity claim is made |
+| Load testing | Local probe built | `npm run load` sends read-only requests with configurable concurrency and reports p50/p95/p99. 120 requests at concurrency 8: 0 failures, p95 470 ms on the local dev server. No production capacity claim is made |
 
 ## 12. Documentation
 

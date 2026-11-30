@@ -2,9 +2,30 @@
 
 All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
-## [Unreleased] — 2026-11-28
+## [Unreleased] — 2026-11-30
 
 ### Added
+
+- Screenshot annotations: a freehand pen in four colours over the fullscreen viewer,
+  with undo and clear. The marked-up image is composited in the browser and saved as a
+  new private attachment; the original is untouched.
+- Saved CSV mapping templates: name the detected header mapping, edit any column before
+  re-running the preview, apply the template to later files of the same kind, and delete
+  it. Templates are per-customer, upserted by name and covered by tenant tests.
+- Guided migration page at `/import/guide` with export → map → preview → commit steps,
+  usual desktop export locations, duplicate rules and reversal guidance.
+- Owner support inbox at `/admin/support`: read contact messages, reply by email,
+  resolve or reopen, filter by status, and audit every reply or status change.
+- Re-send email verification from Settings, limited to three requests an hour; earlier
+  unused verification tokens are invalidated.
+- Cross-asset analytics: an Asset class breakdown dimension and a compact cross-asset
+  panel with per-class trade counts, win rate and net P&L.
+- Read-only load probe (`npm run load`) reporting throughput, p50/p95/p99 latency and
+  failure counts; 120 requests at concurrency 8 completed with no failures locally.
+- Repeatable documentation screenshot capture (`scripts/capture-media.mjs`) and a
+  refreshed 16-page set in `docs/media/`.
+
+### Added (earlier in this release)
 
 - Complete customer data export as a single JSON archive covering profile,
   subscription, accounts, instruments, strategies, trades, reviews, notebook, import
@@ -27,6 +48,10 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Security
 
+- Row-level security is enabled for `import_mapping_templates` with a tenant policy, in
+  addition to the `user_id` predicate in every service query.
+- Support replies and status changes are owner-only, require the admin role and MFA, and
+  are written to the audit log. The inbox never reads trade content or screenshots.
 - Fixture billing is hard-disabled in production; `ALLOW_FIXTURE_BILLING` no longer
   exists as an override.
 - Private attachment reads are owner-only; administrators no longer have a bypass.

@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, desc, eq } from 'drizzle-orm';
-import { importBatches, trades } from '@htt/db/schema';
+import { importBatches, importMappingTemplates, trades } from '@htt/db/schema';
 import type { ImportPreview, ImportResult, TradeInput } from '@htt/engine';
 import { roundMoney } from '@htt/engine';
 import { getDb } from '@/lib/db';
@@ -116,6 +116,73 @@ export async function reverseImport(userId: string, batchId: string): Promise<nu
     .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)));
 
   return removed.length;
+}
+
+export interface MappingTemplate {
+  id: string;
+  name: string;
+  kind: string;
+  mapping: Record<string, string>;
+  updatedAt: string;
+}
+
+/** Saved header mappings are per-customer and never shared between accounts. */
+export async function listMappingTemplates(userId: string): Promise<MappingTemplate[]> {
+  await db();
+  const rows = await getDb()
+    .select()
+    .from(importMappingTemplates)
+    .where(eq(importMappingTemplates.userId, userId))
+    .orderBy(importMappingTemplates.name);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    mapping: row.mapping ?? {},
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+export async function saveMappingTemplate(
+  userId: string,
+  input: { name: string; kind: string; mapping: Record<string, string> }
+): Promise<MappingTemplate> {
+  await db();
+  const name = input.name.trim().slice(0, 60);
+  if (!name) throw new Error('A template name is required.');
+  const kind = input.kind === 'executions' ? 'executions' : 'trades';
+  const mapping = Object.fromEntries(
+    Object.entries(input.mapping ?? {})
+      .filter(([, header]) => typeof header === 'string' && header.trim())
+      .map(([field, header]) => [field.slice(0, 40), header.trim().slice(0, 120)])
+  );
+  if (Object.keys(mapping).length === 0) throw new Error('The mapping is empty.');
+
+  const rows = await getDb()
+    .insert(importMappingTemplates)
+    .values({ userId, name, kind, mapping })
+    .onConflictDoUpdate({
+      target: [importMappingTemplates.userId, importMappingTemplates.name],
+      set: { kind, mapping, updatedAt: new Date() },
+    })
+    .returning();
+  const row = rows[0]!;
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    mapping: row.mapping ?? {},
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function deleteMappingTemplate(userId: string, templateId: string): Promise<boolean> {
+  await db();
+  const removed = await getDb()
+    .delete(importMappingTemplates)
+    .where(and(eq(importMappingTemplates.userId, userId), eq(importMappingTemplates.id, templateId)))
+    .returning({ id: importMappingTemplates.id });
+  return removed.length > 0;
 }
 
 export function previewTotals(preview: ImportPreview) {

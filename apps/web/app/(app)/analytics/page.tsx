@@ -34,6 +34,7 @@ const RANGES: { value: RangePreset; label: string }[] = [
 
 const DIMENSIONS: { value: Dimension; label: string }[] = [
   { value: 'symbol', label: 'Instrument' },
+  { value: 'assetClass', label: 'Asset class' },
   { value: 'strategy', label: 'Strategy' },
   { value: 'session', label: 'Session' },
   { value: 'weekday', label: 'Weekday' },
@@ -90,6 +91,10 @@ export default async function AnalyticsPage({
     accounts: accountNames,
   }, user.sessionEnd);
 
+  const assetRows = breakdown(filtered, 'assetClass', user.timezone, {
+    strategies: strategyNames,
+    accounts: accountNames,
+  }, user.sessionEnd);
   const streakInfo = streaks(filtered);
   const heat = weekdayHourMatrix(filtered, user.timezone, user.sessionEnd);
   const longTrades = filtered.filter((trade) => trade.direction === 'long');
@@ -181,6 +186,34 @@ export default async function AnalyticsPage({
         </Panel>
 
         <div className="space-y-4">
+          <Panel title="Cross-asset" description="Every asset class in this range, measured with the same maths.">
+            {assetRows.length === 0 ? (
+              <p className="py-2 text-[11.5px] text-[color:var(--color-muted-dim)]">No trades in this range.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {assetRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[11.5px] text-white">{row.label}</span>
+                      <span className="block text-[9.5px] text-[color:var(--color-muted-dim)]">
+                        {row.count} trade{row.count === 1 ? '' : 's'} · {pct(row.winRate)} win
+                      </span>
+                    </span>
+                    <span className={`shrink-0 font-mono text-[11.5px] ${pnlClass(row.netPnl)}`}>
+                      {money(row.netPnl, user.currency, true)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-[10px] leading-relaxed text-[color:var(--color-muted-dim)]">
+              Switch the breakdown below to Asset class for full profit factor and volume detail.
+            </p>
+          </Panel>
+
           <Panel title="Streaks" description="Consecutive wins and losses in exit order.">
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 p-3">

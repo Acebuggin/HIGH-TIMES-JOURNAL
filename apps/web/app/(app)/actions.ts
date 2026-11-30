@@ -31,7 +31,8 @@ import {
   resumeSubscription,
 } from '@/lib/billing/service';
 import { audit } from '@/lib/audit';
-import { clientIp } from '@/lib/rate-limit';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { resendVerification } from '@/lib/auth/account';
 import { fromZonedTime } from 'date-fns-tz';
 
 async function currentUser(): Promise<SessionUser> {
@@ -473,6 +474,22 @@ export async function openPortalAction(): Promise<void> {
   const proto = headerList.get('x-forwarded-proto') ?? 'https';
   const url = await openBillingPortal(user.id, `${proto}://${host}`).catch(() => '/billing?error=billing');
   redirect(url);
+}
+
+export async function resendVerificationAction(): Promise<void> {
+  const user = await currentUser();
+  const limit = await rateLimit(`verify-resend:${user.id}`, 3, 60 * 60);
+  if (!limit.allowed) redirect('/settings?section=security&verification=rate');
+  const headerList = await headers();
+  try {
+    await resendVerification(user.id, {
+      ip: clientIp(headerList),
+      userAgent: headerList.get('user-agent') ?? '',
+    });
+  } catch {
+    redirect('/settings?section=security&verification=error');
+  }
+  redirect('/settings?section=security&verification=sent');
 }
 
 export async function deleteMyAccountAction(formData: FormData): Promise<void> {

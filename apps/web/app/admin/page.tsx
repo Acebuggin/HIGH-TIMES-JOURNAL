@@ -98,7 +98,7 @@ export default async function AdminOverviewPage() {
           <ul className="mt-3 space-y-2 text-[12px]">
             <li className="flex justify-between">
               <span className="text-[color:var(--color-muted)]">Open support messages</span>
-              <Link href="/admin/ops" className="font-mono text-white hover:text-[color:var(--color-blue-300)]">
+              <Link href="/admin/support" className="font-mono text-white hover:text-[color:var(--color-blue-300)]">
                 {overview.openSupport}
               </Link>
             </li>

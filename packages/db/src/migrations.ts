@@ -387,6 +387,26 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE trades ADD COLUMN IF NOT EXISTS funding double precision NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    id: '0006_support_replies_and_import_templates',
+    statements: [
+      `ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS admin_reply text NOT NULL DEFAULT ''`,
+      `ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS replied_at timestamptz`,
+      `ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS replied_by uuid REFERENCES users(id) ON DELETE SET NULL`,
+      `CREATE TABLE IF NOT EXISTS import_mapping_templates (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name text NOT NULL,
+        kind text NOT NULL DEFAULT 'trades',
+        mapping jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS import_mapping_templates_user_name_unique ON import_mapping_templates (user_id, name)`,
+      `ALTER TABLE import_mapping_templates ENABLE ROW LEVEL SECURITY`,
+      `CREATE POLICY import_mapping_templates_tenant ON import_mapping_templates USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid)`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

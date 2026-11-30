@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { totpNow } from './totp';
 
@@ -166,6 +167,53 @@ test.describe('customer journey', () => {
     await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible();
   });
 
+  test('a screenshot annotation is drawn and saved as a new image', async ({ page }) => {
+    await page.goto('/ledger');
+    await page.locator('a[href^="/ledger/"]').first().click();
+
+    // Use a real-sized chart so the drawing surface has usable dimensions.
+    const png = readFileSync('docs/media/00-home.png');
+    const upload = page.waitForResponse(
+      (response) => response.url().includes('/api/uploads') && response.request().method() === 'POST',
+      { timeout: 30_000 }
+    );
+    await page.locator('input[type=file]').setInputFiles({ name: 'annotation-base.png', mimeType: 'image/png', buffer: png });
+    expect((await upload).status()).toBe(201);
+    await page.reload();
+    await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
+
+    // Attachments are ordered oldest first, so the newest upload is last.
+    await page.getByRole('button', { name: 'View full size' }).last().click({ force: true });
+    const dialog = page.getByRole('dialog', { name: 'Screenshot viewer' });
+    await expect(dialog).toBeVisible();
+    await page.getByRole('button', { name: 'Annotate' }).click();
+    const canvas = dialog.locator('canvas');
+    await expect(canvas).toBeVisible();
+    await page.waitForFunction(() => {
+      const element = document.querySelector('div[role=dialog] canvas') as HTMLCanvasElement | null;
+      return Boolean(element && element.width > 100 && element.height > 100);
+    });
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + 20, box!.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + 80, box!.y + 60, { steps: 6 });
+    await page.mouse.up();
+
+    const saved = page.waitForResponse(
+      (response) => response.url().includes('/api/uploads') && response.request().method() === 'POST',
+      { timeout: 30_000 }
+    );
+    await page.getByRole('button', { name: 'Save annotation' }).click();
+    expect((await saved).status()).toBe(201);
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+    await page.reload();
+    await expect(page.locator('input[type=file]')).toBeAttached();
+    const annotated = page.locator('img[src*="/api/files/"][alt*="Annotated"]');
+    await expect(annotated.first()).toBeVisible({ timeout: 25_000 });
+  });
+
   test('a customer can enrol and disable TOTP two-factor', async ({ page }) => {
     await page.goto('/settings?section=security');
     await page.getByRole('button', { name: 'Set up two-factor' }).click();
@@ -214,11 +262,21 @@ test.describe('customer journey', () => {
     await expect(page.getByText(filename)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Generic futures CSV').first()).toBeVisible();
     await expect(page.getByText('trades', { exact: true })).toBeVisible();
-    await expect(page.getByText('entryPrice', { exact: true })).toBeVisible();
-    await expect(page.getByText('Entry Price', { exact: true })).toBeVisible();
+    await expect(page.getByText('Entry price', { exact: true })).toBeVisible();
+    await expect(page.locator('input[aria-label="Column for Entry price"]')).toHaveValue('Entry Price');
     await expect(page.getByText('1 trades')).toBeVisible();
     const commitButton = page.getByRole('button', { name: 'Import 1 trade' });
     await expect(commitButton).toBeEnabled();
+
+    // Save the detected mapping, apply it to the preview, then remove it again.
+    const templateName = `E2E mapping ${Date.now()}`;
+    await page.getByLabel('Mapping template name').fill(templateName);
+    await page.getByRole('button', { name: 'Save mapping' }).click();
+    await expect(page.getByText(templateName, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel('Saved mapping').selectOption({ label: `${templateName} (trades)` });
+    await expect(page.getByText('1 trades')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: `Delete mapping ${templateName}` }).click();
+    await expect(page.getByText(templateName, { exact: true })).toHaveCount(0);
 
     await commitButton.click();
     await expect(page.getByText('Import complete')).toBeVisible({ timeout: 20_000 });
@@ -307,5 +365,23 @@ test.describe('owner console', () => {
     await expect(page.getByText(DEMO_EMAIL)).toBeVisible();
     await page.goto('/admin/ops');
     await expect(page.getByText(/database/i).first()).toBeVisible();
+
+    // A contact message reaches the support inbox and can be answered there.
+    const subject = `E2E support ${Date.now()}`;
+    await page.goto('/contact');
+    await page.locator('#name').fill('Owner test');
+    await page.locator('#email').fill('owner@hightimestradings.local');
+    await page.locator('#subject').fill(subject);
+    await page.locator('#message').fill('Please confirm the support inbox routes replies.');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await page.waitForURL(/sent=1/);
+
+    await page.goto('/admin/support');
+    await expect(page.getByText(subject)).toBeVisible();
+    await page.getByPlaceholder(/Reply to/).first().fill('Confirmed: this reply was sent from the admin inbox.');
+    await page.getByRole('button', { name: 'Send reply' }).first().click();
+    await expect(page.getByText(/Reply (sent|saved)/)).toBeVisible({ timeout: 20_000 });
+    await page.goto('/admin/support?status=resolved');
+    await expect(page.getByText(subject)).toBeVisible();
   });
 });
