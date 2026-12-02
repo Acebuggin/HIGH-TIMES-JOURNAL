@@ -46,6 +46,11 @@ export default async function DashboardPage({
   const todayReview = reviews.find((review) => review.date === todayKey);
   const reviewsThisMonth = reviews.filter((review) => review.date.startsWith(todayKey.slice(0, 7))).length;
   const lastSessions = days.slice(-6).reverse();
+  const bestDay = days.reduce<(typeof days)[number] | null>((best, day) => (!best || day.pnl > best.pnl ? day : best), null);
+  const worstDay = days.reduce<(typeof days)[number] | null>(
+    (worst, day) => (!worst || day.pnl < worst.pnl ? day : worst),
+    null
+  );
   const unreviewed = trades.filter((trade) => !trade.reviewed).length;
 
   return (
@@ -54,14 +59,9 @@ export default async function DashboardPage({
         title={`Good ${greeting(user.timezone)}${user.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
         description={`${summary.count} closed trades in the last 120 days · ${accounts.length} account${accounts.length === 1 ? '' : 's'} · ${user.timezone}`}
         actions={
-          <>
-            <ButtonLink href="/ledger?new=1" size="sm">
-              New trade
-            </ButtonLink>
-            <ButtonLink href="/import" size="sm" variant="secondary">
-              Import CSV
-            </ButtonLink>
-          </>
+          <ButtonLink href="/import" size="sm" variant="secondary">
+            Import CSV
+          </ButtonLink>
         }
       />
 
@@ -119,33 +119,50 @@ export default async function DashboardPage({
           description="Realised P&L in exit order, fees included."
           actions={<Badge tone={summary.netPnl >= 0 ? 'gain' : 'loss'}>{money(summary.netPnl, user.currency, true)}</Badge>}
         >
-          <EquityChart data={chart} height={250} />
+          <EquityChart data={chart} height={330} />
+          <dl className="mt-3 grid grid-cols-3 divide-x divide-[color:var(--color-line-soft)] border-t border-[color:var(--color-line-soft)] pt-3">
+            {[
+              ['Best day', bestDay ? bestDay.date : '—', bestDay?.pnl ?? 0],
+              ['Worst day', worstDay ? worstDay.date : '—', worstDay?.pnl ?? 0],
+              ['Trading days', String(summary.tradingDays), null],
+            ].map(([label, date, value]) => (
+              <div key={String(label)} className="px-3 first:pl-0 last:pr-0">
+                <dt className="text-[10px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
+                  {label}
+                </dt>
+                <dd className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">{date}</dd>
+                {value != null ? (
+                  <dd className={`font-mono text-[12px] ${pnlClass(Number(value))}`}>
+                    {money(Number(value), user.currency, true)}
+                  </dd>
+                ) : null}
+              </div>
+            ))}
+          </dl>
         </Panel>
 
         <div className="space-y-4">
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-white">Today</h2>
-              <Badge tone={todayReview ? 'gain' : 'warn'}>{todayReview ? 'Reviewed' : 'No review'}</Badge>
-            </div>
-            <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">{formatDate(new Date(), user.timezone)}</p>
-            <div className="mt-3 flex items-center justify-between rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2">
+          <Panel
+            title="Today"
+            description={formatDate(new Date(), user.timezone)}
+            actions={<Badge tone={todayReview ? 'gain' : 'warn'}>{todayReview ? 'Reviewed' : 'No review'}</Badge>}
+          >
+            <div className="flex items-center justify-between rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-3 py-2">
               <span className="text-[11.5px] text-[color:var(--color-muted)]">Today&apos;s realised</span>
               <span className={`font-mono text-[12.5px] ${pnlClass(todayPnl)}`}>{money(todayPnl, user.currency, true)}</span>
             </div>
-            <div className="mt-3 flex gap-2">
-              <Link href="/review" className="flex-1 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Link href="/review" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
                 Write review
               </Link>
-              <Link href="/calendar" className="flex-1 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
+              <Link href="/calendar" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
                 Open calendar
               </Link>
             </div>
-          </Card>
+          </Panel>
 
-          <Card className="p-5">
-            <h2 className="text-[13px] font-semibold text-white">Process</h2>
-            <dl className="mt-3 space-y-2.5 text-[12px]">
+          <Panel title="Process" description="Review and storage health.">
+            <dl className="space-y-2.5 text-[12px]">
               {[
                 ['Unreviewed trades', String(unreviewed), unreviewed > 0 ? 'text-amber-300' : 'text-white'],
                 ['Reviews this month', String(reviewsThisMonth), 'text-white'],
@@ -161,7 +178,7 @@ export default async function DashboardPage({
             <Link href="/settings" className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
               Manage storage <ArrowUpRight size={12} />
             </Link>
-          </Card>
+          </Panel>
         </div>
       </div>
 
@@ -204,7 +221,7 @@ export default async function DashboardPage({
                 <li key={day.date}>
                   <Link
                     href={`/calendar?date=${day.date}`}
-                    className="flex items-center justify-between rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2 hover:border-[color:var(--color-blue-500)]/40"
+                    className="flex items-center justify-between rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-3 py-2 hover:border-[color:var(--color-line-strong)]"
                   >
                     <span className="text-[11.5px] text-[color:var(--color-muted)]">
                       {new Date(`${day.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -241,19 +258,21 @@ export default async function DashboardPage({
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-px overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-line)] sm:grid-cols-2 xl:grid-cols-4">
         {[
           { href: '/calendar', label: 'Calendar', note: 'Day-by-day P&L, reviews and screenshots', icon: CalendarDays },
           { href: '/analytics', label: 'Performance Lab', note: 'Breakdowns with sample sizes', icon: Target },
           { href: '/vault', label: 'Trade Vault', note: 'Every screenshot in one gallery', icon: Camera },
           { href: '/accounts', label: 'Account Center', note: 'Prop firm and personal accounts', icon: ClipboardList },
         ].map((item) => (
-          <Link key={item.href} href={item.href}>
-            <Card className="h-full p-4 transition-colors hover:border-[color:var(--color-blue-500)]/40">
-              <item.icon size={15} className="text-[color:var(--color-blue-400)]" />
-              <p className="mt-2 text-[12.5px] font-medium text-white">{item.label}</p>
-              <p className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">{item.note}</p>
-            </Card>
+          <Link
+            key={item.href}
+            href={item.href}
+            className="group bg-[color:var(--color-panel)] p-3.5 transition-colors hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <item.icon size={14} className="text-[color:var(--color-blue-400)]" />
+            <p className="mt-2 text-[12px] font-medium text-white">{item.label}</p>
+            <p className="mt-0.5 text-[10.5px] leading-relaxed text-[color:var(--color-muted)]">{item.note}</p>
           </Link>
         ))}
       </div>

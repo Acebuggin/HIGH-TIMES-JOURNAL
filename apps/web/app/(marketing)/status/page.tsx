@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
-import { Badge, Card, SectionHeading } from '@/components/ui';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Badge } from '@/components/ui';
 import { systemHealth } from '@/lib/services/admin';
 import { billingMode } from '@/lib/billing/service';
 import { storageDriver } from '@/lib/storage';
@@ -44,60 +44,73 @@ export default async function StatusPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
-      <SectionHeading
-        eyebrow="Status"
-        title="System status"
-        description="Reported from the running application on each request — not a static badge."
-      />
+    <div className="mx-auto max-w-[880px] px-5 py-12">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+        Status
+      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">System status</h1>
+        <Badge tone={health?.databaseOk ? 'gain' : 'loss'}>
+          {health?.databaseOk ? 'Live checks responding' : 'Check unavailable'}
+        </Badge>
+      </div>
+      <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
+        Reported from the running application on each request — not a static badge. No historical uptime percentage
+        is displayed.
+      </p>
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-7 overflow-hidden rounded border border-[color:var(--color-line)]">
         {components.map((component) => (
-          <Card key={component.name} className="flex items-center justify-between gap-4 p-4">
-            <div className="flex items-center gap-3">
+          <div
+            key={component.name}
+            className="flex items-center justify-between gap-4 border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-panel)] px-4 py-3 last:border-0"
+          >
+            <div className="flex items-center gap-2.5">
               {component.ok ? (
-                <CheckCircle2 size={17} className="text-[color:var(--color-gain)]" />
+                <CheckCircle2 size={15} className="text-[color:var(--color-gain)]" />
               ) : (
-                <AlertTriangle size={17} className="text-[color:var(--color-loss)]" />
+                <AlertTriangle size={15} className="text-[color:var(--color-loss)]" />
               )}
               <div>
-                <p className="text-[13px] font-medium text-white">{component.name}</p>
-                <p className="text-[11.5px] text-[color:var(--color-muted)]">{component.detail}</p>
+                <p className="text-[12.5px] font-medium text-white">{component.name}</p>
+                <p className="text-[11px] text-[color:var(--color-muted)]">{component.detail}</p>
               </div>
             </div>
             <Badge tone={component.ok ? 'gain' : 'loss'}>{component.ok ? 'Operational' : 'Degraded'}</Badge>
-          </Card>
+          </div>
         ))}
       </div>
 
-      <Card className="mt-8 p-5">
-        <h2 className="text-[13px] font-semibold text-white">Runtime</h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
-          <div>
-            <dt className="text-[color:var(--color-muted-dim)]">Uptime</dt>
-            <dd className="mt-0.5 font-mono text-white">
-              {health ? `${Math.floor(health.uptimeSeconds / 60)}m` : '—'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[color:var(--color-muted-dim)]">Memory</dt>
-            <dd className="mt-0.5 font-mono text-white">{health ? `${health.memoryMb} MB` : '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-[color:var(--color-muted-dim)]">DB latency</dt>
-            <dd className="mt-0.5 font-mono text-white">{health ? `${health.latencyMs} ms` : '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-[color:var(--color-muted-dim)]">Version</dt>
-            <dd className="mt-0.5 font-mono text-white">{health?.version ?? '2.0.0'}</dd>
-          </div>
+      <section className="mt-7" aria-labelledby="runtime">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 id="runtime" className="text-[14px] font-semibold text-white">
+            Runtime
+          </h2>
+          <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">Live process</span>
+        </div>
+        <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded border border-[color:var(--color-line)] bg-[color:var(--color-line)] sm:grid-cols-4">
+          {[
+            {
+              label: 'Process uptime',
+              value: health ? `${Math.floor(health.uptimeSeconds / 60)}m` : '—',
+            },
+            { label: 'Memory', value: health ? `${health.memoryMb} MB` : '—' },
+            { label: 'DB latency', value: health ? `${health.latencyMs} ms` : '—' },
+            { label: 'Version', value: health?.version ?? '2.0.0' },
+          ].map((item) => (
+            <div key={item.label} className="bg-[color:var(--color-panel)] px-3.5 py-3">
+              <dt className="text-[10px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
+                {item.label}
+              </dt>
+              <dd className="mt-1 font-mono text-[13px] text-white">{item.value}</dd>
+            </div>
+          ))}
         </dl>
-      </Card>
+      </section>
 
-      <p className="mt-6 text-[11.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
+      <p className="mt-5 max-w-2xl text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
         This page reports the health of the deployment you are connected to. A production deployment should be
-        checked from an external monitor as well, because a page served from cache cannot report a database
-        outage.
+        checked from an external monitor as well, because a page served from cache cannot report a database outage.
       </p>
     </div>
   );

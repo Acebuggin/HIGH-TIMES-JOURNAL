@@ -6,6 +6,70 @@ const DEMO_EMAIL = process.env.DEMO_EMAIL ?? 'demo@hightimestradings.local';
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'DemoPass1234';
 const ADMIN_MFA_SECRET = process.env.ADMIN_MFA_SECRET ?? 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
+/** The exact 27-column export written by the archived desktop journal. */
+function legacyDesktopCsv(entryPrice: number, account: string, entryTime: string): string {
+  const headers = [
+    'Date',
+    'Account',
+    'Instrument',
+    'Direction',
+    'Contracts',
+    'Entry Time',
+    'Entry Price',
+    'Exit Time',
+    'Exit Price',
+    'Points',
+    'Ticks',
+    'Gross P&L',
+    'Fees',
+    'Net P&L',
+    'Broker P&L',
+    'Risk ($)',
+    'R Multiple',
+    'Strategy',
+    'Session',
+    'Grade',
+    'Emotion',
+    'Quality',
+    'Mistakes',
+    'Tags',
+    'Lessons',
+    'Notes',
+    'Reviewed',
+  ];
+  const exitTime = new Date(new Date(entryTime).getTime() + 30 * 60_000).toISOString();
+  const row = [
+    entryTime.slice(0, 10),
+    account,
+    'NQ',
+    'long',
+    '1',
+    entryTime,
+    String(entryPrice),
+    exitTime,
+    String(entryPrice + 25),
+    '25',
+    '100',
+    '500',
+    '4.20',
+    '495.80',
+    '495.80',
+    '200',
+    '2.48',
+    'Opening drive',
+    'New York',
+    'A',
+    'calm',
+    '5',
+    'Early entry',
+    'model',
+    'Wait for retest',
+    'Legacy migration smoke test',
+    'yes',
+  ];
+  return [headers.join(','), row.join(',')].join('\n');
+}
+
 async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
@@ -35,12 +99,15 @@ test.describe('public site', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('pricing offers a 14-day trial with no card and the demo is gone', async ({ page }) => {
+  test('pricing offers a 14-day trial with no card and links to the synthetic demo', async ({ page }) => {
     await page.goto('/pricing');
     await expect(page.getByText(/14-day free trial/i).first()).toBeVisible();
     await expect(page.getByText(/no card required/i).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /demo/i })).toHaveCount(0);
-    expect((await page.request.get('/demo')).status()).toBe(404);
+    await expect(page.getByRole('link', { name: /demo/i }).first()).toHaveAttribute('href', '/demo');
+    const demo = await page.request.get('/demo');
+    expect(demo.status()).toBe(200);
+    await page.goto('/demo');
+    await expect(page.getByText(/synthetic/i).first()).toBeVisible();
   });
 });
 
@@ -76,6 +143,26 @@ test.describe('customer journey', () => {
     await expect(page.getByText('NQ').first()).toBeVisible();
   });
 
+  test('the collapsed contextual sidebar is removed from keyboard focus', async ({ page }) => {
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Collapse contextual sidebar' }).click();
+    const sidebar = page.locator('#contextual-sidebar');
+    await expect(sidebar).toHaveAttribute('aria-hidden', 'true');
+    const focusable = await sidebar.locator('a').first().evaluate((link) => {
+      (link as HTMLElement).focus();
+      return document.activeElement === link;
+    });
+    expect(focusable).toBe(false);
+  });
+
+  test('deleting an account requires an explicit second confirmation', async ({ page }) => {
+    await page.goto('/accounts');
+    await page.getByRole('button', { name: /^Delete / }).first().click();
+    await expect(page.getByRole('button', { name: /^Confirm delete / }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: /^Delete / }).first()).toBeVisible();
+  });
+
   test('the ledger lists trades and opens a trade detail', async ({ page }) => {
     await page.goto('/ledger');
     await expect(page.getByRole('heading', { name: 'Trade Ledger' })).toBeVisible();
@@ -86,6 +173,35 @@ test.describe('customer journey', () => {
     await page.goto(href!);
     await expect(page).toHaveURL(/\/ledger\/[0-9a-f-]{36}/);
     await expect(page.getByText(/gross|net p&l/i).first()).toBeVisible();
+  });
+
+  test('signed financing, swap and funding save as credits or charges', async ({ page }) => {
+    await page.goto('/ledger?new=1');
+    await page.locator('#symbol').fill('NQ');
+    await page.locator('#quantity').fill('1');
+    await page.locator('#entryPrice').fill('18000');
+    await page.locator('#exitPrice').fill('18010');
+    await page.locator('#fees').fill('0');
+    await page.locator('#financing').fill('-5');
+    await page.locator('#swap').fill('-2');
+    await page.locator('#funding').fill('-0.5');
+    await page.getByRole('button', { name: 'Save trade' }).click();
+    await page.waitForURL(/\/ledger\/[0-9a-f-]{36}\?created=1/, { timeout: 20_000 });
+    await expect(page.getByText('+$207.50', { exact: true })).toBeVisible();
+
+    // The same fields accept positive charges and reduce net P&L again.
+    await page.getByRole('link', { name: 'Edit trade' }).click();
+    await page.locator('#financing').fill('5');
+    await page.locator('#swap').fill('2');
+    await page.locator('#funding').fill('0.5');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.waitForURL(/updated=1/, { timeout: 20_000 });
+    await expect(page.getByText('+$192.50', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete trade' }).click();
+    await page.getByRole('button', { name: 'Confirm delete trade' }).click();
+    await page.waitForURL(/\/ledger\?deleted=1/, { timeout: 20_000 });
+    await expect(page.getByText('Trade deleted.')).toBeVisible();
   });
 
   test('calendar, analytics and vault render with real data', async ({ page }) => {
@@ -181,6 +297,9 @@ test.describe('customer journey', () => {
     expect((await upload).status()).toBe(201);
     await page.reload();
     await expect(page.locator('img[src*="/api/files/"]').first()).toBeVisible({ timeout: 25_000 });
+    const baseImage = page.locator('img[src*="/api/files/"]').last();
+    const baseSrc = await baseImage.getAttribute('src');
+    expect(baseSrc).toBeTruthy();
 
     // Attachments are ordered oldest first, so the newest upload is last.
     await page.getByRole('button', { name: 'View full size' }).last().click({ force: true });
@@ -212,6 +331,31 @@ test.describe('customer journey', () => {
     await expect(page.locator('input[type=file]')).toBeAttached();
     const annotated = page.locator('img[src*="/api/files/"][alt*="Annotated"]');
     await expect(annotated.first()).toBeVisible({ timeout: 25_000 });
+    const annotatedSrc = await annotated.first().getAttribute('src');
+    expect(annotatedSrc).toContain('/api/files/');
+    expect(annotatedSrc).toContain('sig=');
+
+    // The annotation is a new private object, not metadata on the original.
+    const annotatedRead = await page.request.get(annotatedSrc!);
+    const baseRead = await page.request.get(baseSrc!);
+    expect(annotatedRead.status()).toBe(200);
+    expect(annotatedRead.headers()['content-type']).toMatch(/^image\//);
+    expect((await annotatedRead.body()).equals(await baseRead.body())).toBe(false);
+    const tamperedAnnotated = await page.request.get(
+      annotatedSrc!.replace(/sig=[^&]+/, 'sig=not-a-signature')
+    );
+    expect(tamperedAnnotated.status()).toBe(403);
+
+    // The annotated file still opens through the signed fullscreen viewer.
+    const annotatedCard = annotated.first().locator('xpath=..');
+    await annotatedCard.getByRole('button', { name: 'View full size' }).click({ force: true });
+    const annotatedViewer = page.getByRole('dialog', { name: 'Screenshot viewer' });
+    await expect(annotatedViewer).toBeVisible();
+    await expect(annotatedViewer.locator('img')).toHaveAttribute('alt', /Annotated/);
+    const viewerSrc = await annotatedViewer.locator('img').getAttribute('src');
+    expect(viewerSrc).toBe(annotatedSrc);
+    expect((await page.request.get(viewerSrc!)).status()).toBe(200);
+    await page.getByRole('button', { name: 'Close viewer' }).click();
   });
 
   test('a customer can enrol and disable TOTP two-factor', async ({ page }) => {
@@ -295,6 +439,85 @@ test.describe('customer journey', () => {
     await batchRow.getByRole('button', { name: 'Reverse' }).click();
     await page.waitForURL(/reversed=1/);
     await expect(page.getByText(/1 trade\(s\) removed from the reversed batch/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: filename }).getByText('reversed', { exact: true })).toBeVisible();
+  });
+
+  test('a legacy desktop export is inspected locally, consented to, committed and rolled back', async ({ page }) => {
+    const filename = `e2e-legacy-${Date.now()}.csv`;
+    const entryPrice = 18000 + (Date.now() % 400);
+    const csv = legacyDesktopCsv(entryPrice, 'Legacy Funded', '2026-12-01T15:00:00.000Z');
+    const file = { name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) };
+    let analyzeRequests = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/api/import/analyze')) analyzeRequests += 1;
+    });
+
+    await page.goto('/import/legacy');
+    await page.locator('input[type=file]').setInputFiles(file);
+
+    // Selecting the file only reads it locally; the upload is an explicit step.
+    await expect(page.getByText(filename)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Desktop export detected')).toBeVisible();
+    await expect(page.getByText('Nothing has been uploaded yet.')).toBeVisible();
+    const previewButton = page.getByRole('button', { name: 'Preview on server' });
+    await expect(previewButton).toBeDisabled();
+    expect(analyzeRequests).toBe(0);
+
+    await page.locator('#legacy-consent').check();
+    await expect(previewButton).toBeEnabled();
+    await previewButton.click();
+    await expect.poll(() => analyzeRequests).toBe(1);
+
+    await expect(page.getByText('Validated preview')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('1 trades', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 duplicates', { exact: true })).toBeVisible();
+    const accountMapping = page.getByLabel('Destination for Legacy Funded');
+    await expect(accountMapping).toBeVisible();
+
+    // Routing a source account invalidates the preview until it is re-validated.
+    await accountMapping.selectOption({ label: 'Personal Futures' });
+    await expect(page.getByRole('button', { name: 'Import 1 trade' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Refresh preview with this mapping' }).click();
+    await expect(page.getByRole('button', { name: 'Import 1 trade' })).toBeEnabled({ timeout: 20_000 });
+
+    await page.getByRole('button', { name: 'Import 1 trade' }).click();
+    await expect(page.getByText('Migration committed')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/1 trade imported/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Roll back this import' }).click();
+    await page.waitForURL(/\/import\/legacy\?reversed=1/);
+    await expect(page.getByText('Migration rolled back')).toBeVisible();
+    await expect(page.getByText(/1 trade removed/)).toBeVisible();
+  });
+
+  test('a legacy re-upload is shown as a duplicate and writes nothing', async ({ page }) => {
+    const filename = `e2e-legacy-dup-${Date.now()}.csv`;
+    const entryPrice = 19000 + (Date.now() % 400);
+    const csv = legacyDesktopCsv(entryPrice, 'Legacy Duplicate', '2026-12-02T16:00:00.000Z');
+    const file = { name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) };
+
+    await page.goto('/import/legacy');
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('#legacy-consent').check();
+    await page.getByRole('button', { name: 'Preview on server' }).click();
+    await expect(page.getByText('Validated preview')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Import 1 trade' }).click();
+    await expect(page.getByText('Migration committed')).toBeVisible({ timeout: 20_000 });
+
+    // The same export can be retried: the trade already exists, so the preview
+    // reports it as a duplicate and the Import button is disabled.
+    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('#legacy-consent').check();
+    await page.getByRole('button', { name: 'Preview on server' }).click();
+    await expect(page.getByText('1 duplicates', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Import 0 trades' })).toBeDisabled();
+
+    // Clean up through Import Center, which also confirms the batch is reversible.
+    await page.goto('/import');
+    const batchRow = page.getByRole('row').filter({ hasText: filename });
+    await expect(batchRow).toBeVisible();
+    await batchRow.getByRole('button', { name: 'Reverse' }).click();
+    await page.waitForURL(/reversed=1/);
     await expect(page.getByRole('row').filter({ hasText: filename }).getByText('reversed', { exact: true })).toBeVisible();
   });
 

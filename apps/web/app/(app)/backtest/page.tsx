@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { History } from 'lucide-react';
-import { Badge, ButtonLink, Card, EmptyState } from '@/components/ui';
+import { Badge, ButtonLink, EmptyState } from '@/components/ui';
 import { EquityChart } from '@/components/charts';
 import { PageHeader, Panel, StatGrid } from '@/components/terminal/widgets';
 import { requireUser } from '@/lib/auth/session';
@@ -57,13 +57,22 @@ export default async function BacktestPage() {
             ]}
           />
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+          <div className="mt-4 grid gap-4 xl:grid-cols-[1.45fr_1fr]">
             <Panel title="Simulated equity" description="Excludes every live account.">
-              <EquityChart data={curve} height={240} />
+              <EquityChart data={curve} height={250} />
+              <div className="mt-2 flex flex-wrap gap-4 border-t border-[color:var(--color-line-soft)] pt-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
+                <span>{summary.tradingDays} simulated sessions</span>
+                <span>
+                  Expectancy {money(summary.expectancy, user.currency, true)}
+                </span>
+                <span>
+                  Profit factor {summary.profitFactor != null ? num(summary.profitFactor) : '—'}
+                </span>
+              </div>
             </Panel>
 
-            <Panel title="Books" description="Backtest and simulated accounts.">
-              <ul className="space-y-2">
+            <Panel title="Books" description="Backtest and simulated accounts only.">
+              <ul className="divide-y divide-[color:var(--color-line-soft)]">
                 {backtestAccounts.map((account) => {
                   const accountTrades = simulated.filter((trade) => trade.accountId === account.id);
                   const accountSummary = summarize(accountTrades, user.timezone, account.startingBalance, user.sessionEnd);
@@ -71,15 +80,15 @@ export default async function BacktestPage() {
                     <li key={account.id}>
                       <Link
                         href={`/ledger?account=${account.id}`}
-                        className="flex items-center justify-between rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-3 py-2 hover:border-[color:var(--color-blue-500)]/40"
+                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-white"
                       >
-                        <span>
-                          <span className="block text-[12px] text-white">{account.name}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[12px] text-white">{account.name}</span>
                           <span className="text-[10px] text-[color:var(--color-muted-dim)]">
                             {account.type} · {accountSummary.count} trades
                           </span>
                         </span>
-                        <span className="flex items-center gap-2">
+                        <span className="flex shrink-0 items-center gap-2">
                           <Badge>{num(accountSummary.profitFactor ?? 0)} PF</Badge>
                           <span className={`font-mono text-[11.5px] ${pnlClass(accountSummary.netPnl)}`}>
                             {money(accountSummary.netPnl, account.currency, true)}
@@ -93,14 +102,34 @@ export default async function BacktestPage() {
             </Panel>
           </div>
 
-          <Card className="mt-4 p-5">
-            <h2 className="text-[13px] font-semibold text-white">Why keep them separate?</h2>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-[color:var(--color-muted)]">
-              A backtest has no slippage, no partial fills and perfect hindsight. Mixing simulated trades into a live
-              equity curve produces a number that cannot be traded. This page deliberately reports them apart, and the
-              Performance Lab follows whichever account filter you choose.
-            </p>
-          </Card>
+          <section className="mt-4 grid gap-6 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-4 py-4 sm:grid-cols-[1.2fr_0.8fr]">
+            <div>
+              <h2 className="text-[13px] font-semibold text-white">Why keep them separate?</h2>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                A backtest has no slippage, no partial fills and perfect hindsight. Mixing simulated trades into a live
+                equity curve produces a number that cannot be traded. This page reports backtest and simulated accounts
+                apart; the Performance Lab follows whichever account filter you choose.
+              </p>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 border-t border-[color:var(--color-line-soft)] pt-3 text-[11px] sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+              <div>
+                <dt className="text-[color:var(--color-muted-dim)]">Included</dt>
+                <dd className="mt-0.5 text-white">Backtest + simulated</dd>
+              </div>
+              <div>
+                <dt className="text-[color:var(--color-muted-dim)]">Excluded</dt>
+                <dd className="mt-0.5 text-white">Every live account</dd>
+              </div>
+              <div>
+                <dt className="text-[color:var(--color-muted-dim)]">Record model</dt>
+                <dd className="mt-0.5 text-white">Account-filtered trades</dd>
+              </div>
+              <div>
+                <dt className="text-[color:var(--color-muted-dim)]">Drill-down</dt>
+                <dd className="mt-0.5 text-white">Open book in ledger</dd>
+              </div>
+            </dl>
+          </section>
         </>
       )}
     </div>

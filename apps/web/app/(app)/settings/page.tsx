@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Download, ShieldCheck } from 'lucide-react';
-import { Badge, Button, ButtonLink, Card, Field, Input, Notice, Select } from '@/components/ui';
+import { Badge, Button, ButtonLink, Field, Input, Notice, Select } from '@/components/ui';
 import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
@@ -59,41 +59,61 @@ export default async function SettingsPage({
   const mfaRequired = params.mfa === 'required';
 
   return (
-    <div>
+    <div className="mx-auto max-w-[900px]">
       <PageHeader title="Settings" description="Preferences, instrument specifications, security and account removal." />
 
-      {params.saved ? <div className="mb-4"><Notice tone="success">Settings saved.</Notice></div> : null}
-      {params.updated === 'password' ? <div className="mb-4"><Notice tone="success">Password updated.</Notice></div> : null}
-      {params.error === 'credentials_invalid' ? <div className="mb-4"><Notice tone="danger">Current password is incorrect.</Notice></div> : null}
-      {params.error === 'password_weak' ? <div className="mb-4"><Notice tone="danger">Choose a stronger password: 10+ characters with a letter and a number.</Notice></div> : null}
-      {params.error === 'invalid' ? <div className="mb-4"><Notice tone="danger">Check the values and try again.</Notice></div> : null}
-      {params.error === 'confirm' ? <div className="mb-4"><Notice tone="danger">Type your email exactly to confirm deletion.</Notice></div> : null}
+      <div className="grid gap-6 lg:grid-cols-[172px_minmax(0,1fr)]">
+        <nav aria-label="Settings sections" className="lg:sticky lg:top-20 lg:self-start">
+          <p className="mb-2 px-2 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted-dim)]">
+            Settings
+          </p>
+          <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+            {SECTIONS.map((item) => {
+              const active = section === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  href={`/settings?section=${item.key}`}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex h-8 shrink-0 items-center rounded-md px-2.5 text-[12px] transition-colors lg:w-full ${
+                    active
+                      ? 'bg-white/[0.055] text-white'
+                      : 'text-[color:var(--color-muted)] hover:bg-white/[0.035] hover:text-white'
+                  }`}
+                >
+                  {active ? (
+                    <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[color:var(--color-blue-400)]" />
+                  ) : null}
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
 
-      <div className="mb-4 flex flex-wrap gap-1">
-        {SECTIONS.map((item) => (
-          <Link
-            key={item.key}
-            href={`/settings?section=${item.key}`}
-            className={`rounded-lg border px-3 py-1.5 text-[11.5px] ${
-              section === item.key
-                ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-blue-500)]/10 text-white'
-                : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-white'
-            }`}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </div>
+        <div className="min-w-0 space-y-4">
+          {params.saved ? <Notice tone="success">Settings saved.</Notice> : null}
+          {params.updated === 'password' ? <Notice tone="success">Password updated.</Notice> : null}
+          {params.error === 'credentials_invalid' ? <Notice tone="danger">Current password is incorrect.</Notice> : null}
+          {params.error === 'password_weak' ? <Notice tone="danger">Choose a stronger password: 10+ characters with a letter and a number.</Notice> : null}
+          {params.error === 'invalid' ? <Notice tone="danger">Check the values and try again.</Notice> : null}
+          {params.error === 'confirm' ? <Notice tone="danger">Type your email exactly to confirm deletion.</Notice> : null}
 
       {section === 'preferences' ? (
-        <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-4">
           <Panel title="Preferences" description="Applied to new trades, the calendar and every report.">
-            <form action={saveSettingsAction} className="space-y-3">
-              <Field label="Display name" htmlFor="displayName">
-                <Input id="displayName" name="displayName" defaultValue={user.displayName} maxLength={80} />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Timezone" htmlFor="timezone">
+            <form action={saveSettingsAction}>
+              <div className="divide-y divide-[color:var(--color-line-soft)] border-t border-[color:var(--color-line-soft)]">
+                <div className="grid gap-2 py-3 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <label htmlFor="displayName" className="text-[12px] text-[color:var(--color-muted)]">
+                    Display name
+                  </label>
+                  <Input id="displayName" name="displayName" defaultValue={user.displayName} maxLength={80} />
+                </div>
+                <div className="grid gap-2 py-3 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <label htmlFor="timezone" className="text-[12px] text-[color:var(--color-muted)]">
+                    Timezone
+                  </label>
                   <Select id="timezone" name="timezone" defaultValue={user.timezone}>
                     {TIMEZONES.map((timezone) => (
                       <option key={timezone} value={timezone}>
@@ -101,25 +121,35 @@ export default async function SettingsPage({
                       </option>
                     ))}
                   </Select>
-                </Field>
-                <Field label="Account currency" htmlFor="currency">
+                </div>
+                <div className="grid gap-2 py-3 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <label htmlFor="currency" className="text-[12px] text-[color:var(--color-muted)]">
+                    Account currency
+                  </label>
                   <Input id="currency" name="currency" defaultValue={user.currency} maxLength={3} className="uppercase" />
-                </Field>
-                <Field label="Session start" htmlFor="sessionStart" hint="HH:MM">
+                </div>
+                <div className="grid gap-2 py-3 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <label htmlFor="sessionStart" className="text-[12px] text-[color:var(--color-muted)]">
+                    Session start <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">(HH:MM)</span>
+                  </label>
                   <Input id="sessionStart" name="sessionStart" defaultValue={user.sessionStart} placeholder="18:00" />
-                </Field>
-                <Field label="Session end" htmlFor="sessionEnd" hint="splits the trading day">
+                </div>
+                <div className="grid gap-2 py-3 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <label htmlFor="sessionEnd" className="text-[12px] text-[color:var(--color-muted)]">
+                    Session end <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">(splits the trading day)</span>
+                  </label>
                   <Input id="sessionEnd" name="sessionEnd" defaultValue={user.sessionEnd} placeholder="17:00" />
-                </Field>
+                </div>
               </div>
-              <Button type="submit">Save preferences</Button>
+              <div className="mt-4 flex justify-end border-t border-[color:var(--color-line-soft)] pt-4">
+                <Button type="submit">Save preferences</Button>
+              </div>
             </form>
           </Panel>
 
-          <div className="space-y-4">
-            <Card className="p-5">
-              <h2 className="text-[13px] font-semibold text-white">Membership</h2>
-              <div className="mt-2 flex items-center gap-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Panel title="Membership" description="Plan and access state.">
+              <div className="flex items-center gap-2">
                 <Badge tone={entitlement.active ? 'gain' : 'warn'}>{entitlement.state}</Badge>
                 {entitlement.plan ? <Badge tone="info">{entitlement.plan}</Badge> : null}
               </div>
@@ -127,11 +157,10 @@ export default async function SettingsPage({
               <Link href="/billing" className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
                 Manage billing →
               </Link>
-            </Card>
+            </Panel>
 
-            <Card className="p-5">
-              <h2 className="text-[13px] font-semibold text-white">Storage</h2>
-              <p className="mt-1 font-mono text-[12px] text-white">
+            <Panel title="Storage" description="Private screenshot allowance.">
+              <p className="font-mono text-[13px] text-white">
                 {bytes(usage.usedBytes)} / {bytes(usage.allowanceBytes)}
               </p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -140,15 +169,14 @@ export default async function SettingsPage({
                   style={{ width: `${Math.min(100, (usage.usedBytes / Math.max(1, usage.allowanceBytes)) * 100)}%` }}
                 />
               </div>
-              <p className="mt-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
-                Screenshots count toward the allowance. The limit exists to prevent abuse, not to gate features.
+              <p className="mt-2 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
+                Screenshots count toward the allowance. The limit prevents abuse; it does not gate features.
               </p>
-            </Card>
+            </Panel>
 
-            <Card className="p-5">
-              <h2 className="text-[13px] font-semibold text-white">Export</h2>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
-                Download every record as JSON, or the trade ledger as CSV. Both work after cancellation.
+            <Panel title="Export" description="Available after cancellation too." className="sm:col-span-2">
+              <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                Download every record as JSON, or the trade ledger as CSV.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <ButtonLink href="/api/export?format=json" size="sm" variant="secondary" external>
@@ -158,17 +186,17 @@ export default async function SettingsPage({
                   <Download size={13} /> Trades CSV
                 </ButtonLink>
               </div>
-            </Card>
+            </Panel>
           </div>
         </div>
       ) : null}
 
       {section === 'instruments' ? (
-        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <div className="space-y-4">
           <Panel title="Instrument catalogue" description={`${instruments.length} instruments · editable per account`}>
             <div className="max-h-[560px] overflow-y-auto">
-              <table className="w-full text-left text-[11px]">
-                <thead className="sticky top-0 border-b border-[color:var(--color-line-soft)] bg-[#0a0e19] text-[9px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">
+              <table className="w-full text-left text-[12px]">
+                <thead className="sticky top-0 border-b border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[10px] uppercase tracking-[0.08em] text-[color:var(--color-muted-dim)]">
                   <tr>
                     <th className="py-2 pr-2 font-medium">Symbol</th>
                     <th className="py-2 pr-2 font-medium">Class</th>
@@ -179,7 +207,7 @@ export default async function SettingsPage({
                 </thead>
                 <tbody>
                   {instruments.map((instrument) => (
-                    <tr key={instrument.symbol} className="border-b border-white/[0.04] last:border-0">
+                    <tr key={instrument.symbol} className="border-b border-[color:var(--color-line-soft)] last:border-0">
                       <td className="py-1.5 pr-2 font-mono text-white">{instrument.symbol}</td>
                       <td className="py-1.5 pr-2 text-[color:var(--color-muted)]">{instrument.assetClass}</td>
                       <td className="py-1.5 pr-2 text-right font-mono text-[color:var(--color-muted)]">{instrument.tickSize}</td>
@@ -248,7 +276,7 @@ export default async function SettingsPage({
       ) : null}
 
       {section === 'security' ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="space-y-4">
           {mfaRequired ? (
             <div className="xl:col-span-2">
               <Notice tone="danger" title="Two-factor authentication is required">
@@ -298,7 +326,7 @@ export default async function SettingsPage({
 
               {mfa.enabled ? (
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  <div className="rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 p-3">
+                  <div className="rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-3">
                     <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                       Your password alone no longer opens this account. Recovery codes still work once each and
                       switch two-factor off so you can re-enrol.
@@ -322,7 +350,7 @@ export default async function SettingsPage({
                       Add this secret to your authenticator app — manually or by the setup link — then confirm the
                       six-digit code it shows.
                     </p>
-                    <p className="mt-2 break-all rounded-lg border border-[color:var(--color-line-soft)] bg-black/30 p-2 font-mono text-[11.5px] text-white">
+                    <p className="mt-2 break-all rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-2 font-mono text-[11.5px] text-white">
                       {mfa.pendingSecret}
                     </p>
                     {mfa.otpauth ? (
@@ -401,28 +429,28 @@ export default async function SettingsPage({
             </form>
           </Panel>
 
-          <div className="space-y-4">
-            <Card className="p-5">
-              <ShieldCheck size={16} className="text-[color:var(--color-blue-400)]" />
-              <h2 className="mt-2 text-[13px] font-semibold text-white">Active sessions</h2>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
-                Review every device signed in to this account and revoke anything unfamiliar.
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Panel title="Active sessions" description="Devices signed in to this account.">
+              <ShieldCheck size={15} className="text-[color:var(--color-blue-400)]" />
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                Review every device and revoke anything unfamiliar.
               </p>
               <div className="mt-3">
                 <ButtonLink href="/sessions" size="sm" variant="secondary">
                   Manage sessions
                 </ButtonLink>
               </div>
-            </Card>
+            </Panel>
 
-            <Card className="p-5">
-              <h2 className="text-[13px] font-semibold text-white">Email verification</h2>
-              <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
+            <Panel title="Email verification" description="Prove you can receive account mail.">
+              <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                 {user.emailVerified
                   ? 'Your email address is verified.'
                   : 'Confirm your address to prove you can receive account mail. Verification is not required to use the journal.'}
               </p>
-              <Badge tone={user.emailVerified ? 'gain' : 'warn'}>{user.emailVerified ? 'Verified' : 'Unverified'}</Badge>
+              <div className="mt-2">
+                <Badge tone={user.emailVerified ? 'gain' : 'warn'}>{user.emailVerified ? 'Verified' : 'Unverified'}</Badge>
+              </div>
               {params.verification === 'sent' ? (
                 <p className="mt-2 text-[11px] text-[color:var(--color-gain)]">
                   A new verification link is on its way. It expires in 24 hours.
@@ -445,25 +473,29 @@ export default async function SettingsPage({
                   </Button>
                 </form>
               ) : null}
-            </Card>
+            </Panel>
           </div>
         </div>
       ) : null}
 
       {section === 'danger' ? (
-        <div className="max-w-2xl">
-          <Panel title="Delete account" description="Irreversible. Export your data first.">
-            <Notice tone="danger" title="This removes your journal">
-              Deleting the account revokes every session and marks the account closed. Trade records, reviews,
-              strategies and screenshots are removed from the production database and object storage. Backups age out
-              on the documented retention schedule.
+        <div>
+          <Panel
+            title="Close account"
+            description="Irreversible access change. Export your data first."
+            className="border-[color:var(--color-loss)]/25"
+          >
+            <Notice tone="danger" title="This closes your account">
+              Closing the account revokes every session and anonymises sign-in. Your journal records are retained in the
+              production database under the documented retention policy and are not shown after closure. This is not an
+              immediate erasure of backups; export first and contact support if you need a deletion request recorded.
             </Notice>
             <form action={deleteMyAccountAction} className="mt-4 space-y-3">
               <Field label="Type your email to confirm" htmlFor="confirm">
                 <Input id="confirm" name="confirm" placeholder={user.email} autoComplete="off" />
               </Field>
               <Button type="submit" variant="danger">
-                Delete my account permanently
+                Close my account
               </Button>
             </form>
             <p className="mt-3 text-[10.5px] text-[color:var(--color-muted-dim)]">
@@ -472,6 +504,8 @@ export default async function SettingsPage({
           </Panel>
         </div>
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }

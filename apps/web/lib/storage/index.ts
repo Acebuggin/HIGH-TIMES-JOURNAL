@@ -107,8 +107,12 @@ export async function readImage(key: string): Promise<{ body: Buffer; contentTyp
 export async function deleteImage(key: string): Promise<void> {
   if (!isValidStorageKey(key)) return;
   if (storageDriver() === 's3') {
-    // Deletion is handled by the retention job; presigned DELETE is not exposed
-    // to the browser. Objects are orphaned rather than leaked publicly.
+    const config = s3Config() as S3Config;
+    const url = presign(config, 'DELETE', key, 120);
+    const response = await fetch(url, { method: 'DELETE' });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Object storage rejected the deletion (${response.status}).`);
+    }
     return;
   }
   try {

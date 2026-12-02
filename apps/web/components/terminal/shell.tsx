@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { LucideIcon } from 'lucide-react';
 import {
-  BarChart3,
   BookOpen,
   CalendarDays,
   Camera,
@@ -24,11 +24,17 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { BrandMark } from '@/components/brand';
 import { cn, initials } from '@/lib/utils';
 
-const GROUPS = [
+type NavItem = { href: string; label: string; icon: LucideIcon };
+type Section = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
+
+const SECTIONS: Section[] = [
   {
+    id: 'command',
     label: 'Command',
+    icon: LayoutDashboard,
     items: [
       { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
       { href: '/calendar', label: 'Trading Calendar', icon: CalendarDays },
@@ -36,30 +42,38 @@ const GROUPS = [
     ],
   },
   {
+    id: 'analysis',
     label: 'Analysis',
+    icon: Gauge,
     items: [
       { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/review', label: 'Review Room', icon: Target },
     ],
   },
   {
+    id: 'records',
     label: 'Records',
+    icon: Wallet,
     items: [
       { href: '/vault', label: 'Trade Vault', icon: Camera },
       { href: '/accounts', label: 'Account Center', icon: Wallet },
-      { href: '/playbook', label: 'Strategy Playbook', icon: BookOpen },
+      { href: '/playbook', label: 'Playbook', icon: BookOpen },
       { href: '/notebook', label: 'Notebook', icon: Notebook },
     ],
   },
   {
+    id: 'data',
     label: 'Data',
+    icon: Upload,
     items: [
       { href: '/import', label: 'Import Center', icon: Upload },
       { href: '/backtest', label: 'Backtesting', icon: History },
     ],
   },
   {
+    id: 'account',
     label: 'Account',
+    icon: Settings,
     items: [
       { href: '/billing', label: 'Billing', icon: CreditCard },
       { href: '/sessions', label: 'Active sessions', icon: ShieldCheck },
@@ -68,11 +82,63 @@ const GROUPS = [
   },
 ];
 
+type SectionId = Section['id'];
+
 export interface ShellUser {
   displayName: string;
   email: string;
   role: 'customer' | 'admin';
   emailVerified: boolean;
+}
+
+function activeSection(pathname: string): Section {
+  return (
+    SECTIONS.find((section) =>
+      section.items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    ) ?? SECTIONS[0]
+  );
+}
+
+function NavItems({
+  items,
+  pathname,
+  onNavigate,
+}: {
+  items: Section['items'];
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <ul className="space-y-0.5">
+      {items.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors',
+                active
+                  ? 'bg-white/[0.055] text-white'
+                  : 'text-[color:var(--color-muted)] hover:bg-white/[0.035] hover:text-white'
+              )}
+            >
+              {active ? (
+                <span className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[color:var(--color-blue-400)]" />
+              ) : null}
+              <item.icon
+                size={14}
+                className={active ? 'text-[color:var(--color-blue-300)]' : 'text-[color:var(--color-muted-dim)]'}
+              />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function TerminalShell({
@@ -89,120 +155,222 @@ export function TerminalShell({
   logout: () => Promise<void>;
 }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const current = activeSection(pathname);
+  const [openSectionId, setOpenSectionId] = useState<SectionId>(current.id);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileDialogRef = useRef<HTMLDivElement>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const nav = (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-4">
-      {GROUPS.map((group) => (
-        <div key={group.label}>
-          {!collapsed ? (
-            <p className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted-dim)]">
-              {group.label}
-            </p>
-          ) : null}
-          <ul className="space-y-0.5">
-            {group.items.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    title={item.label}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] transition-colors',
-                      active
-                        ? 'bg-[color:var(--color-blue-500)]/[0.12] text-white'
-                        : 'text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white',
-                      collapsed && 'justify-center px-0'
-                    )}
-                  >
-                    <item.icon size={15} className={active ? 'text-[color:var(--color-blue-400)]' : ''} />
-                    {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
+  useEffect(() => {
+    setOpenSectionId(current.id);
+  }, [current.id]);
+
+  useEffect(() => {
+    setSidebarOpen(localStorage.getItem('htt.sidebar') !== 'closed');
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('htt.sidebar', sidebarOpen ? 'open' : 'closed');
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const dialog = mobileDialogRef.current;
+    mobileCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = '';
+      mobileTriggerRef.current?.focus();
+    };
+  }, [mobileOpen]);
+
+  const openSection = SECTIONS.find((section) => section.id === openSectionId) ?? current;
 
   return (
-    <div className="flex min-h-screen bg-[#04060b]">
-      <aside
-        className={cn(
-          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[#060910] transition-[width] lg:flex',
-          collapsed ? 'w-[64px]' : 'w-[236px]'
-        )}
+    <div className="flex min-h-screen bg-[color:var(--color-canvas)]">
+      <a
+        href="#main-content"
+        className="sr-only z-[100] rounded-md bg-white px-3 py-2 text-sm text-black focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
-        <div className={cn('flex h-14 items-center gap-2 border-b border-[color:var(--color-line-soft)] px-3', collapsed && 'justify-center px-0')}>
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[color:var(--color-blue-500)] text-[11px] font-bold text-white">
-              HT
-            </span>
-            {!collapsed ? (
-              <span className="text-[11px] font-semibold tracking-[0.14em] text-white">HIGH TIMES</span>
-            ) : null}
-          </Link>
+        Skip to content
+      </a>
+
+      {/* Primary icon rail */}
+      <nav
+        aria-label="Primary navigation"
+        className="sticky top-0 z-30 hidden h-screen w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] lg:flex"
+      >
+        <Link href="/dashboard" aria-label="HIGH TIMES TRADINGS dashboard" className="grid h-14 w-full place-items-center">
+          <BrandMark size={27} />
+        </Link>
+
+        <div className="mt-1 flex flex-col items-center gap-1.5">
+          {SECTIONS.map((section) => {
+            const selected = openSection.id === section.id;
+            const containsCurrent = current.id === section.id;
+            return (
+              <button
+                key={section.id}
+                type="button"
+                title={section.label}
+                aria-label={section.label}
+                aria-expanded={selected}
+                aria-controls="contextual-sidebar"
+                onClick={() => {
+                  setOpenSectionId(section.id);
+                  setSidebarOpen(true);
+                }}
+                className={cn(
+                  'relative grid h-9 w-9 place-items-center rounded-md transition-colors',
+                  selected
+                    ? 'bg-white/[0.07] text-white'
+                    : 'text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white'
+                )}
+              >
+                {selected ? (
+                  <span className="absolute -left-[7px] h-5 w-[2px] rounded-full bg-[color:var(--color-blue-400)]" />
+                ) : containsCurrent ? (
+                  <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[color:var(--color-blue-400)]" />
+                ) : null}
+                <section.icon size={17} />
+              </button>
+            );
+          })}
         </div>
 
-        {nav}
+        <div className="mt-auto flex flex-col items-center gap-2 pb-3">
+          {user.role === 'admin' ? (
+            <Link
+              href="/admin"
+              aria-label="Owner administration"
+              title="Owner administration"
+              className="grid h-8 w-8 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white"
+            >
+              <ShieldCheck size={15} />
+            </Link>
+          ) : null}
+          <span
+            title={user.displayName || user.email}
+            className="grid h-7 w-7 place-items-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[9.5px] font-semibold text-white"
+          >
+            {initials(user.displayName, user.email)}
+          </span>
+        </div>
+      </nav>
 
-        <div className="border-t border-[color:var(--color-line-soft)] p-2">
-          <div className={cn('flex items-center gap-2 rounded-lg px-2 py-2', collapsed && 'justify-center px-0')}>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.08] text-[10px] font-semibold text-white">
+      {/* Contextual sidebar */}
+      <aside
+        id="contextual-sidebar"
+        className={cn(
+          'sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] transition-[width] duration-150 lg:flex',
+          sidebarOpen ? 'w-[232px]' : 'w-0 overflow-hidden border-r-0'
+        )}
+        aria-label={`${openSection.label} navigation`}
+        aria-hidden={!sidebarOpen}
+        inert={!sidebarOpen}
+      >
+        <div className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] px-3">
+          <div className="min-w-0">
+            <p className="truncate text-[12.5px] font-semibold text-white">{openSection.label}</p>
+            <p className="mt-0.5 text-[10px] text-[color:var(--color-muted-dim)]">Trading workspace</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Collapse contextual sidebar"
+            className="grid h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.05] hover:text-white"
+          >
+            <ChevronLeft size={14} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-2 py-3">
+          <NavItems items={openSection.items} pathname={pathname} />
+        </div>
+
+        <div className="border-t border-[color:var(--color-line-soft)] p-2.5">
+          <div className="mb-2 flex items-center gap-2 rounded-md px-1 py-1">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.06] text-[9.5px] font-semibold text-white">
               {initials(user.displayName, user.email)}
             </span>
-            {!collapsed ? (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11.5px] font-medium text-white">{user.displayName || user.email}</p>
-                <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
-                  {user.role === 'admin' ? 'Administrator' : 'Member'}
-                </p>
-              </div>
-            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11.5px] font-medium text-white">{user.displayName || user.email}</p>
+              <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
+                {user.role === 'admin' ? 'Administrator' : 'Member'}
+              </p>
+            </div>
           </div>
           <form action={logout}>
             <button
               type="submit"
-              className={cn(
-                'mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[11.5px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white',
-                collapsed && 'justify-center px-0'
-              )}
+              className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white"
             >
-              <LogOut size={14} />
-              {!collapsed ? 'Sign out' : null}
+              <LogOut size={13} /> Sign out
             </button>
           </form>
-          <button
-            type="button"
-            onClick={() => setCollapsed((value) => !value)}
-            className={cn(
-              'mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[11.5px] text-[color:var(--color-muted-dim)] hover:text-white',
-              collapsed && 'justify-center px-0'
-            )}
-            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          >
-            <ChevronLeft size={14} className={cn('transition-transform', collapsed && 'rotate-180')} />
-            {!collapsed ? 'Collapse' : null}
-          </button>
         </div>
       </aside>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/70" onClick={() => setMobileOpen(false)} aria-hidden />
-          <div className="relative flex h-full w-[260px] flex-col border-r border-[color:var(--color-line)] bg-[#060910]">
+        <div
+          ref={mobileDialogRef}
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation"
+        >
+          <div className="absolute inset-0 bg-black/75" onClick={() => setMobileOpen(false)} aria-hidden />
+          <div className="relative flex h-full w-[280px] flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)]">
             <div className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] px-4">
-              <span className="text-[11px] font-semibold tracking-[0.14em] text-white">HIGH TIMES</span>
-              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
-                <X size={16} className="text-[color:var(--color-muted)]" />
+              <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-white">
+                <BrandMark size={24} /> HIGH TIMES
+              </span>
+              <button
+                ref={mobileCloseRef}
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation"
+                className="grid h-8 w-8 place-items-center text-[color:var(--color-muted)]"
+              >
+                <X size={16} />
               </button>
             </div>
-            {nav}
+            <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="All sections">
+              {SECTIONS.map((section) => (
+                <div key={section.id} className="mb-4">
+                  <p className="mb-1 px-2 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted-dim)]">
+                    {section.label}
+                  </p>
+                  <NavItems items={section.items} pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+                </div>
+              ))}
+            </nav>
             <div className="border-t border-[color:var(--color-line-soft)] p-3">
               <form action={logout}>
                 <button type="submit" className="flex items-center gap-2 text-[12px] text-[color:var(--color-muted)]">
@@ -215,22 +383,34 @@ export function TerminalShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] bg-[#04060b]/90 px-4 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
+              ref={mobileTriggerRef}
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="grid h-8 w-8 place-items-center rounded-lg border border-[color:var(--color-line)] text-[color:var(--color-muted)] lg:hidden"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-[color:var(--color-line)] text-[color:var(--color-muted)] lg:hidden"
               aria-label="Open navigation"
             >
               <Menu size={16} />
             </button>
-            <div className="flex items-center gap-2 text-[11px] text-[color:var(--color-muted-dim)]">
-              <span className="hidden sm:inline">Terminal</span>
+            {!sidebarOpen ? (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Expand contextual sidebar"
+                className="hidden h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.05] hover:text-white lg:grid"
+              >
+                <Menu size={15} />
+              </button>
+            ) : null}
+            <div className="flex min-w-0 items-center gap-2 text-[11px] text-[color:var(--color-muted-dim)]">
+              <span className="hidden sm:inline">{openSection.label}</span>
               <span className="hidden sm:inline">/</span>
-              <span className="text-white">
-                {GROUPS.flatMap((group) => group.items).find((item) => pathname.startsWith(item.href))?.label ??
-                  'Command Center'}
+              <span className="truncate text-white">
+                {[...SECTIONS.flatMap((section) => section.items)]
+                  .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+                  .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Command Center'}
               </span>
             </div>
           </div>
@@ -239,27 +419,27 @@ export function TerminalShell({
             {user.role === 'admin' ? (
               <Link
                 href="/admin"
-                className="hidden rounded-lg border border-[color:var(--color-line)] px-2.5 py-1.5 text-[11px] text-[color:var(--color-muted)] hover:text-white sm:block"
+                className="hidden h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white sm:inline-flex"
               >
                 Admin
               </Link>
             ) : null}
             {!user.emailVerified ? (
-              <span className="hidden rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[10px] text-amber-200 sm:block">
+              <span className="hidden h-8 items-center rounded-md border border-amber-400/25 bg-amber-400/[0.07] px-2.5 text-[10.5px] text-amber-200 sm:inline-flex">
                 Email unverified
               </span>
             ) : null}
             <Link
               href="/ledger?new=1"
-              className="rounded-lg bg-[color:var(--color-blue-500)] px-3 py-1.5 text-[11.5px] font-medium text-white hover:bg-[color:var(--color-blue-400)]"
+              className="inline-flex h-8 items-center rounded-md bg-[color:var(--color-blue-500)] px-3 text-[11.5px] font-medium text-white transition-colors hover:bg-[#1d4ed8]"
             >
-              New trade
+              Log a trade
             </Link>
           </div>
         </header>
 
         {readOnly ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-400/[0.07] px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-400/[0.06] px-4 py-2">
             <p className="text-[11.5px] text-amber-200">
               {readOnlyMessage ?? 'Your journal is read-only. Existing records and exports remain available.'}
             </p>
@@ -269,7 +449,9 @@ export function TerminalShell({
           </div>
         ) : null}
 
-        <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main id="main-content" className="flex-1 px-4 py-5 sm:px-5 lg:px-6">
+          <div className="mx-auto w-full max-w-[1480px]">{children}</div>
+        </main>
       </div>
     </div>
   );

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SectionHeading } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'FAQ',
@@ -34,7 +33,7 @@ const GROUPS = [
     items: [
       {
         q: 'How is P&L calculated?',
-        a: 'Gross P&L = (exit − entry) × direction × quantity × point value × FX rate. Net P&L = gross − fees. The point value comes from the instrument: tick value ÷ tick size for futures, pip value ÷ pip size for forex, the contract multiplier for options, and 1 for equities and spot crypto.',
+        a: 'Gross P&L = (exit − entry) × direction × quantity × point value × FX rate. Net P&L = gross − fees − financing − swap − funding. Positive financing, swap and funding values are charges that reduce net P&L; negative values are credits that increase it. Fees remain charges only. The point value comes from the instrument: tick value ÷ tick size for futures, pip value ÷ pip size for forex, the contract multiplier for options, and 1 for equities and spot crypto.',
       },
       {
         q: 'What if my broker reports a different number?',
@@ -45,8 +44,8 @@ const GROUPS = [
         a: 'Not currently. Market excursion statistics require intra-trade price data we do not have. Rather than estimate them from entry and exit prices, the platform leaves them out.',
       },
       {
-        q: 'How are commissions handled?',
-        a: 'Fees are stored per trade and subtracted exactly once. Reports show gross P&L, fees and net P&L as separate columns, so nothing is double-counted.',
+        q: 'How are commissions and carry adjustments handled?',
+        a: 'Fees, financing, swap and funding are stored per trade and applied once in the net calculation. Reports show gross P&L, fees, signed adjustments and net P&L separately, so nothing is double-counted.',
       },
     ],
   },
@@ -96,37 +95,50 @@ const GROUPS = [
 
 export default function FaqPage() {
   return (
-    <div className="mx-auto max-w-4xl px-5 py-16">
-      <SectionHeading
-        eyebrow="FAQ"
-        title="Questions, answered directly"
-        description="If an answer here conflicts with the product, the product is wrong and we want to know."
-      />
+    <div className="mx-auto max-w-[880px] px-5 py-12">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+        FAQ
+      </p>
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+        Questions, answered directly
+      </h1>
+      <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
+        If an answer here conflicts with the product, the product is wrong and we want to know.
+      </p>
 
-      <div className="mt-10 space-y-10">
+      <div className="mt-8 border-t border-[color:var(--color-line)]">
         {GROUPS.map((group) => (
-          <section key={group.title}>
-            <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--color-blue-400)]">
-              {group.title}
-            </h2>
-            <div className="divide-y divide-white/[0.06] rounded-xl border border-[color:var(--color-line-soft)]">
-              {group.items.map((item) => (
-                <details key={item.q} className="group px-5 py-4">
-                  <summary className="cursor-pointer list-none text-[13.5px] font-medium text-white marker:hidden">
-                    <span className="flex items-center justify-between gap-4">
+          <section key={group.title} className="border-b border-[color:var(--color-line-soft)] py-6">
+            <div className="grid gap-3 sm:grid-cols-[150px_1fr] sm:gap-8">
+              <div>
+                <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-blue-300)]">
+                  {group.title}
+                </h2>
+                <p className="mt-1 font-mono text-[10px] text-[color:var(--color-muted-dim)]">
+                  {String(group.items.length).padStart(2, '0')} answers
+                </p>
+              </div>
+              <div className="divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
+                {group.items.map((item) => (
+                  <details key={item.q} className="group py-3">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[12.5px] font-medium text-white marker:hidden">
                       {item.q}
-                      <span className="text-[color:var(--color-muted-dim)] transition-transform group-open:rotate-45">+</span>
-                    </span>
-                  </summary>
-                  <p className="mt-2 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{item.a}</p>
-                </details>
-              ))}
+                      <span className="mt-0.5 text-[color:var(--color-muted-dim)] transition-transform group-open:rotate-45">
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-2 max-w-2xl text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                      {item.a}
+                    </p>
+                  </details>
+                ))}
+              </div>
             </div>
           </section>
         ))}
       </div>
 
-      <p className="mt-10 text-[12.5px] text-[color:var(--color-muted)]">
+      <p className="mt-5 text-[11.5px] text-[color:var(--color-muted)]">
         Something missing?{' '}
         <Link href="/contact" className="text-[color:var(--color-blue-300)] hover:text-white">
           Ask support

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Badge, Card } from '@/components/ui';
+import { Badge } from '@/components/ui';
+import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { adminOverview } from '@/lib/services/admin';
 import { requireAdmin } from '@/lib/auth/session';
 import { money, num, bytes, pct } from '@/lib/utils';
@@ -16,109 +17,130 @@ export default async function AdminOverviewPage() {
 
   return (
     <div>
-      <div className="mb-5 flex items-center justify-between">
-        <h1 className="text-xl font-semibold tracking-tight text-white">Business overview</h1>
-        <Badge tone={overview.maintenanceMode ? 'warn' : 'gain'}>
-          {overview.maintenanceMode ? 'Maintenance mode' : 'Live'}
-        </Badge>
-      </div>
+      <PageHeader
+        title="Business overview"
+        description="Revenue, subscriptions and platform usage from recorded account data."
+        actions={
+          <Badge tone={overview.maintenanceMode ? 'warn' : 'gain'}>
+            {overview.maintenanceMode ? 'Maintenance mode' : 'Live'}
+          </Badge>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-line)] md:grid-cols-4">
         {[
-          { label: 'MRR', value: money(overview.mrrCents / 100), note: `${overview.monthlyCount} monthly · ${overview.annualCount} annual` },
+          {
+            label: 'MRR',
+            value: money(overview.mrrCents / 100),
+            note: `${overview.monthlyCount} monthly · ${overview.annualCount} annual`,
+          },
           { label: 'ARR (run rate)', value: money(overview.arrCents / 100), note: 'MRR × 12' },
-          { label: 'Active subscribers', value: String(overview.activeSubscribers), note: `${overview.trialing} trialing · ${overview.pastDue} past due` },
-          { label: 'Registered customers', value: String(overview.totalUsers), note: `${overview.newLast30Days} in last 30 days` },
+          {
+            label: 'Active subscribers',
+            value: String(overview.activeSubscribers),
+            note: `${overview.trialing} trialing · ${overview.pastDue} past due`,
+          },
+          {
+            label: 'Registered customers',
+            value: String(overview.totalUsers),
+            note: `${overview.newLast30Days} in last 30 days`,
+          },
           { label: 'New (30d)', value: String(overview.newLast30Days), note: 'registrations' },
           { label: 'Cancellations', value: String(overview.canceled), note: 'total canceled' },
           { label: 'Failed payments', value: String(overview.failedPayments), note: 'latest invoice failed' },
           { label: 'Refunds', value: String(overview.refunded), note: 'recorded refunds' },
         ].map((metric) => (
-          <div key={metric.label} className="surface p-4">
-            <p className="text-[9.5px] uppercase tracking-[0.14em] text-[color:var(--color-muted-dim)]">{metric.label}</p>
-            <p className="mt-1.5 text-xl font-semibold text-white tnum">{metric.value}</p>
-            <p className="mt-0.5 text-[10.5px] text-[color:var(--color-muted-dim)]">{metric.note}</p>
+          <div key={metric.label} className="bg-[color:var(--color-panel)] p-3.5">
+            <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
+              {metric.label}
+            </p>
+            <p className="mt-1 font-mono text-[21px] font-semibold tracking-tight text-white tnum">{metric.value}</p>
+            <p className="mt-0.5 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">{metric.note}</p>
           </div>
         ))}
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Revenue mix</h2>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Monthly plan</span>
-              <span className="font-mono text-white">{overview.monthlyCount} × $5</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Annual plan</span>
-              <span className="font-mono text-white">{overview.annualCount} × $35</span>
-            </li>
-            <li className="flex justify-between border-t border-white/[0.06] pt-2">
-              <span className="text-[color:var(--color-muted)]">Normalised MRR</span>
-              <span className="font-mono text-white">{money(overview.mrrCents / 100)}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Paid conversion</span>
-              <span className="font-mono text-white">{pct(conversion)}</span>
-            </li>
-          </ul>
-          <p className="mt-3 text-[10px] leading-relaxed text-[color:var(--color-muted-dim)]">
-            Figures come from subscription rows in this database. No revenue is reported without a recorded
-            subscription.
+        <Panel title="Revenue mix" description="Recorded subscriptions only.">
+          <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Monthly plan</dt>
+              <dd className="font-mono text-white">{overview.monthlyCount} × $5</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Annual plan</dt>
+              <dd className="font-mono text-white">{overview.annualCount} × $35</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Normalised MRR</dt>
+              <dd className="font-mono text-white">{money(overview.mrrCents / 100)}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Paid conversion</dt>
+              <dd className="font-mono text-white">{pct(conversion)}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
+            No revenue is reported without a recorded subscription row.
           </p>
-        </Card>
+        </Panel>
 
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Platform usage</h2>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Trades stored</span>
-              <span className="font-mono text-white">{num(overview.tradeCount, 0)}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Screenshots</span>
-              <span className="font-mono text-white">{num(overview.screenshotCount, 0)}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Attachment storage</span>
-              <span className="font-mono text-white">{bytes(overview.storageBytes)}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Verified emails</span>
-              <span className="font-mono text-white">
+        <Panel title="Platform usage" description="Aggregate counts, never trade content.">
+          <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Trades stored</dt>
+              <dd className="font-mono text-white">{num(overview.tradeCount, 0)}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Screenshots</dt>
+              <dd className="font-mono text-white">{num(overview.screenshotCount, 0)}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Attachment storage</dt>
+              <dd className="font-mono text-white">{bytes(overview.storageBytes)}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Verified emails</dt>
+              <dd className="font-mono text-white">
                 {overview.verifiedUsers}/{overview.totalUsers}
-              </span>
-            </li>
-          </ul>
-        </Card>
+              </dd>
+            </div>
+          </dl>
+        </Panel>
 
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Needs attention</h2>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Open support messages</span>
-              <Link href="/admin/support" className="font-mono text-white hover:text-[color:var(--color-blue-300)]">
-                {overview.openSupport}
-              </Link>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Past-due subscriptions</span>
-              <span className="font-mono text-white">{overview.pastDue}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Failed payments</span>
-              <span className="font-mono text-white">{overview.failedPayments}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Cancellations</span>
-              <span className="font-mono text-white">{overview.canceled}</span>
-            </li>
-          </ul>
-          <Link href="/admin/customers" className="mt-4 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
+        <Panel title="Needs attention" description="Operational queue.">
+          <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Open support messages</dt>
+              <dd>
+                <Link
+                  href="/admin/support"
+                  className="font-mono text-white hover:text-[color:var(--color-blue-300)]"
+                >
+                  {overview.openSupport}
+                </Link>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Past-due subscriptions</dt>
+              <dd className="font-mono text-white">{overview.pastDue}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Failed payments</dt>
+              <dd className="font-mono text-white">{overview.failedPayments}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Cancellations</dt>
+              <dd className="font-mono text-white">{overview.canceled}</dd>
+            </div>
+          </dl>
+          <Link
+            href="/admin/customers"
+            className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+          >
             Manage customers →
           </Link>
-        </Card>
+        </Panel>
       </div>
     </div>
   );

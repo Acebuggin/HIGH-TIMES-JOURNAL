@@ -31,12 +31,12 @@ export default async function MfaPage({
   const next = params.next && params.next.startsWith('/') ? params.next : '/dashboard';
 
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-6">
       <div className="flex items-center gap-2 text-[color:var(--color-blue-300)]">
         <ShieldCheck size={16} />
         <span className="text-[10.5px] uppercase tracking-[0.14em]">Two-factor authentication</span>
       </div>
-      <h1 className="mt-2 text-xl font-semibold tracking-tight text-white">Enter your code</h1>
+      <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-white">Enter your code</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Open your authenticator app and enter the current six-digit code, or use one of your recovery codes.
       </p>

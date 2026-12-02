@@ -22,8 +22,11 @@ export default async function ResetPasswordPage({
   const message = params.error ? ERRORS[params.error] ?? ERRORS.invalid : null;
 
   return (
-    <Card className="p-7">
-      <h1 className="text-xl font-semibold tracking-tight text-white">Choose a new password</h1>
+    <Card className="p-5 sm:p-6">
+      <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
+        Account recovery
+      </p>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Choose a new password</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         After saving, every existing session stays signed in — revoke any you do not recognise from Settings.
       </p>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Badge, Card, SectionHeading } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import { appVersion } from '@/lib/env';
 
 export const metadata: Metadata = {
@@ -39,36 +39,54 @@ const RELEASES = [
 
 export default function ChangelogPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
-      <SectionHeading
-        eyebrow="Changelog"
-        title="What changed, and when"
-        description="Released versions are deployed centrally — you always get the current build when you open the site."
-      />
+    <div className="mx-auto max-w-[880px] px-5 py-12">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+        Changelog
+      </p>
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+        What changed, and when
+      </h1>
+      <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
+        Released versions are deployed centrally — you always get the current build when you open the site.
+      </p>
 
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-5 flex items-center gap-2">
         <Badge tone="info">Current version {appVersion()}</Badge>
+        <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">Newest release first</span>
       </div>
 
-      <div className="mt-10 space-y-4">
+      <div className="mt-8 border-t border-[color:var(--color-line)]">
         {RELEASES.map((release) => (
-          <Card key={release.version} className="p-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-[13px] font-semibold text-white">v{release.version}</span>
-              <span className="text-[12px] text-[color:var(--color-muted-dim)]">{release.date}</span>
-              <Badge>{release.title}</Badge>
+          <article
+            key={release.version}
+            className="grid gap-3 border-b border-[color:var(--color-line-soft)] py-6 sm:grid-cols-[128px_1fr] sm:gap-8"
+          >
+            <div>
+              <p className="font-mono text-[13px] font-semibold text-white">v{release.version}</p>
+              <p className="mt-1 text-[10.5px] text-[color:var(--color-muted-dim)]">{release.date}</p>
+              <div className="mt-2">
+                <Badge>{release.title}</Badge>
+              </div>
             </div>
-            <ul className="mt-4 space-y-2">
+            <ul className="space-y-2">
               {release.notes.map((note) => (
-                <li key={note} className="flex items-start gap-2 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-blue-400)]" />
+                <li
+                  key={note}
+                  className="flex items-start gap-2.5 text-[12px] leading-relaxed text-[color:var(--color-muted)]"
+                >
+                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-blue-400)]" />
                   {note}
                 </li>
               ))}
             </ul>
-          </Card>
+          </article>
         ))}
       </div>
+
+      <p className="mt-5 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
+        Historical desktop releases are listed for transparency only. They are not available for download and are
+        not supported on the cloud platform.
+      </p>
     </div>
   );
 }

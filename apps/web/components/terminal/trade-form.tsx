@@ -131,16 +131,16 @@ export function TradeForm({
           <Input id="fees" name="fees" type="number" step="any" min="0" defaultValue={trade?.fees ?? 0} disabled={readOnly} />
         </Field>
 
-        <Field label="Financing" htmlFor="financing" hint={"cost, " + currency}>
-          <Input id="financing" name="financing" type="number" step="any" min="0" defaultValue={trade?.financing ?? 0} disabled={readOnly} />
+        <Field label="Financing" htmlFor="financing" hint={"cost (+), credit (−), " + currency}>
+          <Input id="financing" name="financing" type="number" step="any" defaultValue={trade?.financing ?? 0} disabled={readOnly} />
         </Field>
 
-        <Field label="Swap" htmlFor="swap" hint={"cost, " + currency}>
-          <Input id="swap" name="swap" type="number" step="any" min="0" defaultValue={trade?.swap ?? 0} disabled={readOnly} />
+        <Field label="Swap" htmlFor="swap" hint={"cost (+), credit (−), " + currency}>
+          <Input id="swap" name="swap" type="number" step="any" defaultValue={trade?.swap ?? 0} disabled={readOnly} />
         </Field>
 
-        <Field label="Funding" htmlFor="funding" hint={"cost, " + currency}>
-          <Input id="funding" name="funding" type="number" step="any" min="0" defaultValue={trade?.funding ?? 0} disabled={readOnly} />
+        <Field label="Funding" htmlFor="funding" hint={"cost (+), credit (−), " + currency}>
+          <Input id="funding" name="funding" type="number" step="any" defaultValue={trade?.funding ?? 0} disabled={readOnly} />
         </Field>
 
         <Field label="FX rate" htmlFor="fxRate" hint="1 for same currency">

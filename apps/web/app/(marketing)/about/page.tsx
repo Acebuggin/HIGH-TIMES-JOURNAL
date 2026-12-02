@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { Check, Minus } from 'lucide-react';
-import { Badge, ButtonLink, Card, SectionHeading } from '@/components/ui';
+import { ButtonLink } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'The #1 trading journal for every market: accurate P&L, simple analytics and no signal-service hype.',
+    'A browser-based trading journal built around explainable P&L, honest sample sizes and portable records.',
 };
 
 const PRINCIPLES = [
@@ -27,66 +27,104 @@ const PRINCIPLES = [
   },
 ];
 
+const NOT = [
+  'Not a signal service, copy-trading platform or broker.',
+  'Not a performance guarantee, and not financial advice.',
+  'Not a place where your broker’s reported P&L is overwritten without showing you the difference.',
+  'Not a system that silently uploads a local desktop journal — migration is explicit and previewed.',
+];
+
+const IS = [
+  'A private, multi-market trading journal with a calculation engine you can audit.',
+  'A place to review process: plan adherence, mistakes, playbooks and screenshots.',
+  'A cloud application that works on desktop, tablet and phone without installation.',
+  'A tool that costs $5 a month or $35 a year, with the same features in both plans.',
+];
+
+function List({
+  items,
+  icon: Icon,
+  tone,
+}: {
+  items: string[];
+  icon: typeof Check;
+  tone: 'gain' | 'muted';
+}) {
+  return (
+    <ul className="divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
+      {items.map((item) => (
+        <li key={item} className="flex items-start gap-2.5 py-2.5">
+          <Icon
+            size={13}
+            className={`mt-1 shrink-0 ${
+              tone === 'gain' ? 'text-[color:var(--color-gain)]' : 'text-[color:var(--color-muted-dim)]'
+            }`}
+          />
+          <p className="text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{item}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-4xl px-5 py-16">
-      <Badge tone="info">About</Badge>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+    <div className="mx-auto max-w-[880px] px-5 py-12">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+        About
+      </p>
+      <h1 className="mt-2 max-w-2xl text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
         A trading journal built for real numbers
       </h1>
-      <p className="mt-4 text-[15px] leading-relaxed text-[color:var(--color-muted)]">
+      <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-[color:var(--color-muted)]">
         HIGH TIMES TRADINGS started as a desktop futures journal. We built our own P&amp;L engine after too many
         spreadsheets got micro contracts, commissions and overnight sessions wrong.
       </p>
-      <p className="mt-3 text-[15px] leading-relaxed text-[color:var(--color-muted)]">
+      <p className="mt-2.5 max-w-2xl text-[13.5px] leading-relaxed text-[color:var(--color-muted)]">
         It is now a browser-based journal for futures, forex, CFDs, stocks, options and crypto. The desktop app is
         retired, but the accurate engine and fast importer stayed.
       </p>
 
-      <div className="mt-12 grid gap-4 sm:grid-cols-2">
-        {PRINCIPLES.map((item) => (
-          <Card key={item.title} className="p-5">
-            <h2 className="text-[14px] font-semibold text-white">{item.title}</h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
-          </Card>
-        ))}
-      </div>
-
-      <div className="mt-14">
-        <SectionHeading title="What this is not" />
-        <div className="mt-5 space-y-2.5">
-          {[
-            'Not a signal service, copy-trading platform or broker.',
-            'Not a performance guarantee, and not financial advice.',
-            'Not a place where your broker’s reported P&L is overwritten without showing you the difference.',
-            'Not a system that silently uploads a local desktop journal — migration is explicit and previewed.',
-          ].map((item) => (
-            <div key={item} className="flex items-start gap-2.5">
-              <Minus size={14} className="mt-1 shrink-0 text-[color:var(--color-muted-dim)]" />
-              <p className="text-[13px] leading-relaxed text-[color:var(--color-muted)]">{item}</p>
-            </div>
+      <section className="mt-10" aria-labelledby="principles">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 id="principles" className="text-[15px] font-semibold text-white">
+            What we optimise for
+          </h2>
+          <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">01—04</span>
+        </div>
+        <div className="mt-3 grid gap-px overflow-hidden rounded border border-[color:var(--color-line)] bg-[color:var(--color-line)] sm:grid-cols-2">
+          {PRINCIPLES.map((item, index) => (
+            <article key={item.title} className="bg-[color:var(--color-panel)] p-4">
+              <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <h3 className="mt-1.5 text-[12.5px] font-medium text-white">{item.title}</h3>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
+            </article>
           ))}
         </div>
+      </section>
+
+      <div className="mt-10 grid gap-8 sm:grid-cols-2">
+        <section aria-labelledby="not">
+          <h2 id="not" className="text-[15px] font-semibold text-white">
+            What this is not
+          </h2>
+          <div className="mt-2">
+            <List items={NOT} icon={Minus} tone="muted" />
+          </div>
+        </section>
+        <section aria-labelledby="is">
+          <h2 id="is" className="text-[15px] font-semibold text-white">
+            What it is
+          </h2>
+          <div className="mt-2">
+            <List items={IS} icon={Check} tone="gain" />
+          </div>
+        </section>
       </div>
 
-      <div className="mt-14">
-        <SectionHeading title="What it is" />
-        <div className="mt-5 space-y-2.5">
-          {[
-            'A private, multi-market trading journal with a calculation engine you can audit.',
-            'A place to review process: plan adherence, mistakes, playbooks and screenshots.',
-            'A cloud application that works on desktop, tablet and phone without installation.',
-            'A tool that costs $5 a month or $35 a year, with the same features in both plans.',
-          ].map((item) => (
-            <div key={item} className="flex items-start gap-2.5">
-              <Check size={14} className="mt-1 shrink-0 text-[color:var(--color-gain)]" />
-              <p className="text-[13px] leading-relaxed text-[color:var(--color-muted)]">{item}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-14 flex flex-wrap gap-3">
+      <div className="mt-10 flex flex-wrap gap-2 border-t border-[color:var(--color-line-soft)] pt-6">
         <ButtonLink href="/register">Create an account</ButtonLink>
         <ButtonLink href="/contact" variant="secondary">
           Contact support

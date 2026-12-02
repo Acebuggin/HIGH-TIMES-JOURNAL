@@ -14,7 +14,7 @@ import type {
   OpenPosition,
   TradeInput,
 } from '@htt/engine';
-import { resolveInstrument } from '@htt/engine';
+import { looksLikeLegacyDesktopExport, resolveInstrument } from '@htt/engine';
 import { computeTradeMetrics, tradeDedupeKey } from '@htt/engine';
 import { roundMoney, uid } from '@htt/engine';
 
@@ -24,6 +24,7 @@ import { roundMoney, uid } from '@htt/engine';
 
 const ALIASES: Record<string, string[]> = {
   symbol: ['symbol', 'instrument', 'contract', 'market', 'ticker', 'contractsymbol', 'product', 'instrumentname', 'root', 'underlying'],
+  account: ['account', 'accountname', 'accountnumber', 'accountid', 'portfolio'],
   side: ['side', 'direction', 'bs', 'buysell', 'position', 'type', 'action', 'orderside', 'buysellindicator', 'longshort'],
   quantity: ['quantity', 'qty', 'size', 'contracts', 'volume', 'filledqty', 'filled', 'amount', 'shares', 'filledquantity'],
   price: ['price', 'fillprice', 'executionprice', 'avglevel', 'averageprice', 'tradeprice', 'lastprice', 'fill', 'avgprice'],
@@ -40,12 +41,20 @@ const ALIASES: Record<string, string[]> = {
   stopLoss: ['stoploss', 'stop', 'sl', 'stopprice', 'stopvalue'],
   takeProfit: ['takeprofit', 'target', 'tp', 'limitprice', 'profittarget', 'profitprice'],
   strategy: ['strategy', 'setup', 'system', 'playbook', 'tagname', 'setupname'],
+  session: ['session', 'tradingsession', 'marketsession'],
+  grade: ['grade', 'setupgrade', 'tradegrade'],
+  emotion: ['emotion', 'emotionalstate', 'mood'],
+  setupQuality: ['quality', 'setupquality', 'setupqualityrating'],
+  mistakes: ['mistakes', 'mistake', 'errors', 'errorcategories'],
+  lessons: ['lessons', 'lesson', 'lessonlearned', 'takeaways'],
   notes: ['notes', 'comment', 'comments', 'description', 'memo', 'journal', 'note'],
   tags: ['tags', 'tag', 'label', 'labels'],
+  reviewed: ['reviewed', 'isreviewed', 'reviewstatus'],
 };
 
 const FIELD_ORDER: (keyof ImportMapping)[] = [
   'symbol',
+  'account',
   'side',
   'quantity',
   'entryPrice',
@@ -62,8 +71,15 @@ const FIELD_ORDER: (keyof ImportMapping)[] = [
   'stopLoss',
   'takeProfit',
   'strategy',
+  'session',
+  'grade',
+  'emotion',
+  'setupQuality',
+  'mistakes',
+  'lessons',
   'notes',
   'tags',
+  'reviewed',
 ];
 
 export function normalizeHeader(header: string): string {
@@ -120,9 +136,44 @@ function detectKind(mapping: ImportMapping): ImportKind {
   return 'unknown';
 }
 
+/** Exact field mapping for the discontinued desktop journal's trade export. */
+const LEGACY_COLUMNS: [keyof ImportMapping, string][] = [
+  ['account', 'Account'],
+  ['symbol', 'Instrument'],
+  ['side', 'Direction'],
+  ['quantity', 'Contracts'],
+  ['entryTime', 'Entry Time'],
+  ['entryPrice', 'Entry Price'],
+  ['exitTime', 'Exit Time'],
+  ['exitPrice', 'Exit Price'],
+  ['fees', 'Fees'],
+  ['pnl', 'Net P&L'],
+  ['strategy', 'Strategy'],
+  ['session', 'Session'],
+  ['grade', 'Grade'],
+  ['emotion', 'Emotion'],
+  ['setupQuality', 'Quality'],
+  ['mistakes', 'Mistakes'],
+  ['tags', 'Tags'],
+  ['lessons', 'Lessons'],
+  ['notes', 'Notes'],
+  ['reviewed', 'Reviewed'],
+];
+
+function legacyMapping(headers: string[]): ImportMapping {
+  const byNormalized = new Map(headers.map((header) => [normalizeHeader(header), header]));
+  const mapping: ImportMapping = {};
+  for (const [field, name] of LEGACY_COLUMNS) {
+    const header = byNormalized.get(normalizeHeader(name));
+    if (header) mapping[field] = header;
+  }
+  return mapping;
+}
+
 function formatLabel(headers: string[], fileName: string): string {
   const set = new Set(headers.map(normalizeHeader));
   const name = fileName.toLowerCase();
+  if (looksLikeLegacyDesktopExport(headers)) return 'Legacy desktop journal export';
   if (name.includes('ninja') || (set.has('bs') && set.has('fillprice'))) return 'NinjaTrader-style export';
   if (name.includes('tradovate') || set.has('orderside')) return 'Tradovate-style export';
   if (name.includes('quantower') || set.has('avglevel')) return 'Quantower-style export';
@@ -210,10 +261,21 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
 
 export function analyzeCsv(file: ImportFile): ImportAnalysis {
   const parsed = parseCsv(file.text);
+  const legacy = looksLikeLegacyDesktopExport(parsed.headers);
   const kindGuess = detectKind(guessMapping(parsed.headers, 'trades'));
   const executionsGuess = detectKind(guessMapping(parsed.headers, 'executions'));
-  let kind: ImportKind = kindGuess === 'trades' ? 'trades' : executionsGuess;
+  let kind: ImportKind = legacy ? 'trades' : kindGuess === 'trades' ? 'trades' : executionsGuess;
   if (kind === 'unknown') kind = 'trades';
+  const mapping = legacy ? legacyMapping(parsed.headers) : guessMapping(parsed.headers, kind);
+  const sourceAccounts = mapping.account
+    ? [
+        ...new Set(
+          parsed.rows
+            .map((row) => String(row[mapping.account!] ?? '').trim())
+            .filter(Boolean)
+        ),
+      ].slice(0, 50)
+    : [];
   return {
     fileName: file.name,
     headers: parsed.headers,
@@ -222,7 +284,8 @@ export function analyzeCsv(file: ImportFile): ImportAnalysis {
     delimiter: parsed.delimiter,
     kind,
     formatLabel: formatLabel(parsed.headers, file.name),
-    mapping: guessMapping(parsed.headers, kind),
+    mapping,
+    sourceAccounts,
   };
 }
 
@@ -326,6 +389,19 @@ function cell(row: Record<string, string>, header: string | undefined): string {
   if (!header) return '';
   const value = row[header];
   return value == null ? '' : String(value).trim();
+}
+
+function parseList(value: string, maxItems = 30, maxLength = 80): string[] {
+  return value
+    .split(/[,;|]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, maxItems)
+    .map((item) => item.slice(0, maxLength));
+}
+
+function parseReviewed(value: string): boolean {
+  return ['yes', 'true', '1', 'y', 'reviewed'].includes(value.trim().toLowerCase());
 }
 
 function inferSymbolFromRow(row: Record<string, string>, headers: string[]): string {
@@ -558,9 +634,10 @@ export function buildImportPreview(
       const entryTime = parseTimestamp(cell(row, mapping.entryTime), options.timezone, dateOrder);
       const exitTime = parseTimestamp(cell(row, mapping.exitTime), options.timezone, dateOrder);
       const feeValue = parseNumber(cell(row, mapping.fees));
-      const financing = Math.max(0, parseNumber(cell(row, mapping.financing)) ?? 0);
-      const swap = Math.max(0, parseNumber(cell(row, mapping.swap)) ?? 0);
-      const funding = Math.max(0, parseNumber(cell(row, mapping.funding)) ?? 0);
+      // A negative financing, swap or funding value is a credit and increases net P&L.
+      const financing = parseNumber(cell(row, mapping.financing)) ?? 0;
+      const swap = parseNumber(cell(row, mapping.swap)) ?? 0;
+      const funding = parseNumber(cell(row, mapping.funding)) ?? 0;
       const brokerPnl = parseNumber(cell(row, mapping.pnl));
       const stopLoss = parseNumber(cell(row, mapping.stopLoss));
       const takeProfit = parseNumber(cell(row, mapping.takeProfit));
@@ -606,12 +683,23 @@ export function buildImportPreview(
             ? roundMoney(options.defaultFees * quantity)
             : roundMoney(feeValue ?? 0);
 
-      const notes = cell(row, mapping.notes);
-      const tags = cell(row, mapping.tags).split(/[,;|]/).map((t) => t.trim()).filter(Boolean);
-      const strategyName = cell(row, mapping.strategy);
+      const notes = cell(row, mapping.notes).slice(0, 20_000);
+      const tags = parseList(cell(row, mapping.tags), 30, 40);
+      const mistakes = parseList(cell(row, mapping.mistakes), 30, 80);
+      const strategyName = cell(row, mapping.strategy).slice(0, 120);
+      const session = cell(row, mapping.session).slice(0, 40);
+      const grade = cell(row, mapping.grade).slice(0, 4);
+      const emotion = cell(row, mapping.emotion).slice(0, 40);
+      const qualityValue = parseNumber(cell(row, mapping.setupQuality));
+      const setupQuality =
+        qualityValue != null && qualityValue >= 1 && qualityValue <= 5 ? Math.round(qualityValue) : null;
+      const lessons = cell(row, mapping.lessons).slice(0, 8000);
+      const reviewed = parseReviewed(cell(row, mapping.reviewed));
+      const sourceAccount = cell(row, mapping.account);
+      const accountId = (sourceAccount && options.accountIdsByName?.[sourceAccount]) || options.accountId;
 
       previewTrades.push({
-        accountId: options.accountId,
+        accountId,
         symbol: instrument.symbol,
         direction: side,
         quantity,
@@ -627,11 +715,15 @@ export function buildImportPreview(
         stopLoss,
         takeProfit,
         strategyId: options.strategyId,
-        session: options.session,
+        session: session || options.session,
+        setupQuality,
+        grade: grade || null,
+        emotion: emotion || null,
         notes: [notes, strategyName ? `Imported strategy: ${strategyName}` : ''].filter(Boolean).join('\n'),
         tags,
-        mistakes: [],
-        lessons: '',
+        mistakes,
+        lessons,
+        reviewed,
       });
     });
   }

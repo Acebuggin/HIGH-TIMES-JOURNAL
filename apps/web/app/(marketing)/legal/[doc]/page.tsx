@@ -21,48 +21,64 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   if (!entry) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
-      <Badge tone="warn">Draft — pending legal review</Badge>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white">{entry.title}</h1>
-      <p className="mt-2 text-[12px] text-[color:var(--color-muted-dim)]">Last updated {entry.updated}</p>
-      <p className="mt-4 text-[14px] leading-relaxed text-[color:var(--color-muted)]">{entry.summary}</p>
+    <div className="mx-auto max-w-[800px] px-5 py-12">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="warn">Draft — pending legal review</Badge>
+        <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">Updated {entry.updated}</span>
+      </div>
+      <h1 className="mt-4 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">{entry.title}</h1>
+      <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">{entry.summary}</p>
 
-      <div className="mt-6">
+      <div className="mt-5">
         <Notice tone="warn" title="Not legal advice">
           This document is a working draft produced with the platform build. It must be reviewed and finalised by
           a qualified adviser in the operator’s jurisdiction before it governs a commercial relationship.
         </Notice>
       </div>
 
-      <div className="mt-10 space-y-8">
-        {entry.sections.map((section) => (
-          <section key={section.heading}>
-            <h2 className="text-[15px] font-semibold text-white">{section.heading}</h2>
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph} className="mt-2 text-[13px] leading-relaxed text-[color:var(--color-muted)]">
-                {paragraph}
-              </p>
-            ))}
-            {section.bullets ? (
-              <ul className="mt-3 space-y-1.5">
-                {section.bullets.map((bullet) => (
-                  <li key={bullet} className="flex items-start gap-2 text-[13px] leading-relaxed text-[color:var(--color-muted)]">
-                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-blue-400)]" />
-                    {bullet}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+      <div className="mt-8 border-t border-[color:var(--color-line)]">
+        {entry.sections.map((section, index) => (
+          <section
+            key={section.heading}
+            className="grid gap-3 border-b border-[color:var(--color-line-soft)] py-5 sm:grid-cols-[34px_1fr] sm:gap-5"
+          >
+            <span className="hidden font-mono text-[10px] text-[color:var(--color-muted-dim)] sm:block">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <div>
+              <h2 className="text-[13px] font-semibold leading-snug text-white">{section.heading}</h2>
+              {section.paragraphs.map((paragraph) => (
+                <p key={paragraph} className="mt-2 text-[12px] leading-relaxed text-[color:var(--color-muted)]">
+                  {paragraph}
+                </p>
+              ))}
+              {section.bullets ? (
+                <ul className="mt-3 space-y-1.5">
+                  {section.bullets.map((bullet) => (
+                    <li
+                      key={bullet}
+                      className="flex items-start gap-2 text-[12px] leading-relaxed text-[color:var(--color-muted)]"
+                    >
+                      <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-blue-400)]" />
+                      {bullet}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
           </section>
         ))}
       </div>
 
-      <div className="mt-12 flex flex-wrap gap-4 border-t border-white/[0.06] pt-6">
+      <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 border-t border-[color:var(--color-line-soft)] pt-5">
+        <span className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">
+          Other documents
+        </span>
         {LEGAL_DOCS.filter((item) => item.slug !== entry.slug).map((item) => (
           <Link
             key={item.slug}
             href={`/legal/${item.slug}`}
-            className="text-[12.5px] text-[color:var(--color-blue-300)] hover:text-white"
+            className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
           >
             {item.title}
           </Link>

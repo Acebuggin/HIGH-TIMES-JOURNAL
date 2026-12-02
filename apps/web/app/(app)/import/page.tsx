@@ -36,7 +36,9 @@ export default async function ImportPage({
 
       {params.reversed ? (
         <div className="mb-4">
-          <Notice tone="info">{params.reversed} trade(s) removed from the reversed batch. Manual trades were untouched.</Notice>
+          <Notice tone="info">
+            {params.reversed} trade(s) removed from the reversed batch. Manual trades were untouched.
+          </Notice>
         </div>
       ) : null}
       {params.error ? (
@@ -45,29 +47,131 @@ export default async function ImportPage({
         </div>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card className="self-start p-5">
-          <h2 className="mb-4 text-[13px] font-semibold text-white">New import</h2>
-          <ImportWizard
-            accountId={params.account ?? ''}
-            accounts={accounts.map((account) => ({ id: account.id, name: account.name, currency: account.currency }))}
-            readOnly={!entitlement.active}
-            templates={templates.map((template) => ({
-              id: template.id,
-              name: template.name,
-              kind: template.kind,
-              mapping: template.mapping,
-            }))}
-          />
-        </Card>
+      <div className="grid items-start gap-4 xl:grid-cols-[1.5fr_1fr]">
+        <div className="min-w-0 space-y-4">
+          <Card className="p-4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-3">
+              <div>
+                <h2 className="text-[14px] font-semibold text-white">New import</h2>
+                <p className="mt-0.5 text-[11.5px] text-[color:var(--color-muted)]">
+                  Completed trades or execution-level fills.
+                </p>
+              </div>
+              <Badge tone="info">Preview first</Badge>
+            </div>
+            <ImportWizard
+              accountId={params.account ?? ''}
+              accounts={accounts.map((account) => ({
+                id: account.id,
+                name: account.name,
+                currency: account.currency,
+              }))}
+              readOnly={!entitlement.active}
+              templates={templates.map((template) => ({
+                id: template.id,
+                name: template.name,
+                kind: template.kind,
+                mapping: template.mapping,
+              }))}
+            />
+          </Card>
+
+          <Panel
+            title="Import history"
+            description="Newest first. Reversing removes only the trades created by that batch."
+          >
+            {batches.length === 0 ? (
+              <p className="py-6 text-center text-[12px] text-[color:var(--color-muted-dim)]">No imports yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left text-[11.5px]">
+                  <thead className="border-b border-[color:var(--color-line)] text-[10px] uppercase tracking-[0.08em] text-[color:var(--color-muted-dim)]">
+                    <tr>
+                      <th className="py-2 pr-3 font-medium">File</th>
+                      <th className="py-2 pr-3 font-medium">Format</th>
+                      <th className="py-2 pr-3 text-right font-medium">Rows</th>
+                      <th className="py-2 pr-3 text-right font-medium">Trades</th>
+                      <th className="py-2 pr-3 text-right font-medium">Skipped</th>
+                      <th className="py-2 pr-3 font-medium">Status</th>
+                      <th className="py-2 pr-3 font-medium">Imported</th>
+                      <th className="py-2 font-medium" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batches.map((batch) => (
+                      <tr
+                        key={batch.id}
+                        className="border-b border-[color:var(--color-line-soft)] last:border-0"
+                      >
+                        <td className="max-w-[200px] truncate py-2 pr-3 text-white">{batch.filename}</td>
+                        <td className="py-2 pr-3 text-[color:var(--color-muted)]">{batch.format}</td>
+                        <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">
+                          {batch.rowCount}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">
+                          {batch.tradeCount}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">
+                          {batch.skippedCount}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <Badge
+                            tone={
+                              batch.status === 'committed'
+                                ? 'gain'
+                                : batch.status === 'reversed'
+                                  ? 'warn'
+                                  : 'neutral'
+                            }
+                          >
+                            {batch.status}
+                          </Badge>
+                        </td>
+                        <td className="py-2 pr-3 text-[10.5px] text-[color:var(--color-muted)]">
+                          {formatDateTime(batch.createdAt, user.timezone)}
+                        </td>
+                        <td className="py-2 text-right">
+                          {batch.status === 'committed' ? (
+                            <form action={reverseImportAction}>
+                              <input type="hidden" name="batchId" value={batch.id} />
+                              <Button
+                                type="submit"
+                                variant="ghost"
+                                size="sm"
+                                className="text-[color:var(--color-loss)]"
+                              >
+                                Reverse
+                              </Button>
+                            </form>
+                          ) : (
+                            <span className="text-[10px] text-[color:var(--color-muted-dim)]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+        </div>
 
         <div className="space-y-4">
           <Panel title="Supported formats" description="Detection is header-based, not filename-based.">
+            <div className="mb-3 rounded border border-[color:var(--color-blue-500)]/25 bg-[color:var(--color-blue-500)]/[0.05] p-2.5">
+              <p className="text-[11px] text-white">Coming from the old desktop journal?</p>
+              <Link
+                href="/import/legacy"
+                className="mt-0.5 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+              >
+                Open the guided desktop migration →
+              </Link>
+            </div>
             <Link
               href="/import/guide"
               className="mb-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
             >
-              New to importing? Open the guided migration →
+              New to broker imports? Open the import guide →
             </Link>
             <ul className="space-y-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               <li>· Completed trades: one row per round trip with entry and exit prices.</li>
@@ -90,62 +194,6 @@ export default async function ImportPage({
             </ul>
           </Panel>
         </div>
-      </div>
-
-      <div className="mt-4">
-        <Panel title="Import history" description="Newest first. Reversing removes only the trades created by that batch.">
-          {batches.length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-[color:var(--color-muted-dim)]">No imports yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-[11.5px]">
-                <thead className="border-b border-[color:var(--color-line-soft)] text-[9px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">
-                  <tr>
-                    <th className="py-2 pr-3 font-medium">File</th>
-                    <th className="py-2 pr-3 font-medium">Format</th>
-                    <th className="py-2 pr-3 text-right font-medium">Rows</th>
-                    <th className="py-2 pr-3 text-right font-medium">Trades</th>
-                    <th className="py-2 pr-3 text-right font-medium">Skipped</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 pr-3 font-medium">Imported</th>
-                    <th className="py-2 font-medium" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {batches.map((batch) => (
-                    <tr key={batch.id} className="border-b border-white/[0.04] last:border-0">
-                      <td className="max-w-[200px] truncate py-2 pr-3 text-white">{batch.filename}</td>
-                      <td className="py-2 pr-3 text-[color:var(--color-muted)]">{batch.format}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">{batch.rowCount}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">{batch.tradeCount}</td>
-                      <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">{batch.skippedCount}</td>
-                      <td className="py-2 pr-3">
-                        <Badge tone={batch.status === 'committed' ? 'gain' : batch.status === 'reversed' ? 'warn' : 'neutral'}>
-                          {batch.status}
-                        </Badge>
-                      </td>
-                      <td className="py-2 pr-3 text-[10.5px] text-[color:var(--color-muted)]">
-                        {formatDateTime(batch.createdAt, user.timezone)}
-                      </td>
-                      <td className="py-2 text-right">
-                        {batch.status === 'committed' ? (
-                          <form action={reverseImportAction}>
-                            <input type="hidden" name="batchId" value={batch.id} />
-                            <Button type="submit" variant="ghost" size="sm" className="text-[color:var(--color-loss)]">
-                              Reverse
-                            </Button>
-                          </form>
-                        ) : (
-                          <span className="text-[10px] text-[color:var(--color-muted-dim)]">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
       </div>
     </div>
   );

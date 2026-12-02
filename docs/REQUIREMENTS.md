@@ -41,16 +41,19 @@ cloud requirements and what actually exists. Status vocabulary:
 | Auth pages, billing portal, changelog, status | Built | |
 | Legal drafts (privacy, terms, subscription) | Built | Clearly marked drafts for counsel review |
 | Original visuals, no fabricated social proof | Built | No testimonials, no invented customer counts; seeded development data labelled synthetic |
+| OBSIDIAN public visual system | Built, visually inspected | Flat near-black surfaces, original monogram, responsive navigation and legal/resource pages; desktop and 390px captures in `docs/media/obsidian/` |
+| Isolated synthetic product demo | Built, visually inspected | `/demo` is `noindex`, client-only, uses synthetic trades and cannot read customer data or call customer APIs |
 | 14-day cardless trial | Built, Tested | Created on registration, full access, reminder email in the final 24 hours, then read-only |
 
 ## 4. Terminal
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| Command Center, Calendar, Ledger, Performance Lab, Vault, Accounts, Playbook, Review Room, Import Center, Backtest, Notebook, Settings | Built | All routes present and rendering with seeded data |
+| Command Center, Calendar, Ledger, Performance Lab, Vault, Accounts, Playbook, Review Room, Import Center, Backtest, Notebook, Settings | Built | All routes present, redesigned on the OBSIDIAN primitives and rendering with seeded data |
+| Two-level desktop shell and mobile drawer | Built, visually inspected | 52px icon rail + 232px collapsible contextual sidebar; accessible mobile drawer; owner console has its own rail |
 | Billing and sessions screens | Built, Tested | |
 | Calendar day detail with trades, P&L, notes, screenshots | Built | Day panel plus `/ledger?date=` |
-| Screenshot gallery, zoom, captions, categories | Built, Tested | Lightbox with zoom, captions and categories; drawing annotations are saved as a new image beside the original |
+| Screenshot gallery, zoom, categories, annotations | Built, Tested | Lightbox with zoom, categories and annotations. Captions are stored and returned by the private API, but the current terminal has no caption-editor control; marketing copy does not claim one |
 | Advanced analytics with sample sizes | Built, Tested | `tests/analytics.test.ts` |
 | Prop firm tracking | Built | Account type, targets, drawdown fields |
 | Every control functional | Partly verified | Build, typecheck and a browser smoke pass; not every control individually clicked |
@@ -64,7 +67,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | CFDs, equities, options premiums | Built, Tested | Option 100× multiplier asserted |
 | Crypto spot and perpetual | Built, Tested | Fractional size |
 | Partial fills, scaling, reversals | Built | Execution-level FIFO import; manual trades record one round trip |
-| Commissions, exchange fees, financing, swaps, funding | Built, Tested | Each is a separate stored cost deducted from net P&L; manual entry, completed-trade CSV import, trade detail, CSV export and JSON archive. Engine test asserts the combined deduction. Execution-level imports currently carry fees only |
+| Commissions, exchange fees, financing, swaps, funding | Built, Tested | Kept as separate adjustments: positive financing/swap/funding values are charges deducted from net P&L, negative values are credits that increase it. Fees remain charges only. Manual entry, completed-trade CSV import, trade detail, CSV export and JSON archive preserve the sign. Engine, form and browser tests cover both directions. Execution-level imports currently carry fees only |
 | Currency conversion | Built, Tested | `fxRate` applied and stored |
 | Imported vs calculated figures | Built | `brokerPnl` shown beside computed P&L with difference |
 | Never guess missing data | Built | Unknown instruments rejected with an actionable error |
@@ -106,7 +109,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Enforce on every server operation | Built, Tested | Service-layer assertion suite |
 | RLS where appropriate | Built | Policies in `0002_row_level_security`; enforced when connecting as non-owner |
 | Constraints, transactions, indexes | Built | Unique dedupe key, FKs, per-user indexes |
-| Local SQLite migration path | Guided CSV only | Silent database upload remains forbidden. `/import/guide` walks through export → map → preview → commit for desktop platforms; direct SQLite ingestion is deliberately absent |
+| Local SQLite migration path | Built, Tested | Direct SQLite ingestion remains absent. `/import/legacy` recognises the discontinued desktop journal's 27-column CSV, inspects it locally, requires explicit consent before upload, previews duplicates, routes legacy accounts to owned accounts, preserves journal fields and reverses a committed batch. `/import/guide` remains the platform-neutral walkthrough |
 
 ## 9. Authentication and security
 
@@ -115,16 +118,30 @@ cloud requirements and what actually exists. Status vocabulary:
 | Registration, verification, login, reset | Built, Tested | Email delivery falls back to a local outbox without a provider key; Settings re-sends verification links (3/hour, previous unused tokens invalidated) |
 | Strong password hashing | Built, Tested | scrypt with per-password salt |
 | Session revocation, secure cookies | Built, Tested | HttpOnly, SameSite=Lax, Secure in production |
-| CSRF protection | Built | SameSite cookies + Next server-action origin checks |
+| CSRF protection | Built, Tested | SameSite cookies + Next server-action origin checks + same-origin assertions on mutating API routes |
+| Safe authentication redirects | Built, Tested | `safeRedirectPath` rejects protocol-relative, backslash and external return paths; billing redirects use configured origins instead of the Host header |
+| CSV formula-injection protection | Built, Tested | Text cells beginning with `=`, `+`, `-`, `@` or whitespace before one are exported as literal text; numeric charges and credits keep their signs (`tests/csv.test.ts`) |
+| Confirmed destructive actions | Built, Tested | Trade and account deletion require an explicit second click; account delete removes local/S3 image objects and is covered against a real PostgreSQL engine |
+| Keyboard-hidden collapsed navigation | Built, Tested | Collapsed contextual sidebar is `inert`; mobile drawer traps focus, closes on Escape and restores the trigger. Browser tests cover collapsed focus and deletion confirmation |
 | Rate limiting and brute-force protection | Built | DB-backed limiter on login, register, reset, contact |
 | Audit and security logging | Built | `audit_logs`, `security_events`, admin view |
 | Optional customer MFA | Built, Tested | TOTP enrolment in Settings → Security, RFC vectors in `tests/security.test.ts` |
 | Mandatory admin MFA | Built, Tested | Admin layout and admin server actions redirect to enrolment until TOTP is enabled; browser test signs in with a generated code |
 | Entitlement enforcement server-side | Built, Tested | `requireWriteAccess` on every mutation |
 | Read-only after expiry, export always | Built, Tested | Entitlement tests |
-| Account deletion and export | Built, Tested | Type-email confirmation; complete JSON archive and trade CSV, including read-only accounts (`tests/export.test.ts`) |
+| Account closure and export | Built, Tested | Type-email confirmation closes the account and revokes sessions; records remain under the documented retention policy, and the UI says so. JSON archive and trade CSV include read-only accounts (`tests/export.test.ts`); screenshot binaries are not bundled in the JSON archive |
 
-## 10. Administration
+## 10. Interface and visual system
+
+| Requirement | Status | Notes |
+| --- | --- | --- |
+| Semantic OBSIDIAN design tokens | Built | `app/globals.css`; flat surfaces, border hierarchy, gain/loss/amber states and retained legacy aliases |
+| Original HTT brand mark | Built | `components/brand.tsx`; no copied reference logo or proprietary visual asset |
+| Shared data primitives | Built | `components/ui.tsx`, terminal widgets and chart palette; compact tables, metric rings and consistent empty states |
+| Responsive and accessible interaction | Built, visually inspected | Focus-visible rules, reduced-motion handling, keyboard-operable gallery and mobile drawer; desktop and 390px route captures inspected |
+| Privacy of reference material | Built | Proprietary reference video and stills are ignored outside Git; only new synthetic HTT screenshots are tracked |
+
+## 11. Administration
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
@@ -136,7 +153,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | No access to customer trade content | Built, Tested | Admin queries never select trade, note, strategy or image rows; the private file route no longer has an admin bypass, and tenant tests prove owner-only reads |
 | Audited support access | Built | `/admin/support` inbox for contact messages with reply-by-email, resolve/reopen and an audit entry per privileged action. No impersonation tool exists and no trade content is readable |
 
-## 11. Deployment and operations
+## 12. Deployment and operations
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
@@ -148,8 +165,8 @@ cloud requirements and what actually exists. Status vocabulary:
 | Staging then approved production deploy | Built (not run) | `.github/workflows/deploy.yml`, manual approval |
 | Load testing | Local probe built | `npm run load` sends read-only requests with configurable concurrency and reports p50/p95/p99. 120 requests at concurrency 8: 0 failures, p95 470 ms on the local dev server. No production capacity claim is made |
 
-## 12. Documentation
+## 13. Documentation
 
-`README.md`, `CHANGELOG.md`, and `docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,SECURITY,RELEASE}.md`
+`README.md`, `CHANGELOG.md`, and `docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,SECURITY,RELEASE,OVERNIGHT_PROGRESS}.md`
 are current. Historical desktop decisions are recorded only in `CHANGELOG.md` and the
 archived branch.

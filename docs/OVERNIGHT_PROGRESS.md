@@ -1,0 +1,108 @@
+# Overnight progress — OBSIDIAN checkpoint
+
+Last updated: 2026-12-02.
+
+Starting commit: `8c95d455673ddc7a04d8fbcb4c388b5320ccc75b` (`main`, matching
+`origin/main` when this phase started).
+
+This checkpoint redesigns the existing cloud product rather than rebuilding it. The
+proprietary reference recording, its timeline stills and the private design-analysis
+folder remain outside Git. Only new HTT screenshots generated from synthetic demo data
+are retained under `docs/media/obsidian/`.
+
+## Queue status
+
+| Queue | Phase | State |
+| --- | --- | --- |
+| 01 | Repository integration and folder/launcher | Partial: remote verified at the baseline; outer Windows launcher created; physical repo move deferred so the active workspace and local database bindings are not broken |
+| 02 | Design system and terminal shell | Complete for this checkpoint: semantic OBSIDIAN tokens, 52px rail, 232px contextual sidebar, mobile drawer, accessible focus/reduced motion |
+| 03 | Public website redesign | Complete: home, product, markets, pricing, resources, legal and a new isolated `/demo` |
+| 04 | Journal, calendar, ledger and media | Complete visual pass; full functional gaps listed below |
+| 05 | Analytics, accounts, playbook and reviews | Complete visual pass over the existing real metrics |
+| 06 | Commercial flows and security | Visual pass complete; open redirect, host-header origin trust, mutating-route same-origin checks and public health disclosure hardened |
+| 07 | VDS, storage and backups | Not deployed. No VDS credentials, DNS authority or provider secrets were supplied |
+| 08 | Visual QA and regression | Desktop and mobile route captures generated and inspected; full suites run from this checkpoint |
+| 09 | Independent audit and morning report | Pending the final independent review and remote push verification |
+
+## Actual orchestration
+
+- Six concurrent route agents (the runtime cap per call): journal, media, analytics,
+  playbook/review, commercial/auth and admin.
+- A second wave of three agents: primary marketing, resource/legal marketing and the
+  synthetic demo.
+- One security-hardening agent and one independent audit agent.
+- Peak concurrency: 6. Total agents used: 11. No agent could spawn further agents.
+- Shared tokens, shell, brand, marketing home/nav/footer, dashboard and final integration
+  were owned by the lead agent to avoid overlapping edits.
+
+## What changed
+
+- New semantic palette and flat surfaces: canvas `#09090B`, rail `#0B0D12`, sidebar
+  `#0E1118`, panel `#131722`, border `#242C3A`, accessible accent `#2563EB`, gain
+  `#72C784`, loss `#F87171`.
+- New original HTT monogram/wordmark, reusable across marketing, auth, terminal and admin.
+- Two-level authenticated navigation with a narrow icon rail, contextual sidebar,
+  breadcrumbs, route-aware active states, a real mobile drawer, focus handling and
+  reduced-motion support.
+- All major public pages and the customer terminal were moved from gradient card stacks
+  to flat, data-first surfaces with denser tables and readable labels.
+- The public homepage now previews the actual terminal structure with synthetic data.
+- A read-only, client-only `/demo` was restored with no customer API access and
+  `noindex`.
+- Settings, billing, sessions, auth, admin and the media gallery received separate
+  focused passes.
+- The admin console now has its own compact OBSIDIAN rail and active-route state.
+- Security: safe redirect paths, validated billing origins, same-origin checks on
+  mutating APIs and a reduced public health response.
+
+## Independent audit
+
+The final audit found and this checkpoint fixed:
+
+- CSV formula injection in exported free text, now neutralised with a dedicated test.
+- One-click trade and account deletion, now a two-step confirmation; account deletion
+  also removes local or S3 image objects and is tested against a real PostgreSQL engine.
+- A collapsed contextual sidebar whose links remained keyboard-focusable, now `inert`;
+  the mobile drawer traps focus, closes on Escape and restores focus to its trigger.
+- Synthetic demo P&L that contradicted the displayed entry/exit/quantity, now derived
+  from contract value and consistent throughout the demo metrics.
+- Marketing copy that claimed unshipped ledger filters, caption editing, or deletion of
+  retained records; the copy and Settings wording now match the shipped behaviour.
+
+Accepted gaps for a later pass: splitting the large demo component, replacing remaining
+hardcoded chart colours with semantic tokens, a caption editor, binary-inclusive export,
+and page-level query reduction for very large histories. These are documented as
+limitations rather than presented as complete.
+
+## Evidence
+
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
+| Unit/integration | `npx vitest run` | 126 passed |
+| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 23 passed |
+| Production build | `npm run build` | exit 0 |
+| Visual captures | `node scripts/capture-obsidian.mjs` | 27 desktop/mobile route captures |
+| Owner console captures | `node scripts/capture-admin.mjs` | overview, customers, operations, support |
+| Diff hygiene | `git diff --check` | clean |
+
+The visual captures were inspected at 1440×900 and 390×844. The terminal rail, contextual
+sidebar, calendar blank cells, import workspace, chart axes, mobile navigation and admin
+tables were checked. Screenshots are in `docs/media/obsidian/`.
+
+## Known limitations
+
+- The physical project move into a nested `HIGH-TIMES-JOURNAL/` folder was deliberately
+  deferred. Moving the active workspace would invalidate the current runtime and the
+  relative local PGlite/attachment paths. The launcher is outside the application folder
+  and points to the verified current path.
+- The real VDS, Stripe test-mode checkout, transactional email and S3-compatible storage
+  remain unverified without owner-side credentials and authorization.
+- No macOS/Windows installer work is in scope: the cloud directive supersedes the
+  discontinued desktop application.
+- The ledger and vault still have functional depth items that need separate backend work:
+  column visibility/selection, strategy/result/date filtering, real thumbnail generation,
+  caption editing and a binary-inclusive archive export. Account and trade deletion now
+  require an explicit second confirmation, and account deletion removes stored image
+  objects before the database cascade.
+- The reference video and private stills must never be committed or used as marketing.

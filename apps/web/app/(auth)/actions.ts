@@ -15,6 +15,7 @@ import {
 import { createSession, destroyCurrentSession, getSessionUser } from '@/lib/auth/session';
 import { clearPendingMfa, readPendingMfa, setPendingMfa, verifyMfaLogin, clearRecoveryCodesCookie } from '@/lib/auth/mfa';
 import { audit } from '@/lib/audit';
+import { safeRedirectPath } from '@/lib/http-security';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 
 async function requestMeta() {
@@ -53,8 +54,7 @@ export async function loginAction(formData: FormData): Promise<void> {
   }
   if (failure) redirect(`/login?error=${failure}`);
 
-  const next = String(formData.get('next') ?? '');
-  const destination = next.startsWith('/') ? next : '/dashboard';
+  const destination = safeRedirectPath(formData.get('next'));
 
   if (mfaRequired) {
     await setPendingMfa(userId);
@@ -69,8 +69,7 @@ export async function loginAction(formData: FormData): Promise<void> {
  * with the short-lived cookie issued after a correct password.
  */
 export async function verifyMfaAction(formData: FormData): Promise<void> {
-  const next = String(formData.get('next') ?? '');
-  const destination = next.startsWith('/') ? next : '/dashboard';
+  const destination = safeRedirectPath(formData.get('next'));
   const meta = await requestMeta();
 
   const ipLimit = await rateLimit(`mfa:${meta.ip}`, 15, 10 * 60);

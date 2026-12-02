@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
   ArrowRight,
-  BarChart3,
   CalendarDays,
   Camera,
   Check,
@@ -13,82 +12,82 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { Badge, ButtonLink, Card, SectionHeading } from '@/components/ui';
+import { TerminalPreview } from '@/components/marketing/terminal-preview';
+import { Badge, ButtonLink, SectionHeading } from '@/components/ui';
 import { PLAN_LIST, MEMBERSHIP_FEATURES } from '@/lib/billing/plans';
 
 export const metadata: Metadata = {
-  title: 'HIGH TIMES TRADINGS — The #1 trading journal',
+  title: 'HIGH TIMES TRADINGS — One journal for every market',
   description:
-    'The #1 trading journal for futures, forex, CFDs, stocks, options and crypto. Clear P&L, fast CSV import, private screenshots and simple analytics.',
+    'A browser-based trading journal for futures, forex, CFDs, equities, options and crypto. Instrument-aware P&L, execution-level CSV import, private screenshots and analytics with sample sizes.',
 };
 
-const MARKETS = [
-  'Futures',
-  'Forex',
-  'CFDs',
-  'Equities',
-  'Options',
-  'Crypto spot',
-  'Crypto perps',
-  'Prop firms',
-];
+const MARKETS = ['Futures', 'Forex', 'CFDs', 'Equities', 'Options', 'Crypto spot', 'Crypto perps', 'Prop firms'];
 
 const FEATURES = [
   {
     icon: CalendarDays,
     title: 'Trading calendar',
-    body: 'Every session as a P&L cell with trade count, review status and screenshot count. Click a day for trades, notes, reviews and screenshots in one panel.',
+    body: 'A real month grid with net P&L, trade count, review state and screenshots. Open any day for its trades, notes and images.',
   },
   {
     icon: Gauge,
-    title: 'Performance lab',
-    body: 'Equity, drawdown, profit factor, expectancy, R-multiples, streaks and breakdowns by instrument, strategy, session, hour and weekday.',
+    title: 'Performance Lab',
+    body: 'Equity, drawdown, profit factor, expectancy, streaks and breakdowns by instrument, strategy, session, hour and weekday — each with its sample size.',
   },
   {
     icon: Upload,
     title: 'Execution-level import',
-    body: 'Drop a broker CSV. The importer detects the format, maps columns, reconstructs partial fills and refuses duplicates — with a preview before anything is written.',
+    body: 'Detect a broker CSV, map columns, rebuild partial fills and preview every row before writing. Overlaps are flagged, not silently duplicated.',
   },
   {
     icon: Camera,
     title: 'Private screenshots',
-    body: 'Paste or drop charts onto any trade. Files are validated, stored privately, and served only through short-lived signed links tied to your account.',
+    body: 'Paste or drop charts onto a trade. Attachments are validated, stored privately and served through expiring links tied to your account.',
   },
   {
     icon: Layers,
-    title: 'Strategy playbook',
-    body: 'Codify entries, exits, risk rules and checklists, then compare how each playbook actually performs instead of how it felt.',
+    title: 'Playbook and reviews',
+    body: 'Codify entries, exits, risk rules and checklists. Review the day, keep mistakes and lessons, then compare what your playbook actually did.',
   },
   {
     icon: RefreshCw,
-    title: 'Cloud sync',
-    body: 'The same journal on your desktop, tablet and phone. Manage and revoke sessions from any device when something looks unfamiliar.',
+    title: 'One cloud journal',
+    body: 'Sign in from any browser. Sessions can be reviewed and revoked, records stay exportable, and cancelling never deletes your history.',
   },
 ];
 
 const ACCURACY = [
   {
+    label: 'Futures',
     title: 'Contract-aware maths',
-    body: 'Futures use tick value over tick size. Forex uses pip value per lot. Options use the contract multiplier. Equities and crypto use units held. The basis is stored with every trade.',
+    body: 'Tick value over tick size, with the contract specification stored beside every calculation.',
   },
   {
-    title: 'Imported vs calculated',
-    body: 'When a broker export includes its own P&L, we keep both numbers and show the difference instead of silently overwriting either one.',
+    label: 'Forex & CFDs',
+    title: 'Units stated explicitly',
+    body: 'Pip value, lot size and FX conversion are visible, not buried in a single guessed number.',
   },
   {
-    title: 'Sample sizes, always',
-    body: 'Every breakdown states how many trades it is based on. No conclusions from a three-trade sample, and no invented excursion statistics without market data.',
+    label: 'Options',
+    title: 'Premium × multiplier',
+    body: 'Contract multiplier and premium basis are recorded so an option trade is not treated like a stock.',
+  },
+  {
+    label: 'Crypto',
+    title: 'Fractional size',
+    body: 'Spot and perpetual positions keep their unit basis, fees, funding and signed adjustments.',
   },
 ];
 
 const FAQ = [
   {
     q: 'Do I need to install anything?',
-    a: 'No. HIGH TIMES TRADINGS runs in the browser on Windows, macOS, Linux, iOS and Android. There is no installer, no license key and no per-computer activation.',
+    a: 'No. HIGH TIMES TRADINGS runs in the browser on Windows, macOS, Linux, iOS and Android. There is no installer, license key or per-computer activation.',
   },
   {
     q: 'What does it cost?',
-    a: 'Every account starts with a 14-day free trial and no card. After that it is $5 per month or $35 per year, and both plans include the complete platform and every supported market. There are no feature-locked tiers.',
+    a: 'Every account starts with a 14-day free trial and no card. After that it is $5 per month or $35 per year, and both plans include the complete platform and every supported market.',
   },
   {
     q: 'What happens if I cancel?',
@@ -96,333 +95,248 @@ const FAQ = [
   },
   {
     q: 'Which brokers are supported?',
-    a: 'The importer handles completed-trade and execution-level CSVs with automatic format detection and manual column mapping, so any platform that can export CSV is supported. Format-specific presets are labelled as such only after testing.',
+    a: 'The importer handles completed-trade and execution-level CSVs with detection and manual column mapping, so any platform that exports CSV can be used. Format presets are only labelled verified after testing.',
   },
 ];
-
-function EquityPreview() {
-  return (
-    <svg viewBox="0 0 520 150" className="h-full w-full" role="img" aria-label="Illustrative equity curve">
-      <defs>
-        <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3d7bff" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#3d7bff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {[30, 70, 110].map((y) => (
-        <line key={y} x1="0" y1={y} x2="520" y2={y} stroke="#18233c" strokeWidth="1" strokeDasharray="3 5" />
-      ))}
-      <path
-        d="M0 118 L26 110 L52 116 L78 96 L104 101 L130 84 L156 90 L182 72 L208 79 L234 62 L260 68 L286 50 L312 58 L338 40 L364 47 L390 33 L416 41 L442 26 L468 32 L494 18 L520 22"
-        fill="none"
-        stroke="#5b91ff"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <path
-        d="M0 118 L26 110 L52 116 L78 96 L104 101 L130 84 L156 90 L182 72 L208 79 L234 62 L260 68 L286 50 L312 58 L338 40 L364 47 L390 33 L416 41 L442 26 L468 32 L494 18 L520 22 L520 150 L0 150 Z"
-        fill="url(#fill)"
-      />
-    </svg>
-  );
-}
-
-function TerminalPreview() {
-  return (
-    <div className="surface overflow-hidden p-0 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]">
-      <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[color:var(--color-gain)]" />
-          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[color:var(--color-muted)]">
-            Command Center
-          </span>
-        </div>
-        <Badge tone="info">Illustrative data</Badge>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3 px-4 py-4">
-        {[
-          { label: 'Net P&L', value: '+$4,182.50', tone: 'text-[color:var(--color-gain)]' },
-          { label: 'Profit factor', value: '1.87', tone: 'text-white' },
-          { label: 'Max drawdown', value: '-$721.00', tone: 'text-[color:var(--color-loss)]' },
-        ].map((item) => (
-          <div key={item.label} className="rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 p-2.5">
-            <p className="text-[9px] uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">{item.label}</p>
-            <p className={`mt-1 text-sm font-semibold tnum ${item.tone}`}>{item.value}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="h-[130px] px-2">
-        <EquityPreview />
-      </div>
-
-      <div className="border-t border-[color:var(--color-line-soft)] px-4 py-3">
-        <div className="grid grid-cols-7 gap-1.5">
-          {Array.from({ length: 21 }).map((_, index) => {
-            const values = [42, -18, 76, 0, -33, 58, 91, -12, 24, -60, 18, 47, 0, 33, -25, 64, 12, -8, 81, 0, 55];
-            const value = values[index] ?? 0;
-            return (
-              <div
-                key={index}
-                className="h-6 rounded-[4px]"
-                style={{
-                  background:
-                    value > 0
-                      ? `rgba(47,212,138,${0.14 + Math.min(value, 100) / 220})`
-                      : value < 0
-                        ? `rgba(255,90,106,${0.14 + Math.min(-value, 100) / 220})`
-                        : 'rgba(255,255,255,0.04)',
-                }}
-              />
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[10px] text-[color:var(--color-muted-dim)]">
-          Calendar cells · 21 sessions · 3 reviewed
-        </p>
-      </div>
-    </div>
-  );
-}
 
 export default function HomePage() {
   return (
     <>
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 grid-backdrop" aria-hidden />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-5 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-28">
-          <div className="animate-rise">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[color:var(--color-line)] bg-white/[0.03] px-3 py-1">
+      <section className="border-b border-[color:var(--color-line-soft)]">
+        <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-center lg:py-16">
+          <div>
+            <div className="mb-4 inline-flex h-7 items-center gap-2 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5">
               <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-gain)]" />
-              <span className="text-[11px] font-medium tracking-wide text-[color:var(--color-muted)]">
-                Browser-based · no installation
+              <span className="text-[10.5px] font-medium tracking-wide text-[color:var(--color-muted)]">
+                Cloud trading journal
               </span>
             </div>
 
-            <h1 className="text-4xl font-semibold leading-[1.06] tracking-tight text-white sm:text-5xl lg:text-[56px]">
-              The #1
+            <h1 className="text-[38px] font-semibold leading-[1.07] tracking-[-0.035em] text-white sm:text-[46px]">
+              Track your trades.
               <br />
-              <span className="bg-gradient-to-r from-[color:var(--color-blue-300)] to-[color:var(--color-blue-500)] bg-clip-text text-transparent">
-                trading journal.
-              </span>
+              <span className="text-[color:var(--color-blue-300)]">Master your edge.</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[color:var(--color-muted)] sm:text-base">
-              Track every market in one simple place. See your P&amp;L, import trades in seconds and review your
-              progress — without a spreadsheet.
+            <p className="mt-5 max-w-lg text-[14px] leading-relaxed text-[color:var(--color-muted)]">
+              One private workspace for every market. Accurate instrument-aware P&amp;L, execution-level imports,
+              a calendar that opens into the day, and analytics that never hide their sample size.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
               <ButtonLink href="/register" size="lg">
                 Start your free trial
-                <ArrowRight size={16} />
+                <ArrowRight size={15} />
               </ButtonLink>
-              <ButtonLink href="/pricing" variant="secondary" size="lg">
-                See pricing
+              <ButtonLink href="/demo" variant="secondary" size="lg">
+                Open live demo
               </ButtonLink>
             </div>
 
-            <p className="mt-4 text-[12px] text-[color:var(--color-muted-dim)]">
+            <p className="mt-3 text-[11.5px] text-[color:var(--color-muted-dim)]">
               14 days free · no card · then $5/month or $35/year · cancel any time
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
+            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-[color:var(--color-line-soft)] pt-4">
               {['No installers', 'No license keys', 'No feature tiers'].map((item) => (
-                <span key={item} className="inline-flex items-center gap-1.5 text-[12px] text-[color:var(--color-muted)]">
-                  <Check size={13} className="text-[color:var(--color-gain)]" />
+                <span key={item} className="inline-flex items-center gap-1.5 text-[11.5px] text-[color:var(--color-muted)]">
+                  <Check size={12} className="text-[color:var(--color-gain)]" />
                   {item}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="animate-rise lg:pl-4" style={{ animationDelay: '120ms' }}>
+          <div className="min-w-0 lg:pl-2">
             <TerminalPreview />
+            <p className="mt-2 text-right text-[10px] text-[color:var(--color-muted-dim)]">
+              Synthetic data · actual interface structure
+            </p>
           </div>
         </div>
       </section>
 
-      <section className="border-y border-white/[0.06] bg-white/[0.015]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-5 py-6">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted-dim)]">
+      <section className="border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)]">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-5 py-4">
+          <span className="text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-muted-dim)]">
             Built for
           </span>
           {MARKETS.map((market) => (
-            <span key={market} className="text-[13px] font-medium text-[color:var(--color-muted)]">
+            <span key={market} className="text-[11.5px] text-[color:var(--color-muted)]">
               {market}
             </span>
           ))}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <SectionHeading
-          eyebrow="Accuracy first"
-          title="Accurate P&L, every time"
-          description="Every trade is calculated for the market you actually trade, and you can see exactly how each number was reached."
-        />
-
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {ACCURACY.map((item) => (
-            <Card key={item.title} className="p-6">
-              <h3 className="text-[15px] font-semibold text-white">{item.title}</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
-            </Card>
-          ))}
-        </div>
-
-        <div className="mt-6 grid gap-4 rounded-2xl border border-[color:var(--color-line-soft)] bg-[#070b14] p-5 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { symbol: 'NQ', basis: '$5 tick ÷ 0.25 = $20 / point', class: 'Future' },
-            { symbol: 'EURUSD', basis: '$10 pip ÷ 0.0001 = $100,000 / 1.0000', class: 'Forex' },
-            { symbol: 'SPX option', basis: '100 × premium per contract', class: 'Option' },
-            { symbol: 'BTC', basis: '1 unit = $1 per $1 move', class: 'Crypto' },
-          ].map((row) => (
-            <div key={row.symbol}>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[12px] font-semibold text-white">{row.symbol}</span>
-                <Badge>{row.class}</Badge>
-              </div>
-              <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-[color:var(--color-muted)]">{row.basis}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-t border-white/[0.06] bg-[#05080f]">
-        <div className="mx-auto max-w-6xl px-5 py-20">
+      <section className="mx-auto max-w-[1200px] px-5 py-14">
+        <div className="grid gap-8 lg:grid-cols-[0.7fr_1.3fr]">
           <SectionHeading
             eyebrow="The workspace"
             title="Everything in one place"
-            description="Log a trade once and it appears in your calendar, analytics, reviews and reports. No double entry."
+            description="Log a trade once and it appears in the calendar, ledger, analytics, reviews and exports. No second spreadsheet."
           />
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature) => (
-              <Card key={feature.title} className="group p-5 transition-colors hover:border-[color:var(--color-blue-500)]/40">
-                <feature.icon size={18} className="text-[color:var(--color-blue-400)]" />
-                <h3 className="mt-3 text-[14px] font-semibold text-white">{feature.title}</h3>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{feature.body}</p>
-              </Card>
+          <div className="grid gap-x-8 gap-y-0 sm:grid-cols-2">
+            {FEATURES.map((feature, index) => (
+              <div
+                key={feature.title}
+                className="flex gap-3 border-b border-[color:var(--color-line-soft)] py-4 first:border-t sm:[&:nth-child(2)]:border-t"
+              >
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-blue-300)]">
+                  <feature.icon size={14} />
+                </span>
+                <div>
+                  <h3 className="text-[13px] font-medium text-white">
+                    <span className="mr-1.5 font-mono text-[10px] text-[color:var(--color-muted-dim)]">
+                      0{index + 1}
+                    </span>
+                    {feature.title}
+                  </h3>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{feature.body}</p>
+                </div>
+              </div>
             ))}
-          </div>
-          <div className="mt-8">
-            <Link
-              href="/features"
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[color:var(--color-blue-300)] hover:text-white"
-            >
-              See every module <ArrowRight size={14} />
-            </Link>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
+      <section className="border-y border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)]">
+        <div className="mx-auto max-w-[1200px] px-5 py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading
+              eyebrow="Calculation basis"
+              title="A P&L you can audit"
+              description="The market basis is stored with every trade and shown beside the result. Imported broker P&L stays separate from the calculated figure."
+            />
+            <Link
+              href="/markets"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white"
+            >
+              Browse supported markets <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div className="mt-7 grid gap-px overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-line)] sm:grid-cols-2 lg:grid-cols-4">
+            {ACCURACY.map((item) => (
+              <div key={item.label} className="bg-[color:var(--color-panel)] p-4">
+                <p className="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-blue-300)]">
+                  {item.label}
+                </p>
+                <h3 className="mt-2 text-[12.5px] font-medium text-white">{item.title}</h3>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1200px] px-5 py-14">
+        <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
           <div>
             <SectionHeading
-              eyebrow="Privacy"
-              title="Your trades stay private"
-              description="Screenshots are stored privately and shared only through links that expire. There is no public gallery and no permanent image URL."
+              eyebrow="Privacy and access"
+              title="Your records stay yours"
+              description="Attachments are private, access is scoped to the owning customer, and administrators see billing metadata — not your trades, notes or screenshots."
             />
-            <ul className="mt-6 space-y-3">
+            <ul className="mt-5 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
               {[
                 { icon: Lock, text: 'Signed, short-lived access URLs for every attachment' },
-                { icon: ShieldCheck, text: 'Per-customer ownership enforced on every query' },
-                { icon: BarChart3, text: 'Administrators see billing state, never your trade content' },
+                { icon: ShieldCheck, text: 'Ownership enforced on every query, action and file request' },
+                { icon: Gauge, text: 'Analytics state sample sizes instead of inventing confidence' },
               ].map((item) => (
-                <li key={item.text} className="flex items-start gap-3">
-                  <item.icon size={16} className="mt-0.5 text-[color:var(--color-blue-400)]" />
-                  <span className="text-[13px] leading-relaxed text-[color:var(--color-muted)]">{item.text}</span>
+                <li key={item.text} className="flex items-start gap-3 py-3">
+                  <item.icon size={15} className="mt-0.5 shrink-0 text-[color:var(--color-blue-300)]" />
+                  <span className="text-[12px] leading-relaxed text-[color:var(--color-muted)]">{item.text}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <Card className="p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted-dim)]">
-              Membership
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-5">
+            <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-muted-dim)]">
+                  Membership
+                </p>
+                <p className="mt-1 text-[12px] text-white">Every feature. Two billing intervals.</p>
+              </div>
+              <Badge tone="info">14-day trial</Badge>
+            </div>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {PLAN_LIST.map((plan) => (
                 <div
                   key={plan.id}
-                  className={`rounded-xl border p-4 ${
+                  className={`rounded border p-3.5 ${
                     plan.id === 'annual'
-                      ? 'border-[color:var(--color-blue-500)]/40 bg-[color:var(--color-blue-500)]/[0.06]'
-                      : 'border-[color:var(--color-line)]'
+                      ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-accent-soft)]/35'
+                      : 'border-[color:var(--color-line)] bg-[color:var(--color-rail)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-medium text-white">{plan.name}</span>
+                    <span className="text-[11.5px] font-medium text-white">{plan.name}</span>
                     {plan.badge ? <Badge tone="info">{plan.badge}</Badge> : null}
                   </div>
-                  <p className="mt-2 text-2xl font-semibold text-white">
+                  <p className="mt-1.5 text-[24px] font-semibold tracking-tight text-white">
                     {plan.priceLabel}
-                    <span className="ml-1 text-[11px] font-normal text-[color:var(--color-muted)]">
+                    <span className="ml-1 text-[10px] font-normal text-[color:var(--color-muted)]">
                       /{plan.interval}
                     </span>
                   </p>
-                  <p className="mt-1 text-[11px] text-[color:var(--color-muted)]">{plan.summary}</p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-[color:var(--color-muted)]">{plan.summary}</p>
                 </div>
               ))}
             </div>
-            <ul className="mt-5 space-y-2">
+
+            <ul className="mt-4 grid gap-1.5 sm:grid-cols-2">
               {MEMBERSHIP_FEATURES.slice(0, 4).map((feature) => (
-                <li key={feature} className="flex items-start gap-2 text-[12.5px] text-[color:var(--color-muted)]">
-                  <Check size={13} className="mt-0.5 shrink-0 text-[color:var(--color-gain)]" />
+                <li key={feature} className="flex items-start gap-1.5 text-[11px] text-[color:var(--color-muted)]">
+                  <Check size={11} className="mt-0.5 shrink-0 text-[color:var(--color-gain)]" />
                   {feature}
                 </li>
               ))}
             </ul>
-            <div className="mt-6">
-              <ButtonLink href="/pricing" className="w-full">
-                Compare plans
-              </ButtonLink>
-            </div>
-          </Card>
+
+            <ButtonLink href="/pricing" className="mt-4 w-full">
+              Compare plans
+            </ButtonLink>
+          </div>
         </div>
       </section>
 
-      <section className="border-t border-white/[0.06] bg-[#05080f]">
-        <div className="mx-auto max-w-4xl px-5 py-20">
-          <SectionHeading eyebrow="Questions" title="The short answers" align="center" />
-          <div className="mt-10 divide-y divide-white/[0.06]">
+      <section className="border-t border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)]">
+        <div className="mx-auto max-w-[960px] px-5 py-12">
+          <SectionHeading eyebrow="Questions" title="The short answers" />
+          <div className="mt-6 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
             {FAQ.map((item) => (
-              <div key={item.q} className="py-5">
-                <h3 className="text-[14px] font-medium text-white">{item.q}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-[color:var(--color-muted)]">{item.a}</p>
+              <div key={item.q} className="grid gap-1 py-4 sm:grid-cols-[0.8fr_1.2fr] sm:gap-8">
+                <h3 className="text-[12.5px] font-medium text-white">{item.q}</h3>
+                <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.a}</p>
               </div>
             ))}
           </div>
-          <div className="mt-8 text-center">
-            <Link href="/faq" className="text-[13px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
-              Read the full FAQ
-            </Link>
-          </div>
+          <Link
+            href="/faq"
+            className="mt-4 inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white"
+          >
+            Read the full FAQ <ArrowRight size={13} />
+          </Link>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <div className="surface relative overflow-hidden px-6 py-14 text-center glow-blue">
-          <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-60" aria-hidden />
-          <div className="relative">
-            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Start your trading journal today
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-[14px] text-[color:var(--color-muted)]">
-              Free for 14 days. Log a trade or import a broker CSV and see your first month in one screen. No card
-              required.
+      <section className="mx-auto max-w-[1200px] px-5 py-12">
+        <div className="flex flex-col justify-between gap-5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-5 py-6 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-tight text-white">Start with one trade.</h2>
+            <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-[color:var(--color-muted)]">
+              Free for 14 days. Log a trade or import a broker CSV and see the whole workspace before you pay.
             </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <ButtonLink href="/register" size="lg">
-                Start your free trial
-              </ButtonLink>
-              <ButtonLink href="/markets" variant="secondary" size="lg">
-                Explore market support
-              </ButtonLink>
-            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <ButtonLink href="/register">Start your free trial</ButtonLink>
+            <ButtonLink href="/markets" variant="secondary">
+              Explore markets
+            </ButtonLink>
           </div>
         </div>
       </section>

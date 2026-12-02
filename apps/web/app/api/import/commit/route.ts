@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSessionUser } from '@/lib/auth/session';
+import { isSameOriginRequest } from '@/lib/http-security';
 import { requireWriteAccess } from '@/lib/entitlement';
 import { commitImport } from '@/lib/services/imports';
 import { rateLimit } from '@/lib/rate-limit';
@@ -20,16 +21,20 @@ const tradeSchema = z.object({
   stopLoss: z.number().nullable().optional(),
   takeProfit: z.number().nullable().optional(),
   fees: z.number().min(0).optional(),
-  financing: z.number().min(0).optional(),
-  swap: z.number().min(0).optional(),
-  funding: z.number().min(0).optional(),
+  financing: z.number().min(-1_000_000).max(1_000_000).optional(),
+  swap: z.number().min(-1_000_000).max(1_000_000).optional(),
+  funding: z.number().min(-1_000_000).max(1_000_000).optional(),
   brokerPnl: z.number().nullable().optional(),
   strategyId: z.string().nullable().optional(),
   session: z.string().nullable().optional(),
-  notes: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  mistakes: z.array(z.string()).optional(),
-  lessons: z.string().optional(),
+  setupQuality: z.number().int().min(1).max(5).nullable().optional(),
+  grade: z.string().max(4).nullable().optional(),
+  emotion: z.string().max(40).nullable().optional(),
+  notes: z.string().max(20_000).optional(),
+  tags: z.array(z.string().max(40)).max(30).optional(),
+  mistakes: z.array(z.string().max(80)).max(30).optional(),
+  lessons: z.string().max(8000).optional(),
+  reviewed: z.boolean().optional(),
 });
 
 const bodySchema = z.object({
@@ -45,6 +50,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: 'Cross-origin request rejected.' }, { status: 403 });
+  }
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   try {
@@ -81,6 +89,7 @@ export async function POST(request: Request) {
         tags: trade.tags ?? [],
         lessons: trade.lessons ?? '',
         notes: trade.notes ?? '',
+        reviewed: trade.reviewed ?? false,
       })),
     });
     return NextResponse.json({ result });

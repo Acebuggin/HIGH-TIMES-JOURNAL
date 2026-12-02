@@ -31,6 +31,7 @@ import {
   resumeSubscription,
 } from '@/lib/billing/service';
 import { audit } from '@/lib/audit';
+import { requestOrigin } from '@/lib/http-security';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { resendVerification } from '@/lib/auth/account';
 import { fromZonedTime } from 'date-fns-tz';
@@ -438,9 +439,12 @@ export async function cancelSubscriptionAction(): Promise<void> {
   const entitlements = await import('@/lib/entitlement').then((module) => module.getEntitlement(user));
   const sub = await import('@/lib/billing/service').then((module) => module.getSubscription(user.id));
   if (sub?.provider === 'stripe') {
-    const host = headerList.get('host') ?? '127.0.0.1:3100';
-    const proto = headerList.get('x-forwarded-proto') ?? 'https';
-    const url = await openBillingPortal(user.id, `${proto}://${host}`).catch(() => '/billing?error=billing');
+    let url = '/billing?error=billing';
+    try {
+      url = await openBillingPortal(user.id, requestOrigin(headerList));
+    } catch {
+      // Keep the user on Billing with an actionable error instead of a 500.
+    }
     redirect(url);
   }
   await cancelFixtureSubscription(user.id);
@@ -470,9 +474,12 @@ export async function resumeSubscriptionAction(): Promise<void> {
 export async function openPortalAction(): Promise<void> {
   const user = await currentUser();
   const headerList = await headers();
-  const host = headerList.get('host') ?? '127.0.0.1:3100';
-  const proto = headerList.get('x-forwarded-proto') ?? 'https';
-  const url = await openBillingPortal(user.id, `${proto}://${host}`).catch(() => '/billing?error=billing');
+  let url = '/billing?error=billing';
+  try {
+    url = await openBillingPortal(user.id, requestOrigin(headerList));
+  } catch {
+    // Keep the user on Billing with an actionable error instead of a 500.
+  }
   redirect(url);
 }
 

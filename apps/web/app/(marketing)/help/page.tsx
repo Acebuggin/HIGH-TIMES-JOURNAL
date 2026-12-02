@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Camera, CreditCard, ShieldCheck, Upload } from 'lucide-react';
-import { Badge, Card, SectionHeading } from '@/components/ui';
+import { CalendarDays, Camera, CreditCard, ShieldCheck, Upload } from 'lucide-react';
+import { Badge } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'Help center',
@@ -99,52 +99,57 @@ const TOPICS = [
 
 export default function HelpPage() {
   return (
-    <div className="mx-auto max-w-4xl px-5 py-16">
-      <SectionHeading
-        eyebrow="Help center"
-        title="How the journal actually behaves"
-        description="Specific answers about calculations, imports, screenshots and billing — written against the implementation, not marketing copy."
-      />
+    <div className="mx-auto max-w-[880px] px-5 py-12">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+        Help center
+      </p>
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+        How the journal actually behaves
+      </h1>
+      <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
+        Specific answers about calculations, imports, screenshots and billing — written against the implementation,
+        not marketing copy.
+      </p>
 
-      <div className="mt-10 space-y-8">
+      <div className="mt-8 border-t border-[color:var(--color-line)]">
         {TOPICS.map((topic) => (
-          <div key={topic.title}>
-            <div className="mb-3 flex items-center gap-2">
-              <topic.icon size={16} className="text-[color:var(--color-blue-400)]" />
-              <h2 className="text-[15px] font-semibold text-white">{topic.title}</h2>
+          <section key={topic.title} className="border-b border-[color:var(--color-line-soft)] py-6">
+            <div className="flex items-center gap-2">
+              <topic.icon size={14} className="text-[color:var(--color-blue-300)]" />
+              <h2 className="text-[13px] font-semibold text-white">{topic.title}</h2>
             </div>
-            <div className="divide-y divide-white/[0.06] rounded-xl border border-[color:var(--color-line-soft)] bg-white/[0.02]">
+            <div className="mt-2 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
               {topic.items.map((item) => (
-                <div key={item.q} className="px-5 py-4">
-                  <h3 className="text-[13px] font-medium text-white">{item.q}</h3>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{item.a}</p>
+                <div key={item.q} className="py-3">
+                  <h3 className="text-[12px] font-medium text-white">{item.q}</h3>
+                  <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                    {item.a}
+                  </p>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         ))}
       </div>
 
-      <Card className="mt-10 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-medium text-white">Still stuck?</p>
-            <p className="mt-1 text-[12px] text-[color:var(--color-muted)]">
-              Send a message and it lands in the support queue with your account attached.
-            </p>
-          </div>
-          <Link href="/contact" className="text-[13px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
-            Contact support →
-          </Link>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-5">
+        <div>
+          <p className="text-[12.5px] font-medium text-white">Still stuck?</p>
+          <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
+            Send a message and it lands in the support queue with your account attached.
+          </p>
         </div>
-      </Card>
+        <Link href="/contact" className="text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
+          Contact support →
+        </Link>
+      </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <Badge>Version 2.0.0</Badge>
-        <Link href="/changelog" className="text-[11px] text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/changelog" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-white">
           Changelog
         </Link>
-        <Link href="/status" className="text-[11px] text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/status" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-white">
           System status
         </Link>
       </div>

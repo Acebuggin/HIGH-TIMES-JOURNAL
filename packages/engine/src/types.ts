@@ -326,6 +326,7 @@ export type ImportKind = 'executions' | 'trades' | 'unknown';
 
 export type ImportField =
   | 'symbol'
+  | 'account'
   | 'side'
   | 'quantity'
   | 'price'
@@ -342,11 +343,19 @@ export type ImportField =
   | 'stopLoss'
   | 'takeProfit'
   | 'strategy'
+  | 'session'
+  | 'grade'
+  | 'emotion'
+  | 'setupQuality'
+  | 'mistakes'
+  | 'lessons'
   | 'notes'
-  | 'tags';
+  | 'tags'
+  | 'reviewed';
 
 export interface ImportMapping {
   symbol?: string;
+  account?: string;
   side?: string;
   quantity?: string;
   price?: string;
@@ -363,8 +372,15 @@ export interface ImportMapping {
   stopLoss?: string;
   takeProfit?: string;
   strategy?: string;
+  session?: string;
+  grade?: string;
+  emotion?: string;
+  setupQuality?: string;
+  mistakes?: string;
+  lessons?: string;
   notes?: string;
   tags?: string;
+  reviewed?: string;
 }
 
 export interface ImportIssue {
@@ -383,6 +399,8 @@ export interface ImportAnalysis {
   kind: ImportKind;
   formatLabel: string;
   mapping: ImportMapping;
+  /** Distinct values of the mapped account column, in first-seen order. */
+  sourceAccounts?: string[];
 }
 
 export interface ImportOptions {
@@ -392,6 +410,8 @@ export interface ImportOptions {
   strategyId: string | null;
   session: string | null;
   commissionMode: 'from-file' | 'default' | 'none';
+  /** Optional source-account-name → destination-account-id routing. */
+  accountIdsByName?: Record<string, string>;
 }
 
 export interface OpenPosition {
@@ -418,6 +438,8 @@ export interface ImportResult {
   imported: number;
   duplicates: number;
   skipped: number;
+  /** Rows rejected by the service layer for a reason other than duplication. */
+  failed?: number;
   issues: ImportIssue[];
   totals: { netPnl: number; fees: number };
 }

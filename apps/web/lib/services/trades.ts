@@ -14,6 +14,7 @@ import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
 import { findInstrument, ensureInstruments } from '@/lib/services/instruments';
 import { deleteImage } from '@/lib/storage';
+import { csvCell } from '@/lib/csv';
 import { assertAccountOwned } from '@/lib/services/accounts';
 
 export function toTrade(row: typeof trades.$inferSelect): Trade {
@@ -377,10 +378,6 @@ export function tradesToCsv(rows: Trade[], timezone: string): string {
     'reviewed',
     'source',
   ];
-  const escape = (value: unknown): string => {
-    const text = value == null ? '' : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
   const lines = rows.map((t) =>
     [
       t.symbol,
@@ -413,7 +410,7 @@ export function tradesToCsv(rows: Trade[], timezone: string): string {
       t.reviewed ? 'yes' : 'no',
       t.source,
     ]
-      .map(escape)
+      .map(csvCell)
       .join(',')
   );
   return [`# timezone=${timezone}`, header.join(','), ...lines].join('\n');

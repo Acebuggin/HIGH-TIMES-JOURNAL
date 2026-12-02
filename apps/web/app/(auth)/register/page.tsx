@@ -27,8 +27,11 @@ export default async function RegisterPage({
   const message = params.error ? ERRORS[params.error] ?? ERRORS.unexpected : null;
 
   return (
-    <Card className="p-7">
-      <h1 className="text-xl font-semibold tracking-tight text-white">Create your account</h1>
+    <Card className="p-5 sm:p-6">
+      <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
+        14-day trial
+      </p>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Create your account</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Start with 14 days of full access — no card required. After that it is $5/month or $35/year.
       </p>

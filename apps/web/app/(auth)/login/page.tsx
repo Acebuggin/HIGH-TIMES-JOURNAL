@@ -28,8 +28,11 @@ export default async function LoginPage({
   const message = params.error ? ERRORS[params.error] ?? ERRORS.unexpected : null;
 
   return (
-    <Card className="p-7">
-      <h1 className="text-xl font-semibold tracking-tight text-white">Sign in</h1>
+    <Card className="p-5 sm:p-6">
+      <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
+        Member access
+      </p>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Sign in</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Your journal, accounts and screenshots are waiting.
       </p>

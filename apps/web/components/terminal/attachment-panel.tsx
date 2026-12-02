@@ -1,8 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eraser, ImagePlus, Loader2, Maximize2, Pencil, Save, Trash2, Undo2, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eraser,
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  Pencil,
+  Save,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { Button, Select } from '@/components/ui';
 import { bytes, cn } from '@/lib/utils';
 
@@ -87,10 +99,16 @@ export function AttachmentPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const viewerDialogRef = useRef<HTMLDivElement>(null);
+  const viewerCloseRef = useRef<HTMLButtonElement>(null);
+  const viewerTriggerRef = useRef<HTMLElement | null>(null);
+  const viewerTitleId = useId();
   const [category, setCategory] = useState('entry');
   const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [viewer, setViewer] = useState<Attachment | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const viewer = viewerIndex === null ? null : (images[viewerIndex] ?? null);
   const [zoom, setZoom] = useState(1);
   const [annotating, setAnnotating] = useState(false);
   const [brush, setBrush] = useState(BRUSHES[0]!.value);
@@ -164,17 +182,109 @@ export function AttachmentPanel({
   async function remove(id: string) {
     if (readOnly) return;
     setBusy(true);
-    await fetch(`/api/uploads/${id}`, { method: 'DELETE' });
-    setBusy(false);
-    startTransition(() => router.refresh());
+    setError(null);
+    try {
+      const response = await fetch(`/api/uploads/${id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        setError(payload.error ?? 'The screenshot could not be deleted.');
+        return;
+      }
+      startTransition(() => router.refresh());
+    } catch {
+      setError('The screenshot could not be deleted. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function openViewer(image: Attachment) {
-    setViewer(image);
-    setZoom(1);
-    setStrokes([]);
-    setAnnotating(false);
-    setViewerNote(null);
+  const openViewer = useCallback(
+    (image: Attachment) => {
+      const index = images.findIndex((item) => item.id === image.id);
+      if (index < 0) return;
+      viewerTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setViewerIndex(index);
+      setZoom(1);
+      setStrokes([]);
+      setAnnotating(false);
+      setViewerNote(null);
+    },
+    [images]
+  );
+
+  const closeViewer = useCallback(() => {
+    setViewerIndex(null);
+    requestAnimationFrame(() => viewerTriggerRef.current?.focus());
+  }, []);
+
+  const moveViewer = useCallback(
+    (delta: number) => {
+      if (images.length < 2) return;
+      setViewerIndex((index) => {
+        if (index === null) return index;
+        return (index + delta + images.length) % images.length;
+      });
+      setZoom(1);
+      setStrokes([]);
+      setAnnotating(false);
+      setViewerNote(null);
+    },
+    [images.length]
+  );
+
+  useEffect(() => {
+    if (viewerIndex === null) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    viewerCloseRef.current?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeViewer();
+        return;
+      }
+      if (!annotating && event.key === 'ArrowLeft') {
+        event.preventDefault();
+        moveViewer(-1);
+        return;
+      }
+      if (!annotating && event.key === 'ArrowRight') {
+        event.preventDefault();
+        moveViewer(1);
+        return;
+      }
+      if (event.key !== 'Tab' || !viewerDialogRef.current) return;
+      const focusable = Array.from(
+        viewerDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [annotating, closeViewer, moveViewer, viewerIndex]);
+
+  function handlePaste(event: React.ClipboardEvent<HTMLDivElement>) {
+    if (readOnly) return;
+    const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
+    if (files.length === 0) return;
+    event.preventDefault();
+    void upload(files);
   }
 
   function canvasPoint(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -219,7 +329,7 @@ export function AttachmentPanel({
         throw new Error(payload.error ?? 'The annotation could not be saved.');
       }
       startTransition(() => router.refresh());
-      setViewer(null);
+      closeViewer();
     } catch (cause) {
       setViewerNote(cause instanceof Error ? cause.message : 'The annotation could not be saved.');
     } finally {
@@ -228,7 +338,45 @@ export function AttachmentPanel({
   }
 
   return (
-    <div>
+    <div
+      className={cn(
+        'relative rounded-md outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[color:var(--color-blue-400)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-panel)]',
+        dragOver && 'ring-2 ring-[color:var(--color-blue-400)] ring-offset-2 ring-offset-[color:var(--color-panel)]'
+      )}
+      tabIndex={0}
+      role="group"
+      aria-label="Trade screenshots. Drop or paste images here to attach them."
+      onPaste={handlePaste}
+      onDragEnter={(event) => {
+        if (readOnly) return;
+        event.preventDefault();
+        setDragOver(true);
+      }}
+      onDragOver={(event) => {
+        if (readOnly) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        setDragOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragOver(false);
+        if (!readOnly && event.dataTransfer.files.length) void upload(event.dataTransfer.files);
+      }}
+    >
+      {dragOver ? (
+        <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-md border-2 border-dashed border-[color:var(--color-blue-400)] bg-[color:var(--color-canvas)]/90 p-4 text-center">
+          <div>
+            <ImagePlus size={20} className="mx-auto text-[color:var(--color-blue-300)]" />
+            <p className="mt-2 text-[12px] font-medium text-white">Drop charts to attach</p>
+            <p className="mt-0.5 text-[10.5px] text-[color:var(--color-muted)]">They upload to this trade</p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={inputRef}
@@ -252,21 +400,18 @@ export function AttachmentPanel({
           {busy ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
           Add screenshots
         </Button>
-        <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">PNG, JPEG, WebP or AVIF · 8 MB max</span>
+        <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">
+          PNG, JPEG, WebP or AVIF · 8 MB max · drop or paste anywhere
+        </span>
       </div>
 
       {error ? <p className="mt-2 text-[11.5px] text-[color:var(--color-loss)]">{error}</p> : null}
 
       {images.length === 0 ? (
-        <div
-          className="mt-3 rounded-xl border border-dashed border-[color:var(--color-line)] bg-black/20 px-4 py-8 text-center"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (event.dataTransfer.files.length) void upload(event.dataTransfer.files);
-          }}
-        >
-          <p className="text-[12px] text-[color:var(--color-muted)]">Drop a chart here, or use Add screenshots.</p>
+        <div className="mt-3 rounded-md border border-dashed border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-4 py-8 text-center">
+          <p className="text-[12px] text-[color:var(--color-muted)]">
+            Drop a chart here, paste from the clipboard, or use Add screenshots.
+          </p>
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -304,20 +449,57 @@ export function AttachmentPanel({
 
       {viewer ? (
         <div
+          ref={viewerDialogRef}
           className="fixed inset-0 z-[60] flex flex-col bg-black/95"
           role="dialog"
           aria-modal="true"
           aria-label="Screenshot viewer"
-          onClick={() => setViewer(null)}
+          aria-describedby={viewerTitleId}
+          onClick={closeViewer}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <p className="text-[12px] text-white">{viewer.caption || viewer.category}</p>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[color:var(--color-muted)]">{bytes(viewer.byteSize)}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <div className="min-w-0">
+              <p id={viewerTitleId} className="truncate text-[12px] text-white">
+                {viewer.caption || viewer.category}
+              </p>
+              <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">
+                {images.length > 1 ? `${(viewerIndex ?? 0) + 1} of ${images.length} · ` : null}
+                Arrow keys navigate · Escape closes
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="mr-1 hidden text-[10.5px] text-[color:var(--color-muted)] sm:inline">
+                {bytes(viewer.byteSize)}
+              </span>
               <button
                 type="button"
-                onClick={() => setViewer(null)}
-                className="rounded p-1 text-white"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  moveViewer(-1);
+                }}
+                disabled={images.length < 2}
+                className="grid h-8 w-8 place-items-center rounded border border-white/15 text-white disabled:opacity-30 hover:bg-white/10"
+                aria-label="Previous screenshot"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  moveViewer(1);
+                }}
+                disabled={images.length < 2}
+                className="grid h-8 w-8 place-items-center rounded border border-white/15 text-white disabled:opacity-30 hover:bg-white/10"
+                aria-label="Next screenshot"
+              >
+                <ChevronRight size={16} />
+              </button>
+              <button
+                ref={viewerCloseRef}
+                type="button"
+                onClick={closeViewer}
+                className="grid h-8 w-8 place-items-center rounded border border-white/15 text-white hover:bg-white/10"
                 aria-label="Close viewer"
               >
                 <X size={16} />
@@ -325,7 +507,10 @@ export function AttachmentPanel({
             </div>
           </div>
 
-          <div className="flex flex-1 items-center justify-center overflow-auto p-4" onClick={(event) => event.stopPropagation()}>
+          <div
+            className="flex flex-1 items-center justify-center overflow-auto p-4"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="relative inline-block" style={{ transform: `scale(${zoom})` }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

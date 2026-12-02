@@ -56,7 +56,7 @@ export function ImportWizard({
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState<'analyze' | 'commit' | 'template' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ imported: number; duplicates: number } | null>(null);
+  const [result, setResult] = useState<{ imported: number; duplicates: number; failed?: number } | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>(templates);
   const [templateId, setTemplateId] = useState('');
   const [templateName, setTemplateName] = useState('');
@@ -213,7 +213,7 @@ export function ImportWizard({
       });
       const data = (await response.json()) as {
         error?: string;
-        result?: { imported: number; duplicates: number };
+        result?: { imported: number; duplicates: number; failed?: number };
       };
       if (!response.ok || !data.result) {
         setError(data.error ?? 'Import failed.');
@@ -245,7 +245,7 @@ export function ImportWizard({
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {result ? (
         <Notice tone="success" title="Import complete">
-          {result.imported} trade{result.imported === 1 ? '' : 's'} created. {result.duplicates > 0 ? `${result.duplicates} duplicate row(s) skipped.` : 'No duplicates found.'} The batch is listed in import history below and can be reversed.
+          {result.imported} trade{result.imported === 1 ? '' : 's'} created. {result.duplicates > 0 ? `${result.duplicates} duplicate row(s) skipped.` : 'No duplicates found.'}{result.failed ? ` ${result.failed} row(s) failed — see the batch issues in history.` : ''} The batch is listed in import history below and can be reversed.
         </Notice>
       ) : null}
 

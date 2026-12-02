@@ -32,13 +32,13 @@ function objectPath(config: S3Config, key: string): string {
 }
 
 /**
- * AWS Signature Version 4 query-string presigning for GET and PUT.
+ * AWS Signature Version 4 query-string presigning for GET, PUT and DELETE.
  * Used for private object storage (S3, R2, MinIO, Wasabi). No public ACLs and
  * no permanent object URLs: every link is short-lived and signed per request.
  */
 export function presign(
   config: S3Config,
-  method: 'GET' | 'PUT',
+  method: 'GET' | 'PUT' | 'DELETE',
   key: string,
   expiresInSeconds = 300,
   extraHeaders: Record<string, string> = {}

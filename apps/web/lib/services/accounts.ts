@@ -1,9 +1,10 @@
 import 'server-only';
 import { and, eq } from 'drizzle-orm';
-import { tradingAccounts } from '@htt/db/schema';
+import { tradeImages, tradingAccounts, trades } from '@htt/db/schema';
 import type { Account } from '@htt/engine';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
+import { deleteImage } from '@/lib/storage';
 
 export function toAccount(row: typeof tradingAccounts.$inferSelect): Account {
   return {
@@ -94,7 +95,17 @@ export async function saveAccount(userId: string, input: AccountInput): Promise<
 }
 
 export async function deleteAccount(userId: string, id: string): Promise<void> {
-  await getDb()
+  const dbc = getDb();
+  // The account delete cascades trade and image rows. Read the object keys
+  // first so private files are removed after the database commits instead of
+  // being left orphaned in storage.
+  const images = await dbc
+    .select({ storageKey: tradeImages.storageKey })
+    .from(tradeImages)
+    .innerJoin(trades, eq(tradeImages.tradeId, trades.id))
+    .where(and(eq(tradeImages.userId, userId), eq(trades.userId, userId), eq(trades.accountId, id)));
+  await dbc
     .delete(tradingAccounts)
     .where(and(eq(tradingAccounts.userId, userId), eq(tradingAccounts.id, id)));
+  await Promise.all(images.map((image) => deleteImage(image.storageKey)));
 }

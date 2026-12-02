@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Badge, Button, Card, Notice } from '@/components/ui';
+import { Badge, Button, Notice } from '@/components/ui';
+import { PageHeader, Panel } from '@/components/terminal/widgets';
 import {
   getMaintenanceMode,
   listAuditLogs,
@@ -31,10 +32,14 @@ export default async function AdminOpsPage({
 
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold tracking-tight text-white">Operations</h1>
+      <PageHeader
+        title="Operations"
+        description="Runtime health, maintenance state and privileged event history."
+        actions={<Badge tone={health.databaseOk ? 'gain' : 'loss'}>{health.databaseOk ? 'Database ok' : 'Database down'}</Badge>}
+      />
 
       {params.maintenance ? (
-        <div className="mb-4">
+        <div className="mb-3">
           <Notice tone={params.maintenance === 'on' ? 'warn' : 'success'}>
             Maintenance mode is now {params.maintenance === 'on' ? 'enabled' : 'disabled'}.
           </Notice>
@@ -42,108 +47,118 @@ export default async function AdminOpsPage({
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Runtime</h2>
-          <ul className="mt-3 space-y-2 text-[12px]">
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Database</span>
-              <Badge tone={health.databaseOk ? 'gain' : 'loss'}>{health.databaseOk ? 'ok' : 'down'}</Badge>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">DB latency</span>
-              <span className="font-mono text-white">{health.latencyMs} ms</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Uptime</span>
-              <span className="font-mono text-white">{Math.floor(health.uptimeSeconds / 60)}m</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Memory</span>
-              <span className="font-mono text-white">{health.memoryMb} MB</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Version</span>
-              <span className="font-mono text-white">{health.version}</span>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Node</span>
-              <span className="font-mono text-white">{health.nodeVersion}</span>
-            </li>
-          </ul>
-        </Card>
+        <Panel title="Runtime" description="Current process and database.">
+          <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Database</dt>
+              <dd>
+                <Badge tone={health.databaseOk ? 'gain' : 'loss'}>{health.databaseOk ? 'ok' : 'down'}</Badge>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">DB latency</dt>
+              <dd className="font-mono text-white">{health.latencyMs} ms</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Uptime</dt>
+              <dd className="font-mono text-white">{Math.floor(health.uptimeSeconds / 60)}m</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Memory</dt>
+              <dd className="font-mono text-white">{health.memoryMb} MB</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Version</dt>
+              <dd className="font-mono text-white">{health.version}</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Node</dt>
+              <dd className="font-mono text-white">{health.nodeVersion}</dd>
+            </div>
+          </dl>
+        </Panel>
 
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Maintenance mode</h2>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
-            Shows a banner to customers and signals planned work. It does not lock accounts or stop billing.
-          </p>
-          <div className="mt-3">
+        <Panel title="Maintenance mode" description="Customer banner only; does not stop billing.">
+          <div className="flex items-center justify-between">
+            <span className="text-[11.5px] text-[color:var(--color-muted)]">Current state</span>
             <Badge tone={maintenance ? 'warn' : 'gain'}>{maintenance ? 'enabled' : 'disabled'}</Badge>
           </div>
+          <p className="mt-3 text-[11px] leading-relaxed text-[color:var(--color-muted)]">
+            Shows a planned-work banner to customers. It does not lock accounts, revoke sessions or pause
+            subscriptions.
+          </p>
           <form action={toggleMaintenanceAction} className="mt-3">
             <input type="hidden" name="enabled" value={maintenance ? 'false' : 'true'} />
             <Button type="submit" size="sm" variant={maintenance ? 'secondary' : 'danger'}>
               {maintenance ? 'Disable maintenance mode' : 'Enable maintenance mode'}
             </Button>
           </form>
-        </Card>
+        </Panel>
 
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Health checks</h2>
-          <ul className="mt-3 space-y-2 text-[11.5px]">
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">/api/health</span>
-              <a href="/api/health" className="text-[color:var(--color-blue-300)] hover:text-white">
-                open
-              </a>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Export endpoint</span>
-              <a href="/api/export" className="text-[color:var(--color-blue-300)] hover:text-white">
-                open
-              </a>
-            </li>
-            <li className="flex justify-between">
-              <span className="text-[color:var(--color-muted)]">Webhook</span>
-              <span className="font-mono text-[10px] text-[color:var(--color-muted)]">/api/billing/webhook</span>
-            </li>
-          </ul>
+        <Panel title="Health checks" description="Endpoints available to this deployment.">
+          <dl className="divide-y divide-[color:var(--color-line-soft)] text-[11.5px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Application health</dt>
+              <dd>
+                <a href="/api/health" className="text-[color:var(--color-blue-300)] hover:text-white">
+                  /api/health
+                </a>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Billing webhook</dt>
+              <dd className="font-mono text-[10px] text-[color:var(--color-muted)]">/api/billing/webhook</dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="text-[color:var(--color-muted)]">Own journal export</dt>
+              <dd>
+                <a href="/api/export" className="text-[color:var(--color-blue-300)] hover:text-white">
+                  /api/export
+                </a>
+              </dd>
+            </div>
+          </dl>
           <p className="mt-3 text-[10px] leading-relaxed text-[color:var(--color-muted-dim)]">
-            Background jobs and backup status are reported by the deployment tooling, not this page.
+            Background jobs and backup status are reported by deployment tooling. This page does not inspect
+            customer trade content.
           </p>
-        </Card>
+        </Panel>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Security events</h2>
-          <ul className="mt-3 space-y-1.5">
+        <Panel title="Security events" description="Newest authentication and abuse signals.">
+          <ul className="divide-y divide-[color:var(--color-line-soft)]">
             {security.length === 0 ? (
-              <li className="text-[11.5px] text-[color:var(--color-muted-dim)]">No events recorded.</li>
+              <li className="py-5 text-center text-[11.5px] text-[color:var(--color-muted-dim)]">
+                No events recorded.
+              </li>
             ) : (
               security.slice(0, 12).map((event) => (
-                <li key={event.id} className="flex items-start justify-between gap-3 border-b border-white/[0.04] pb-1.5 last:border-0">
+                <li key={event.id} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-[11.5px] text-white">{event.kind}</p>
                     <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
                       {event.detail} · {event.ipAddress || 'ip unknown'}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[10px] text-[color:var(--color-muted-dim)]">{relativeTime(event.createdAt)}</span>
+                  <span className="shrink-0 text-[10px] text-[color:var(--color-muted-dim)]">
+                    {relativeTime(event.createdAt)}
+                  </span>
                 </li>
               ))
             )}
           </ul>
-        </Card>
+        </Panel>
 
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Administrative audit log</h2>
-          <ul className="mt-3 space-y-1.5">
+        <Panel title="Administrative audit log" description="Privileged actions written by the console.">
+          <ul className="divide-y divide-[color:var(--color-line-soft)]">
             {audit.length === 0 ? (
-              <li className="text-[11.5px] text-[color:var(--color-muted-dim)]">No administrative actions yet.</li>
+              <li className="py-5 text-center text-[11.5px] text-[color:var(--color-muted-dim)]">
+                No administrative actions yet.
+              </li>
             ) : (
               audit.slice(0, 12).map((entry) => (
-                <li key={entry.id} className="flex items-start justify-between gap-3 border-b border-white/[0.04] pb-1.5 last:border-0">
+                <li key={entry.id} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-[11.5px] text-white">{entry.action}</p>
                     <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
@@ -157,28 +172,33 @@ export default async function AdminOpsPage({
               ))
             )}
           </ul>
-        </Card>
+        </Panel>
       </div>
 
       <div className="mt-4">
-        <Card className="p-5">
-          <h2 className="text-[13px] font-semibold text-white">Billing events</h2>
-          <ul className="mt-3 space-y-1.5">
+        <Panel title="Billing events" description="Provider events and idempotency results.">
+          <ul className="divide-y divide-[color:var(--color-line-soft)]">
             {billing.length === 0 ? (
-              <li className="text-[11.5px] text-[color:var(--color-muted-dim)]">No provider events received.</li>
+              <li className="py-5 text-center text-[11.5px] text-[color:var(--color-muted-dim)]">
+                No provider events received.
+              </li>
             ) : (
               billing.slice(0, 10).map((event) => (
-                <li key={event.id} className="flex items-center justify-between gap-3 border-b border-white/[0.04] pb-1.5 last:border-0">
+                <li key={event.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="text-[11.5px] text-white">{event.eventType}</span>
                   <span className="flex items-center gap-2">
-                    <Badge tone={event.result === 'duplicate_ignored' ? 'neutral' : 'info'}>{event.result ?? 'pending'}</Badge>
-                    <span className="text-[10px] text-[color:var(--color-muted-dim)]">{relativeTime(event.createdAt)}</span>
+                    <Badge tone={event.result === 'duplicate_ignored' ? 'neutral' : 'info'}>
+                      {event.result ?? 'pending'}
+                    </Badge>
+                    <span className="text-[10px] text-[color:var(--color-muted-dim)]">
+                      {relativeTime(event.createdAt)}
+                    </span>
                   </span>
                 </li>
               ))
             )}
           </ul>
-        </Card>
+        </Panel>
       </div>
     </div>
   );

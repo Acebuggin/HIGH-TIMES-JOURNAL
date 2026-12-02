@@ -2,10 +2,37 @@
 
 All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
-## [Unreleased] — 2026-11-30
+## [Unreleased] — 2026-12-02
+
+### Changed
+
+- The public site, customer terminal, authentication screens and owner console now use
+  the OBSIDIAN visual system: flat near-black surfaces, a restrained border palette,
+  original HTT monogram, data-dense tables, readable 11–14px labels and a focus-visible,
+  reduced-motion-safe interaction layer. The old colour aliases remain so every route
+  inherits the palette without missing states.
+- The authenticated shell is now a 52px icon rail plus a 232px collapsible contextual
+  sidebar. The mobile navigation uses a real accessible drawer with route-aware labels;
+  the owner console has its own compact rail.
+- The Command Center, calendar, ledger, trade detail, accounts, analytics, playbook,
+  review room, vault, import centre, backtest journal, notebook, settings, billing,
+  sessions, auth and admin surfaces were rebuilt on the shared primitives.
+- `/demo` returns as an isolated, `noindex`, client-only synthetic preview with working
+  filtering, calendar selection and trade inspection. It cannot read customer data or
+  reach customer APIs, and it is labelled as synthetic throughout.
 
 ### Added
 
+- OBSIDIAN visual-QA captures for desktop and mobile routes and the owner console in
+  `docs/media/obsidian/`, generated with synthetic development data.
+- A Windows launcher at `Launch High Times Tradings.bat` outside the repository: it
+  checks Node/npm, installs only when needed, applies the local migration only without
+  `DATABASE_URL`, detects port conflicts and opens the app after the health check.
+- Guided migration from the discontinued desktop journal at `/import/legacy`. It
+  recognises the real 27-column export, reads the file locally until the customer
+  consents to preview it, preserves session, grade, emotion, setup quality, mistakes,
+  lessons and reviewed state, routes each legacy account to a selected owned account,
+  reports duplicates before writing, and reverses the committed batch on request.
 - Screenshot annotations: a freehand pen in four colours over the fullscreen viewer,
   with undo and clear. The marked-up image is composited in the browser and saved as a
   new private attachment; the original is untouched.
@@ -27,9 +54,10 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Added (earlier in this release)
 
-- Complete customer data export as a single JSON archive covering profile,
+- Customer data export as a single JSON archive covering profile,
   subscription, accounts, instruments, strategies, trades, reviews, notebook, import
   batches, screenshot metadata and support messages, alongside the existing trades CSV.
+  Screenshot binaries remain private objects and are not packed into the archive.
 - Cross-tenant export tests proving another customer's records never appear and
   credentials are never serialized.
 - Financing, swap and funding are now first-class trade costs: entered manually,
@@ -38,6 +66,21 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Fixed
 
+- Account and trade deletion now require a deliberate second confirmation instead of
+  running from a single click or icon. Deleting an account removes its private image
+  objects before the database cascade, including presigned S3 deletes, so image rows and
+  stored files do not diverge.
+- A collapsed contextual sidebar is `inert` rather than merely zero-width, so its links
+  leave the keyboard tab order. The mobile navigation drawer now traps focus, closes on
+  Escape and restores focus to its trigger.
+- The synthetic demo derives each trade's P&L from the displayed entry, exit, direction,
+  quantity and contract value, eliminating internally impossible wins and losses. All
+  demo metrics are recalculated from those consistent rows.
+- Financing, swap and funding now accept signed amounts everywhere: positive values are
+  charges that reduce net P&L, negative values are credits that increase it. The trade
+  form, shared validation, import-commit schema and completed-trade CSV parser preserve
+  the sign instead of rejecting or clamping credits. Engine, form and browser tests
+  assert both directions; fees remain non-negative charges.
 - The screenshot upload and delete API routes were excluded from Git by an overly broad
   `uploads/` ignore rule. They existed locally but not in CI, causing the Linux-only 500.
   The rule now targets `.data/uploads` and both routes are tracked.
@@ -48,6 +91,18 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Security
 
+- CSV exports neutralise spreadsheet formula prefixes on user-controlled text. Values
+  beginning with `=`, `+`, `-`, `@` or whitespace before one of those characters are
+  prefixed as literal text, while numeric charges and credits keep their signs.
+- Login and authentication redirects now reject protocol-relative and backslash paths
+  through `safeRedirectPath`, closing an open-redirect primitive.
+- Billing success and cancellation redirects are built from `APP_ORIGIN` instead of the
+  request Host header, and mutating APIs assert same origin on top of SameSite cookies.
+- The public `/api/health` response no longer discloses version, database driver,
+  latency, uptime or raw error messages. Authenticated admin operations retain detail.
+- Account closure copy now states that records are retained under the documented policy
+  and that closure is not immediate backup erasure; the UI no longer promises deletion
+  that the soft-delete action does not perform.
 - Row-level security is enabled for `import_mapping_templates` with a tenant policy, in
   addition to the `user_id` predicate in every service query.
 - Support replies and status changes are owner-only, require the admin role and MFA, and

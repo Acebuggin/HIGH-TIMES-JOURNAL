@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CreditCard, ExternalLink } from 'lucide-react';
-import { Badge, Button, ButtonLink, Card, Notice } from '@/components/ui';
+import { Badge, Button, ButtonLink, Notice } from '@/components/ui';
 import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
@@ -40,8 +40,36 @@ export default async function BillingPage({
   const isTrial = subscription?.provider === 'trial';
   const trialActive = isTrial && entitlement.active;
 
+  const event = params.activated
+    ? { tone: 'success' as const, title: 'Membership active', body: 'Test subscription activated. Full access is enabled.' }
+    : params.canceled
+      ? {
+          tone: 'info' as const,
+          title: 'Cancellation scheduled',
+          body: 'You keep full access until the end of the paid period.',
+        }
+      : params.resumed
+        ? { tone: 'success' as const, title: 'Renewal restored', body: 'Automatic renewal is active again.' }
+        : params.expired
+          ? {
+              tone: 'warn' as const,
+              title: 'Test membership expired',
+              body: 'The paid period is now in the past. The journal is read-only until you choose a plan.',
+            }
+          : params.error === 'billing'
+            ? {
+                tone: 'warn' as const,
+                title: 'Billing unavailable',
+                body: 'Billing is not configured on this deployment yet.',
+              }
+            : params.readonly
+              ? { tone: 'warn' as const, title: 'Membership required', body: 'That action needs an active membership.' }
+              : null;
+
+  const currentPeriodLabel = isTrial ? 'Trial ends' : 'Renews';
+
   return (
-    <div>
+    <div className="mx-auto max-w-[1080px]">
       <PageHeader
         title="Billing"
         description="One membership, every feature, both plans. Cancel any time without losing your records."
@@ -56,49 +84,75 @@ export default async function BillingPage({
         }
       />
 
-      {params.activated ? <div className="mb-4"><Notice tone="success" title="Membership active">Test subscription activated. Full access is enabled.</Notice></div> : null}
-      {params.canceled ? <div className="mb-4"><Notice tone="info" title="Cancellation scheduled">You keep full access until the end of the paid period.</Notice></div> : null}
-      {params.resumed ? <div className="mb-4"><Notice tone="success">Automatic renewal restored.</Notice></div> : null}
-      {params.expired ? <div className="mb-4"><Notice tone="warn" title="Test membership expired">The paid period is now in the past. The journal is read-only until you choose a plan.</Notice></div> : null}
-      {params.error === 'billing' ? <div className="mb-4"><Notice tone="warn">Billing is not configured on this deployment yet.</Notice></div> : null}
-      {params.readonly ? <div className="mb-4"><Notice tone="warn">That action needs an active membership.</Notice></div> : null}
-      {trialActive ? (
+      <div className="surface mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[color:var(--color-line)] bg-[color:var(--color-canvas)]">
+            <CreditCard size={15} className="text-[color:var(--color-blue-300)]" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[12.5px] font-medium text-white">
+                {trialActive
+                  ? '14-day free trial'
+                  : plan
+                    ? `${plan.priceLabel} / ${plan.interval}`
+                    : isTrial
+                      ? 'Free trial ended'
+                      : 'No membership'}
+              </p>
+              <Badge tone={entitlement.active ? 'gain' : 'warn'}>{entitlement.state}</Badge>
+              {subscription?.provider ? <Badge>{subscription.provider}</Badge> : null}
+            </div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{entitlement.summary}</p>
+            {trialActive ? (
+              <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--color-muted)]">
+                No card is on file. Your trial ends{' '}
+                {entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : 'soon'}. Choose a
+                plan to keep full access — nothing is charged until you do.
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="text-left sm:text-right">
+          <p className="text-[9.5px] uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">
+            {currentPeriodLabel}
+          </p>
+          <p className="mt-0.5 font-mono text-[12px] text-white">
+            {entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'}
+          </p>
+        </div>
+      </div>
+
+      {event ? (
         <div className="mb-4">
-          <Notice tone="info" title="14-day free trial">
-            No card is on file. Your trial ends{' '}
-            {entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : 'soon'}. Choose a
-            plan to keep full access — nothing is charged until you do.
+          <Notice tone={event.tone} title={event.title}>
+            {event.body}
           </Notice>
         </div>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <div className="space-y-4">
-          <Card className="p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-muted-dim)]">Current plan</p>
-                <p className="mt-1 text-2xl font-semibold text-white">
-                  {trialActive ? '14-day free trial' : plan ? `${plan.priceLabel} / ${plan.interval}` : isTrial ? 'Free trial ended' : 'No membership'}
-                </p>
-                <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">{entitlement.summary}</p>
-              </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <Badge tone={entitlement.active ? 'gain' : 'warn'}>{entitlement.state}</Badge>
-                {subscription?.provider ? <Badge>{subscription.provider}</Badge> : null}
-              </div>
-            </div>
-
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-4">
+          <Panel
+            title="Current plan"
+            description="Server-verified entitlement state."
+            actions={
+              <Badge tone={entitlement.active ? 'gain' : 'warn'}>
+                {entitlement.active ? 'Full access' : 'Read-only'}
+              </Badge>
+            }
+          >
+            <dl className="divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)] text-[12px]">
               {[
+                ['Plan', trialActive ? '14-day free trial' : plan ? plan.name : isTrial ? 'Trial ended' : 'None'],
                 ['Status', subscription?.status ?? 'none'],
-                [isTrial ? 'Trial ends' : 'Renews', entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'],
-                ['Cancel at period end', entitlement.cancelAtPeriodEnd ? 'yes' : 'no'],
+                [currentPeriodLabel, entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'],
+                ['Cancel at period end', entitlement.cancelAtPeriodEnd ? 'Yes' : 'No'],
                 ['Last invoice', subscription?.lastInvoiceStatus ?? '—'],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-[color:var(--color-line-soft)] bg-black/20 px-2.5 py-2">
-                  <dt className="text-[9px] uppercase tracking-wider text-[color:var(--color-muted-dim)]">{label}</dt>
-                  <dd className="mt-0.5 font-mono text-white">{value}</dd>
+                <div key={label} className="grid gap-1 py-2.5 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
+                  <dt className="text-[11.5px] text-[color:var(--color-muted)]">{label}</dt>
+                  <dd className="font-mono text-[12px] text-white sm:text-right">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -131,7 +185,7 @@ export default async function BillingPage({
                 </form>
               ) : null}
             </div>
-          </Card>
+          </Panel>
 
           {canTestCheckout ? (
             <Panel title="Test-mode billing" description="No card is collected and no payment is processed.">
@@ -176,10 +230,10 @@ export default async function BillingPage({
         </div>
 
         <div className="space-y-4">
-          <Panel title="What your membership includes" description="Identical in both plans.">
-            <ul className="space-y-1.5">
+          <Panel title="Every plan includes" description="Identical in both plans.">
+            <ul className="divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
               {MEMBERSHIP_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-start gap-2 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+                <li key={feature} className="flex items-start gap-2 py-2 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                   <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[color:var(--color-gain)]" />
                   {feature}
                 </li>
@@ -187,17 +241,18 @@ export default async function BillingPage({
             </ul>
           </Panel>
 
-          <Card className="p-5">
-            <CreditCard size={16} className="text-[color:var(--color-blue-400)]" />
-            <h2 className="mt-2 text-[13px] font-semibold text-white">After cancellation</h2>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
+          <Panel title="After cancellation" description="Nothing is deleted.">
+            <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               Access continues until the paid period ends. Then the journal becomes read-only: everything stays
-              visible and exportable, but new trades and uploads are paused. Nothing is deleted.
+              visible and exportable, but new trades and uploads are paused.
             </p>
-            <Link href="/legal/subscription-policy" className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
+            <Link
+              href="/legal/subscription-policy"
+              className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+            >
               Subscription policy →
             </Link>
-          </Card>
+          </Panel>
         </div>
       </div>
     </div>

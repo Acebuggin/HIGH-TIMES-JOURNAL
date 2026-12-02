@@ -33,6 +33,11 @@ export async function commitImport(
   }
 ): Promise<ImportResult> {
   await db();
+  // A migration can route different source accounts to different destinations.
+  // Validate every distinct destination before the batch row is created.
+  for (const accountId of new Set(input.trades.map((trade) => trade.accountId))) {
+    await assertAccountOwned(userId, accountId);
+  }
   await assertAccountOwned(userId, input.accountId);
   const dbc = getDb();
 
@@ -57,8 +62,10 @@ export async function commitImport(
 
   let imported = 0;
   let duplicates = 0;
+  let failed = 0;
   let netPnl = 0;
   let fees = 0;
+  const issues = [...input.issues];
 
   for (const trade of input.trades) {
     try {
@@ -66,13 +73,29 @@ export async function commitImport(
         source: 'import',
         importBatchId: batchId,
       });
+      // createTrade returns the existing row when the dedupe key is already
+      // present. It belongs to the earlier batch, so this row is a duplicate,
+      // not a new import.
+      if (saved.importBatchId !== batchId) {
+        duplicates += 1;
+        continue;
+      }
       imported += 1;
       netPnl = roundMoney(netPnl + (saved.pnlOverride ?? saved.netPnl));
       fees = roundMoney(fees + saved.fees);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      if (message.toLowerCase().includes('duplicate') || message.includes('dedupe')) duplicates += 1;
-      else duplicates += 1;
+      if (message.toLowerCase().includes('duplicate') || message.includes('dedupe')) {
+        duplicates += 1;
+      } else {
+        failed += 1;
+        issues.push({
+          file: input.filename,
+          row: 0,
+          message: `${trade.symbol} ${trade.direction} ${trade.quantity}: ${message}`,
+          severity: 'error',
+        });
+      }
     }
   }
 
@@ -88,8 +111,9 @@ export async function commitImport(
     batchId,
     imported,
     duplicates,
+    failed,
     skipped: input.skipped,
-    issues: input.issues as ImportResult['issues'],
+    issues: issues as ImportResult['issues'],
     totals: { netPnl, fees },
   };
 }

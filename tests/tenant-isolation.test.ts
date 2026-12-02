@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 /**
@@ -11,6 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
  */
 
 process.env.PGLITE_DATA_DIR = path.join(tmpdir(), `htt-tenant-test-${randomUUID()}`);
+const uploadRoot = path.join(tmpdir(), `htt-tenant-uploads-${randomUUID()}`);
+process.env.UPLOAD_DIR = uploadRoot;
 process.env.NODE_ENV = 'test';
 
 let dbModule: typeof import('@htt/db');
@@ -116,6 +119,23 @@ describe('tenant isolation', () => {
     ).rejects.toThrow(/not found/i);
   });
 
+  it('cannot read, edit or delete another customer’s screenshot', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    const image = await images.addTradeImage(userA, png, { tradeId: tradeA, caption: 'Customer A chart' });
+    expect(image.url).toMatch(/\/api\/files\/.+\?exp=.+&sig=/);
+
+    expect((await images.listTradeImages(userB, tradeB)).some((item) => item.id === image.id)).toBe(false);
+    await expect(images.updateImage(userB, image.id, { caption: 'hijacked caption' })).rejects.toThrow(/not found/i);
+    await images.removeImage(userB, image.id);
+
+    const stillOwned = await images.listTradeImages(userA, tradeA);
+    expect(stillOwned.find((item) => item.id === image.id)?.caption).toBe('Customer A chart');
+    await images.removeImage(userA, image.id);
+  });
+
   it('cannot delete another customer’s trade', async () => {
     await trades.deleteTrade(userA, tradeB);
     const stillThere = await trades.getTrade(userB, tradeB);
@@ -167,5 +187,38 @@ describe('tenant isolation', () => {
       fees: 4.2,
     });
     expect(duplicate.id).not.toBe(tradeA);
+  });
+
+  it('deleting an account cascades its trades and removes stored screenshots', async () => {
+    const account = await accounts.saveAccount(userA, { name: 'Disposable account' });
+    const trade = await trades.createTrade(userA, {
+      accountId: account.id,
+      symbol: 'NQ',
+      direction: 'long',
+      quantity: 1,
+      entryPrice: 18000,
+      exitPrice: 18010,
+      entryTime: '2026-03-04T14:30:00.000Z',
+      exitTime: '2026-03-04T15:00:00.000Z',
+    });
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    );
+    await images.addTradeImage(userA, png, { tradeId: trade.id, caption: 'Disposable chart' });
+    const [stored] = await dbModule
+      .getDb()
+      .select({ key: dbModule.schema.tradeImages.storageKey })
+      .from(dbModule.schema.tradeImages)
+      .where(eq(dbModule.schema.tradeImages.tradeId, trade.id));
+    expect(stored?.key).toBeTruthy();
+    const file = path.join(uploadRoot, stored!.key);
+    expect(existsSync(file)).toBe(true);
+
+    await accounts.deleteAccount(userA, account.id);
+
+    expect(await trades.getTrade(userA, trade.id)).toBeNull();
+    expect(await images.listTradeImages(userA, trade.id)).toEqual([]);
+    expect(existsSync(file)).toBe(false);
   });
 });

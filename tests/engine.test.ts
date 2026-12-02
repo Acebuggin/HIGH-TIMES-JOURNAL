@@ -61,6 +61,23 @@ describe('futures calculation', () => {
     expect(result.netPnl).toBe(192);
   });
 
+  it('treats signed financing, swap and funding as credits or charges', () => {
+    const base = trade({ symbol: 'NQ', entryPrice: 18000, exitPrice: 18010, fees: 4.2 });
+    const credit = computeTradeMetrics(
+      { ...base, financing: -10, swap: -2, funding: -0.5 },
+      instrument('NQ')
+    );
+    const charge = computeTradeMetrics({ ...base, financing: 10, swap: 2, funding: 0.5 }, instrument('NQ'));
+    const withoutAdjustments = computeTradeMetrics(base, instrument('NQ'));
+
+    expect(withoutAdjustments.netPnl).toBe(195.8);
+    // Positive values are charges; negative values are credits.
+    expect(charge.netPnl).toBe(183.3);
+    expect(credit.netPnl).toBe(208.3);
+    expect(credit.netPnl).toBeGreaterThan(withoutAdjustments.netPnl);
+    expect(charge.netPnl).toBeLessThan(withoutAdjustments.netPnl);
+  });
+
   it('never applies full-size multipliers to micro contracts', () => {
     const result = computeTradeMetrics(
       trade({ symbol: 'MNQ', entryPrice: 18000, exitPrice: 18010, quantity: 2 }),

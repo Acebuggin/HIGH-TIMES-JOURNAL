@@ -1,26 +1,24 @@
 import Link from 'next/link';
+import { BrandLink } from '@/components/brand';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#04060b]">
-      <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-70" aria-hidden />
-      <header className="relative z-10 flex items-center justify-between px-6 py-5">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[color:var(--color-blue-500)] text-[13px] font-bold text-white">
-            HT
-          </span>
-          <span className="text-[12px] font-semibold tracking-[0.16em] text-white">HIGH TIMES</span>
-        </Link>
-        <Link href="/" className="text-[12px] text-[color:var(--color-muted)] hover:text-white">
+    <div className="flex min-h-screen flex-col bg-[color:var(--color-canvas)]">
+      <header className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] px-5">
+        <BrandLink />
+        <Link
+          href="/"
+          className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-white"
+        >
           Back to site
         </Link>
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-10">
-        <div className="w-full max-w-md">{children}</div>
+      <main id="main-content" className="flex flex-1 items-center justify-center px-5 py-10">
+        <div className="w-full max-w-[400px]">{children}</div>
       </main>
 
-      <footer className="relative z-10 px-6 py-6 text-center text-[11px] text-[color:var(--color-muted-dim)]">
+      <footer className="px-6 py-5 text-center text-[10.5px] text-[color:var(--color-muted-dim)]">
         Trading involves substantial risk. HIGH TIMES TRADINGS is a journal, not financial advice.
       </footer>
     </div>

@@ -61,12 +61,20 @@ export default async function ImportGuidePage() {
                 </li>
               ))}
             </ol>
-            <Link
-              href="/import"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-[12px] text-white hover:bg-white/[0.05]"
-            >
-              Start an import <ArrowRight size={13} />
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href="/import"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-[12px] text-white hover:bg-white/[0.05]"
+              >
+                Start an import <ArrowRight size={13} />
+              </Link>
+              <Link
+                href="/import/legacy"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-blue-500)]/30 bg-[color:var(--color-blue-500)]/[0.06] px-3 py-2 text-[12px] text-white hover:bg-[color:var(--color-blue-500)]/[0.12]"
+              >
+                Migrating the old desktop journal <ArrowRight size={13} />
+              </Link>
+            </div>
           </Panel>
 
           <Panel title="Where platforms usually keep the export" description="Menu names vary by version; these are the usual areas.">

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { tradeImages, trades, users } from '@htt/db/schema';
 import type { ImageCategory, TradeImage } from '@htt/engine';
 import { getDb } from '@/lib/db';
@@ -120,7 +120,7 @@ export async function listAllImages(userId: string, limit = 240): Promise<TradeI
     .select()
     .from(tradeImages)
     .where(eq(tradeImages.userId, userId))
-    .orderBy(tradeImages.createdAt)
+    .orderBy(desc(tradeImages.createdAt))
     .limit(limit);
   return rows.map(toImage);
 }

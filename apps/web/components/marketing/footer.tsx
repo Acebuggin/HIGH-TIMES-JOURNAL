@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BrandWordmark } from '@/components/brand';
 
 const COLUMNS = [
   {
@@ -32,34 +33,30 @@ const COLUMNS = [
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-white/[0.06] bg-[#04060b]">
-      <div className="mx-auto max-w-6xl px-5 py-14">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+    <footer className="border-t border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)]">
+      <div className="mx-auto max-w-[1200px] px-5 py-10">
+        <div className="grid gap-8 md:grid-cols-[1.35fr_repeat(3,1fr)]">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[color:var(--color-blue-500)] text-[13px] font-bold text-white">
-                HT
-              </span>
-              <span className="text-[13px] font-semibold tracking-[0.16em] text-white">HIGH TIMES</span>
-            </div>
-            <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-[color:var(--color-muted)]">
-              The #1 trading journal for every market. Simple, private and accurate.
+            <BrandWordmark compact />
+            <p className="mt-4 max-w-xs text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">
+              One cloud journal for every market. Instrument-aware P&amp;L, private screenshots and analytics
+              that state their sample size.
             </p>
-            <p className="mt-4 text-[11px] text-[color:var(--color-muted-dim)]">
+            <p className="mt-3 max-w-xs text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
               Trading involves substantial risk. Nothing here is financial advice or a performance claim.
             </p>
           </div>
           {COLUMNS.map((column) => (
             <div key={column.title}>
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/70">
+              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-white/75">
                 {column.title}
               </p>
-              <ul className="space-y-2">
+              <ul className="space-y-1.5">
                 {column.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-[13px] text-[color:var(--color-muted)] transition-colors hover:text-white"
+                      className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-white"
                     >
                       {link.label}
                     </Link>
@@ -70,9 +67,9 @@ export function MarketingFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/[0.06] pt-6 text-[11px] text-[color:var(--color-muted-dim)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col gap-2 border-t border-[color:var(--color-line-soft)] pt-5 text-[10.5px] text-[color:var(--color-muted-dim)] sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} HIGH TIMES TRADINGS. All rights reserved.</p>
-          <p>Built for futures, forex, CFDs, equities, options and crypto.</p>
+          <p>Futures · Forex · CFDs · Equities · Options · Crypto</p>
         </div>
       </div>
     </footer>

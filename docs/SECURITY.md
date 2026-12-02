@@ -17,10 +17,13 @@ application — Stripe Checkout and the billing portal handle them.
 | Login abuse | Database-backed rate limits per IP and per email on login, registration, password reset and contact form |
 | Password reset | Single-use token, hashed at rest, one-hour expiry, all other tokens invalidated |
 | Email verification | Single-use token, 24-hour expiry; re-sending from Settings is limited to 3 per hour and invalidates earlier unused verify tokens |
-| CSRF | SameSite cookies plus Next.js server-action origin validation; destructive operations are POST-only server actions |
+| CSRF | SameSite cookies plus Next.js server-action origin validation; destructive operations are POST-only server actions and require an explicit second confirmation in the UI |
+| CSV export | User-controlled text cells are prefixed when they begin with a spreadsheet formula marker (`=`, `+`, `-`, `@`, or whitespace before one), preventing formula injection. Numeric values keep their signs. Covered by `tests/csv.test.ts` |
 | Authorisation | Session check in layouts, `requireWriteAccess()` in every mutation, `role === 'admin'` on the admin area |
-| Tenancy | `user_id` predicate on every query; RLS policies as a second layer, including `import_mapping_templates` added with its own policy in `0006`; automated cross-tenant tests for trades, accounts, attachments, exports, support replies and saved mappings |
+| Tenancy | `user_id` predicate on every query; RLS policies as a second layer, including `import_mapping_templates` added with its own policy in `0006`; automated cross-tenant tests for trades, accounts, attachments, exports, support replies, saved mappings and legacy migration routing |
+| Legacy migration | The selected CSV is read in the browser until the customer ticks explicit consent and presses Preview. Every mapped destination account is ownership-checked before preview and again before commit, and rollback deletes only the signed-in customer's rows for that batch id |
 | Uploads | Magic-byte type detection (client MIME ignored), 8 MB cap, per-user storage allowance, generated keys, no executable extensions, stored outside the web root |
+| Deletion | Trade and account deletion are owner-scoped, require a second confirmation, clean private image objects for both local and S3 storage, and cascade only after the object keys are known |
 | Attachment reads | HMAC-signed URL with 5-minute expiry **and** session-owner check; administrators have no bypass and permanent public URLs do not exist. Annotations are rendered in the browser and uploaded as a new image through the same magic-byte, size, allowance and ownership checks; the original is never overwritten |
 | Secrets | Environment variables only; no secret in the repository; `.env` ignored; production refuses to start billing without a webhook secret |
 | Stripe | Signature verification with timestamp tolerance and constant-time compare; event id is recorded before processing, processed events are deduplicated, and an event whose application failed remains retryable instead of being silently lost. Integration tests push synthetically signed events through the real route and database for checkout, renewal, cancellation, failed payment, refund and duplicate delivery |
@@ -56,7 +59,7 @@ application — Stripe Checkout and the billing portal handle them.
 - [ ] Admin MFA enrolled and recovery codes stored offline before the console is used.
 - [ ] `npm audit --omit=dev` reviewed.
 - [ ] Logs do not contain tokens, passwords or full request bodies.
-- [ ] Account deletion and export verified on the deployed origin.
+- [ ] Account closure, image cleanup and export verified on the deployed origin.
 
 ## Incident response
 

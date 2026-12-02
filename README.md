@@ -46,6 +46,14 @@ tests/              Unit, financial, security and tenant-isolation tests
 docs/               Requirements, architecture, deployment, security, release
 ```
 
+## Windows launcher
+
+A local-development launcher is kept outside the project folder at
+`Launch High Times Tradings.bat`. It validates Node/npm, installs from the lockfile when
+needed, applies the local migration only when no `DATABASE_URL` is configured, waits for
+the health endpoint, then opens `http://127.0.0.1:3100`. Keep the launcher next to the
+`HIGH TIMES TRADINGS JOURNAL` folder.
+
 ## Run it locally
 
 Requirements: Node 20.9+ (22 LTS recommended) and npm 10+.
@@ -76,10 +84,12 @@ persisted in `.data/pg`. The same migrations run against a server PostgreSQL whe
 
 ```bash
 npm run typecheck   # tsc across the web app and packages
-npm test            # 59 tests: financial maths, analytics, security, tenant isolation
+npm test            # 126 tests: financial maths, analytics, security, tenant isolation
 npm run build       # production build of all routes
 
-# browser acceptance (uses installed Chrome; 13 tests)
+# browser acceptance (uses installed Chrome; 23 tests)
+# Start the development server with RATE_LIMIT_DISABLED=1 first for the repeated logins.
+# That switch is ignored in production.
 PLAYWRIGHT_CHANNEL=chrome npx playwright test
 ```
 

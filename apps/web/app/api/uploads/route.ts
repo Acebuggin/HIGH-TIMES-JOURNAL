@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
+import { isSameOriginRequest } from '@/lib/http-security';
 import { requireWriteAccess } from '@/lib/entitlement';
 import { addTradeImage } from '@/lib/services/images';
 import { MAX_IMAGE_BYTES } from '@/lib/storage';
@@ -10,6 +11,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: 'Cross-origin request rejected.' }, { status: 403 });
+  }
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });

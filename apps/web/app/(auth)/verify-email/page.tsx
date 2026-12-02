@@ -13,8 +13,11 @@ export default async function VerifyEmailPage({
   const params = await searchParams;
 
   return (
-    <Card className="p-7">
-      <h1 className="text-xl font-semibold tracking-tight text-white">Verify your email</h1>
+    <Card className="p-5 sm:p-6">
+      <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
+        Account security
+      </p>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Verify your email</h1>
 
       {params.error ? (
         <div className="mt-4">

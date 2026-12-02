@@ -5,10 +5,11 @@ import { trades } from '@htt/db/schema';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth/session';
+import { isSameOriginRequest } from '@/lib/http-security';
 import { requireWriteAccess } from '@/lib/entitlement';
 import { listInstruments } from '@/lib/services/instruments';
 import { assertAccountOwned } from '@/lib/services/accounts';
-import { analyzeCsv, buildImportPreview, emptyPreview } from '@htt/import';
+import { analyzeCsv, buildImportPreview, emptyPreview, parseCsv } from '@htt/import';
 import type { ImportMapping, ImportOptions } from '@htt/engine';
 import { rateLimit } from '@/lib/rate-limit';
 
@@ -22,6 +23,8 @@ const bodySchema = z.object({
     .max(10),
   accountId: z.string().uuid(),
   commissionMode: z.enum(['from-file', 'default', 'none']).default('from-file'),
+  /** Legacy account name → destination account id. */
+  accountMapping: z.record(z.string().max(120), z.string().uuid()).optional(),
   mappings: z
     .array(
       z.object({
@@ -34,6 +37,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: 'Cross-origin request rejected.' }, { status: 403 });
+  }
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   try {
@@ -50,7 +56,10 @@ export async function POST(request: Request) {
 
   await db();
   try {
-    await assertAccountOwned(user.id, parsed.data.accountId);
+    const destinationIds = new Set([parsed.data.accountId, ...Object.values(parsed.data.accountMapping ?? {})]);
+    for (const accountId of destinationIds) {
+      await assertAccountOwned(user.id, accountId);
+    }
   } catch {
     return NextResponse.json({ error: 'Trading account not found.' }, { status: 404 });
   }
@@ -72,6 +81,18 @@ export async function POST(request: Request) {
     .where(eq(trades.userId, user.id));
   const existingKeys = new Set(existing.map((row) => row.key));
 
+  const sourceAccounts = new Set<string>();
+  for (let index = 0; index < parsed.data.files.length; index++) {
+    const accountHeader = effective[index]?.mapping.account;
+    if (!accountHeader) continue;
+    const parsedFile = parseCsv(parsed.data.files[index]!.text);
+    for (const row of parsedFile.rows) {
+      const name = String(row[accountHeader] ?? '').trim();
+      if (name) sourceAccounts.add(name.slice(0, 120));
+      if (sourceAccounts.size >= 50) break;
+    }
+  }
+
   const options: ImportOptions = {
     accountId: parsed.data.accountId,
     timezone: user.timezone,
@@ -79,6 +100,7 @@ export async function POST(request: Request) {
     strategyId: null,
     session: null,
     commissionMode: parsed.data.commissionMode,
+    accountIdsByName: parsed.data.accountMapping,
   };
 
   let preview;
@@ -95,6 +117,7 @@ export async function POST(request: Request) {
       mapping: effective[index]!.mapping,
     })),
     preview,
+    sourceAccounts: [...sourceAccounts],
     instrumentCount: instruments.length,
   });
 }
