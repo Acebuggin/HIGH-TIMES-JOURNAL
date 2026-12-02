@@ -5,6 +5,10 @@ Last updated: 2026-12-02.
 Starting commit: `8c95d455673ddc7a04d8fbcb4c388b5320ccc75b` (`main`, matching
 `origin/main` when this phase started).
 
+Code checkpoint: `4f20255a329725c3a019c0a22dca3aae444bc0cc`. The branch was pushed
+without force and `origin/main` was verified at the same SHA. Documentation changes made
+after that push are recorded in a follow-up documentation commit.
+
 This checkpoint redesigns the existing cloud product rather than rebuilding it. The
 proprietary reference recording, its timeline stills and the private design-analysis
 folder remain outside Git. Only new HTT screenshots generated from synthetic demo data
@@ -22,7 +26,7 @@ are retained under `docs/media/obsidian/`.
 | 06 | Commercial flows and security | Visual pass complete; open redirect, host-header origin trust, mutating-route same-origin checks and public health disclosure hardened |
 | 07 | VDS, storage and backups | Not deployed. No VDS credentials, DNS authority or provider secrets were supplied |
 | 08 | Visual QA and regression | Desktop and mobile route captures generated and inspected; full suites run from this checkpoint |
-| 09 | Independent audit and morning report | Pending the final independent review and remote push verification |
+| 09 | Independent audit and morning report | Complete for this checkpoint: independent audit run, its top gaps fixed, tests and build rerun, code pushed and remote SHA verified. Deployment remains blocked under queue 07 |
 
 ## Actual orchestration
 
