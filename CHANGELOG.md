@@ -23,6 +23,11 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Added
 
+- Private Vault gallery controls: the owner can edit a screenshot caption in the
+  full-size viewer and move screenshots earlier or later within their trade. Both use
+  the existing owner-scoped `PATCH /api/uploads/[id]`; read-only accounts keep the
+  gallery visible but lose every edit and reorder control, and the route rejects their
+  writes.
 - Ledger workspace: free-text search across the symbol, notes, lessons, session, grade,
   tags and mistakes; account, instrument, strategy, result and close-date filters; six
   sort orders including effective net P&L; per-browser column visibility; row selection

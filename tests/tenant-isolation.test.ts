@@ -129,6 +129,7 @@ describe('tenant isolation', () => {
 
     expect((await images.listTradeImages(userB, tradeB)).some((item) => item.id === image.id)).toBe(false);
     await expect(images.updateImage(userB, image.id, { caption: 'hijacked caption' })).rejects.toThrow(/not found/i);
+    await expect(images.updateImage(userB, image.id, { sortOrder: 0 })).rejects.toThrow(/not found/i);
     await images.removeImage(userB, image.id);
 
     const stillOwned = await images.listTradeImages(userA, tradeA);

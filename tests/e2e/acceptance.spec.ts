@@ -83,6 +83,25 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
   await page.waitForURL(/\/dashboard/, { timeout: 20_000 });
 }
 
+const GALLERY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+async function uploadScreenshot(page: import('@playwright/test').Page, tradeId: string, caption: string) {
+  const response = await page.request.post('/api/uploads', {
+    multipart: {
+      tradeId,
+      category: 'entry',
+      caption,
+      file: { name: 'gallery-e2e.png', mimeType: 'image/png', buffer: GALLERY_PNG },
+    },
+  });
+  expect(response.status()).toBe(201);
+  const payload = (await response.json()) as { image: { id: string } };
+  return payload.image.id;
+}
+
 test.describe('public site', () => {
   test('homepage renders the product and pricing', async ({ page }) => {
     await page.goto('/');
@@ -696,6 +715,124 @@ test.describe('ledger tools', () => {
       expect(Number.isFinite(value)).toBe(true);
       expect(value).toBeLessThan(0);
     }
+  });
+});
+
+test.describe('private screenshot gallery', () => {
+  test('the owner edits a caption and reorders screenshots inside a trade', async ({ page }) => {
+    await signIn(page, DEMO_EMAIL, DEMO_PASSWORD);
+    await page.goto('/ledger');
+    const tradeHref = await page.locator('a[href^="/ledger/"]').first().getAttribute('href');
+    expect(tradeHref).toMatch(/\/ledger\/[0-9a-f-]{36}/);
+    const tradeId = tradeHref!.split('/').pop()!;
+    const stamp = Date.now();
+    const captionA = `Gallery caption A ${stamp}`;
+    const captionB = `Gallery caption B ${stamp}`;
+    const updatedCaption = `Reviewed gallery caption ${stamp}`;
+    let firstId: string | null = null;
+    let secondId: string | null = null;
+
+    try {
+      firstId = await uploadScreenshot(page, tradeId, captionA);
+      secondId = await uploadScreenshot(page, tradeId, captionB);
+      await page.goto('/vault');
+
+      const firstCard = page.locator(`[data-image-id="${firstId}"]`);
+      const secondCard = page.locator(`[data-image-id="${secondId}"]`);
+      await expect(firstCard).toBeVisible();
+      await expect(secondCard).toBeVisible();
+      const order = () =>
+        page
+          .locator('[data-image-id]')
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-image-id')));
+      const before = await order();
+      expect(before.indexOf(firstId)).toBeLessThan(before.indexOf(secondId));
+
+      // Caption editing goes through the existing owner-scoped PATCH route.
+      await firstCard.locator('button[aria-haspopup="dialog"]').click();
+      const dialog = page.getByRole('dialog', { name: 'Screenshot viewer' });
+      await expect(dialog.getByText(captionA).first()).toBeVisible();
+      await dialog.getByRole('button', { name: 'Edit caption' }).click();
+      await dialog.getByLabel('Screenshot caption').fill(updatedCaption);
+      const captionPatch = page.waitForResponse(
+        (response) => response.url().includes(`/api/uploads/${firstId}`) && response.request().method() === 'PATCH'
+      );
+      await dialog.getByRole('button', { name: 'Save caption' }).click();
+      expect((await captionPatch).status()).toBe(200);
+      await expect(dialog.getByText(updatedCaption).first()).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close viewer' }).click();
+      await expect(firstCard.locator('img')).toHaveAttribute('alt', updatedCaption);
+
+      // The second upload starts after the first; move it earlier in the trade.
+      await secondCard.hover();
+      const orderPatch = page.waitForResponse(
+        (response) => response.url().includes('/api/uploads/') && response.request().method() === 'PATCH'
+      );
+      await secondCard.getByRole('button', { name: 'Move screenshot earlier' }).click();
+      expect((await orderPatch).status()).toBe(200);
+      await expect
+        .poll(async () => {
+          const ids = await order();
+          return ids.indexOf(secondId!) < ids.indexOf(firstId!);
+        })
+        .toBe(true);
+
+      // Both the new order and the caption survive a full reload.
+      await page.reload();
+      const persisted = await order();
+      expect(persisted.indexOf(secondId)).toBeLessThan(persisted.indexOf(firstId));
+      await expect(page.locator(`[data-image-id="${firstId}"] img`)).toHaveAttribute('alt', updatedCaption);
+    } finally {
+      if (firstId) await page.request.delete(`/api/uploads/${firstId}`);
+      if (secondId) await page.request.delete(`/api/uploads/${secondId}`);
+    }
+  });
+
+  test('a read-only account can view a caption but cannot edit or reorder it', async ({ page }) => {
+    await register(page, `e2e-gallery-ro-${Date.now()}@example.test`);
+    await page.goto('/accounts');
+    await page.locator('#name').fill('Read-only gallery');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.waitForURL(/\/accounts\?saved=1/);
+
+    await page.goto('/ledger?new=1');
+    await page.locator('#symbol').fill('NQ');
+    await page.locator('#quantity').fill('1');
+    await page.locator('#entryPrice').fill('18000');
+    await page.locator('#exitPrice').fill('18010');
+    await page.getByRole('button', { name: 'Save trade' }).click();
+    await page.waitForURL(/\/ledger\/[0-9a-f-]{36}\?created=1/);
+    const tradeId = new URL(page.url()).pathname.split('/').pop()!;
+    const caption = 'Read-only gallery chart';
+    const imageId = await uploadScreenshot(page, tradeId, caption);
+
+    // Let the fixture membership lapse; the journal becomes read-only.
+    await page.goto('/billing');
+    await page.getByRole('button', { name: 'Activate monthly (test)' }).click();
+    await page.waitForURL(/activated=1/);
+    await page.getByRole('button', { name: 'Cancel membership' }).click();
+    await page.waitForURL(/canceled=1/);
+    await page.getByRole('button', { name: 'Simulate period end (test)' }).click();
+    await page.waitForURL(/expired=1/);
+
+    await page.goto('/vault');
+    const card = page.locator(`[data-image-id="${imageId}"]`);
+    await expect(card).toBeVisible();
+    await expect(page.getByText(/Read-only mode/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit caption' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Move screenshot earlier' })).toHaveCount(0);
+
+    await card.locator('button[aria-haspopup="dialog"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Screenshot viewer' });
+    await expect(dialog.getByText(caption).first()).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Edit caption' })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Move earlier' })).toHaveCount(0);
+
+    const rejected = await page.request.patch(`/api/uploads/${imageId}`, {
+      data: { caption: 'hijacked read-only caption' },
+    });
+    expect(rejected.status()).toBe(403);
+    await expect(dialog.getByText(caption).first()).toBeVisible();
   });
 });
 

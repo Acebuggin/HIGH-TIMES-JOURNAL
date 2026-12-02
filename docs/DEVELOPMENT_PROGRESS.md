@@ -7,7 +7,7 @@ Last updated: 2026-12-02. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 136 unit/integration + 26 browser acceptance tests |
+| Automated tests | 143 unit/integration + 28 browser acceptance tests |
 | Production build | Passing |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
@@ -27,12 +27,12 @@ all blocked on access rather than code.
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
-| Financial + analytics + security + tenancy + export + platform + legacy tests | `npx vitest run` | 136 passed, 0 failed |
+| Financial + analytics + security + tenancy + export + platform + legacy tests | `npx vitest run` | 143 passed, 0 failed |
 | Production build | `npm run build` | exit 0 |
 | Migrations on real PostgreSQL engine | `npm run db:migrate` | 6 migrations applied |
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
 | Dev server | `npm run dev` | HTTP 200 on `/` in 2.2 s |
-| Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` (dev server with `RATE_LIMIT_DISABLED=1`) | 26 passed, 0 failed |
+| Browser acceptance (local) | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` (dev server with `RATE_LIMIT_DISABLED=1`) | 28 passed, 0 failed |
 | Load probe (local) | `npm run load` (120 requests, concurrency 8) | 0 failures · p50 203 ms · p95 470 ms · p99 539 ms |
 | Documentation screenshots | `node scripts/capture-media.mjs` | 16 pages in `docs/media/`; OBSIDIAN captures in `docs/media/obsidian/` |
 | GitHub Actions | not run for this checkpoint | Last recorded run `46448143685` at `26aa2b1` predates the redesign; the local checks above are current |
@@ -68,7 +68,8 @@ listing, reading by id, updating, deleting, posting into another customer's acco
 - Terminal: Command Center, Calendar (month + day detail), Ledger (search, account,
   instrument, strategy, result and close-date filters, sort, column visibility,
   selection, bulk review, filtered/selected CSV export, pagination, detail, edit,
-  duplicate), Performance Lab, Trade Vault, Account Center,
+  duplicate), Performance Lab, Trade Vault (private gallery with owner caption editing
+  and within-trade screenshot reordering), Account Center,
   Playbook, Review Room, Import Center, Backtesting Journal, Notebook, Settings,
   Sessions, Billing. The shell now uses a narrow icon rail plus a collapsible
   contextual sidebar, a mobile drawer and the shared flat design system.

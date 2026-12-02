@@ -83,8 +83,8 @@ limitations rather than presented as complete.
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
-| Unit/integration | `npx vitest run` | 136 passed |
-| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 26 passed |
+| Unit/integration | `npx vitest run` | 143 passed |
+| Browser acceptance | `PLAYWRIGHT_CHANNEL=chrome npx playwright test` | 28 passed |
 | Production build | `npm run build` | exit 0 |
 | Visual captures | `node scripts/capture-obsidian.mjs` | 27 desktop/mobile route captures |
 | Owner console captures | `node scripts/capture-admin.mjs` | overview, customers, operations, support |
@@ -106,8 +106,10 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   discontinued desktop application.
 - The ledger now implements search, account/instrument/strategy/result/close-date
   filtering, sorting, column visibility, row selection, bulk review and filtered or
-  selected CSV export. Remaining ledger/vault depth items are real thumbnail generation,
-  caption editing and a binary-inclusive archive export. Account and trade deletion now
+  selected CSV export. The private Vault gallery now supports caption editing and
+  within-trade screenshot reordering for the owner, with read-only accounts able to view
+  but not change them. Remaining ledger/vault depth items are real thumbnail generation
+  and a binary-inclusive archive export. Account and trade deletion now
   require an explicit second confirmation, and account deletion removes stored image
   objects before the database cascade.
 - The reference video and private stills must never be committed or used as marketing.

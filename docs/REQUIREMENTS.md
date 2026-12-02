@@ -53,7 +53,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Two-level desktop shell and mobile drawer | Built, visually inspected | 52px icon rail + 232px collapsible contextual sidebar; accessible mobile drawer; owner console has its own rail |
 | Billing and sessions screens | Built, Tested | |
 | Calendar day detail with trades, P&L, notes, screenshots | Built | Day panel plus `/ledger?date=` |
-| Screenshot gallery, zoom, categories, annotations | Built, Tested | Lightbox with zoom, categories and annotations. Captions are stored and returned by the private API, but the current terminal has no caption-editor control; marketing copy does not claim one |
+| Screenshot gallery, zoom, categories, annotations, captions, ordering | Built, Tested | Lightbox with zoom, categories and annotations. In the private Vault gallery the owner can edit a caption and reorder screenshots within their trade through the owner-scoped PATCH route; read-only accounts can view both but cannot change them |
 | Advanced analytics with sample sizes | Built, Tested | `tests/analytics.test.ts` |
 | Prop firm tracking | Built | Account type, targets, drawdown fields |
 | Every control functional | Partly verified | Build, typecheck and a browser smoke pass; not every control individually clicked |
@@ -98,7 +98,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Storage usage display and allowance | Built | Settings and admin |
 | S3-compatible backend | Blocked | SigV4 presigner implemented; untested without bucket credentials |
 | Annotations | Built, Tested | Freehand pen in four colours, undo/clear, composited to WebP and uploaded through the validated, owner-scoped image path |
-| Daily gallery | Built | `/vault` and calendar day panel |
+| Daily gallery | Built, Tested | `/vault` and calendar day panel; Vault groups screenshots by trade and persists caption/order changes |
 
 ## 8. Database and tenancy
 

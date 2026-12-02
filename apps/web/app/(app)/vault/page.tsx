@@ -24,19 +24,31 @@ export default async function VaultPage() {
   ]);
 
   const tradeMap = new Map(trades.map((trade) => [trade.id, trade]));
-  const items = images.map((image) => {
-    const trade = tradeMap.get(image.tradeId);
-    return {
-      id: image.id,
-      url: image.url,
-      thumbUrl: image.thumbUrl,
-      caption: image.caption,
-      category: image.category,
-      symbol: trade?.symbol ?? '—',
-      tradeId: image.tradeId,
-      date: trade?.exitTime ?? image.createdAt,
-    };
-  });
+  const items = images
+    .map((image) => {
+      const trade = tradeMap.get(image.tradeId);
+      return {
+        id: image.id,
+        url: image.url,
+        thumbUrl: image.thumbUrl,
+        caption: image.caption,
+        category: image.category,
+        symbol: trade?.symbol ?? '—',
+        tradeId: image.tradeId,
+        date: trade?.exitTime ?? image.createdAt,
+        sortOrder: image.sortOrder,
+        createdAt: image.createdAt,
+      };
+    })
+    // Keep each trade's screenshots together so the stored sort order is what
+    // the grid (and the trade page) actually shows.
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        a.tradeId.localeCompare(b.tradeId) ||
+        a.sortOrder - b.sortOrder ||
+        b.createdAt.localeCompare(a.createdAt)
+    );
 
   const percentUsed = usage.allowanceBytes > 0 ? usage.usedBytes / usage.allowanceBytes : 0;
   const newest = items[0];
@@ -87,7 +99,7 @@ export default async function VaultPage() {
       {!entitlement.active ? (
         <div className="mb-3">
           <Notice tone="warn">
-            Read-only mode: existing screenshots remain viewable, new uploads are paused.
+            Read-only mode: existing screenshots remain viewable; captions, ordering and uploads are paused.
           </Notice>
         </div>
       ) : null}
@@ -97,11 +109,11 @@ export default async function VaultPage() {
         description={
           capped
             ? `Showing the newest ${VAULT_LIMIT} files. Older files remain attached to their trades.`
-            : 'Open any image for the full-size viewer. Use the arrow keys to move between screenshots and Escape to close.'
+            : 'Open any image for the full-size viewer. Screenshots stay grouped by trade; captions and within-trade order can be edited from here.'
         }
         actions={<Camera size={15} className="text-[color:var(--color-muted-dim)]" />}
       >
-        <Gallery items={items} timezone={user.timezone} />
+        <Gallery items={items} timezone={user.timezone} canEdit={entitlement.active} />
       </Panel>
 
       <p className="mt-3 flex items-center gap-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
