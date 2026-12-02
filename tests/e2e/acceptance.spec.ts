@@ -546,6 +546,159 @@ test.describe('customer journey', () => {
   });
 });
 
+test.describe('ledger tools', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, DEMO_EMAIL, DEMO_PASSWORD);
+  });
+
+  test('search, strategy, result and date filters narrow the ledger, and sorting reorders it', async ({ page }) => {
+    const table = page.getByRole('table', { name: 'Trade ledger' });
+    const rows = table.locator('tbody tr');
+    const nets = table.locator('td[data-col="netPnl"]');
+
+    await page.goto('/ledger');
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeGreaterThan(5);
+
+    // Free-text search reaches tags and journal text, not only the symbol.
+    await page.getByLabel('Search').fill('needs work');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).toHaveURL(/[?&]q=needs/);
+    await expect(rows.first()).toBeVisible();
+    const taggedCount = await rows.count();
+    expect(taggedCount).toBeGreaterThan(0);
+    expect(taggedCount).toBeLessThan(18);
+    await expect(page.getByText(/filter(s)?/).first()).toBeVisible();
+
+    // A symbol search is exact and can narrow to one row.
+    await page.getByLabel('Search').fill('EURUSD');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(table.locator('td[data-col="symbol"]')).toHaveText('EURUSD');
+
+    // No matches is an explicit empty state, not stale rows.
+    await page.getByLabel('Search').fill('no-such-trade-xyz');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page.getByText('No trades match these filters')).toBeVisible();
+    await expect(rows).toHaveCount(0);
+
+    // Strategy filtering is server-side and preserved in the URL.
+    await page.goto('/ledger');
+    await page.locator('#strategy-filter').selectOption({ label: 'London breakout' });
+    await page.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).toHaveURL(/strategy=/);
+    const strategyCells = table.locator('td[data-col="strategy"]');
+    await expect(strategyCells.first()).toBeVisible();
+    const strategyRows = await strategyCells.count();
+    for (let index = 0; index < strategyRows; index += 1) {
+      await expect(strategyCells.nth(index)).toHaveText('London breakout');
+    }
+
+    // Result filtering uses the effective net P&L, including overrides.
+    await page.goto('/ledger?result=loss');
+    await expect(nets.first()).toBeVisible();
+    const losses = await nets.count();
+    expect(losses).toBeGreaterThan(0);
+    for (let index = 0; index < losses; index += 1) {
+      expect((await nets.nth(index).innerText()).trim().startsWith('-')).toBe(true);
+    }
+
+    // Date filtering applies to the close date in the customer's timezone.
+    await page.goto('/ledger?from=2026-11-03&to=2026-11-05');
+    await expect(rows).toHaveCount(5);
+
+    // Sorting by effective P&L is what the table and CSV both use.
+    await page.goto('/ledger?sort=pnl_desc');
+    await expect(nets.first()).toHaveText(/^\+/);
+    await page.goto('/ledger?sort=pnl_asc');
+    await expect(nets.first()).toHaveText(/^-/);
+
+    // Column headers are sort controls too.
+    await page.goto('/ledger');
+    await page.getByRole('columnheader', { name: 'Net' }).getByRole('link').click();
+    await expect(page).toHaveURL(/sort=pnl_desc/);
+  });
+
+  test('columns can be hidden and the choice survives a reload', async ({ page }) => {
+    await page.goto('/ledger');
+    await expect(page.getByRole('columnheader', { name: 'Grade' })).toBeVisible();
+
+    await page.locator('summary', { hasText: 'Columns' }).click();
+    await page.getByLabel('Show Grade column').uncheck();
+    await expect(page.getByRole('columnheader', { name: 'Grade' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Strategy' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('table', { name: 'Trade ledger' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Grade' })).toHaveCount(0);
+
+    // Restore the default so later runs see the full ledger.
+    await page.locator('summary', { hasText: 'Columns' }).click();
+    await page.getByLabel('Show Grade column').check();
+    await expect(page.getByRole('columnheader', { name: 'Grade' })).toBeVisible();
+  });
+
+  test('selected trades export as CSV and can be bulk reviewed and restored', async ({ page }) => {
+    const table = page.getByRole('table', { name: 'Trade ledger' });
+    const rows = table.locator('tbody tr');
+
+    await page.goto('/ledger');
+    await expect(rows.first()).toBeVisible();
+    const firstSymbol = (await rows.nth(0).locator('td[data-col="symbol"]').innerText()).trim();
+    const secondSymbol = (await rows.nth(1).locator('td[data-col="symbol"]').innerText()).trim();
+    const firstHref = await rows.nth(0).locator('a[href^="/ledger/"]').getAttribute('href');
+    expect(firstHref).toMatch(/\/ledger\/[0-9a-f-]{36}/);
+
+    await rows.nth(0).getByRole('checkbox').check();
+    await rows.nth(1).getByRole('checkbox').check();
+    await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
+
+    // Exporting a selection downloads only those rows, in the shown order.
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Export selected' }).click();
+    const download = await downloadPromise;
+    const csvPath = await download.path();
+    expect(csvPath).toBeTruthy();
+    const csv = readFileSync(csvPath!, 'utf8');
+    const dataLines = csv.split(/\r?\n/).filter((line) => line && !line.startsWith('#'));
+    expect(dataLines).toHaveLength(3);
+    const symbolIndex = dataLines[0]!.split(',').indexOf('symbol');
+    expect(symbolIndex).toBeGreaterThanOrEqual(0);
+    const exported = dataLines.slice(1).map((line) => line.split(',')[symbolIndex]!.replaceAll('"', ''));
+    expect(exported).toEqual([firstSymbol, secondSymbol]);
+
+    // Bulk review works on the selection and returns to the same ledger.
+    await page.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(page).toHaveURL(/reviewed=2/);
+    await expect(page.getByText('2 trades marked as reviewed.')).toBeVisible();
+
+    await page.goto(firstHref!);
+    await expect(page.getByText('Reviewed', { exact: true }).first()).toBeVisible();
+
+    // Restore the demo data by marking the same two rows unreviewed.
+    await page.goto('/ledger');
+    await rows.nth(0).getByRole('checkbox').check();
+    await rows.nth(1).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Mark unreviewed' }).click();
+    await expect(page).toHaveURL(/state=unreviewed/);
+    await expect(page.getByText('2 trades marked as unreviewed.')).toBeVisible();
+
+    // The filter-aware export endpoint applies the same loss filter as the table.
+    const lossExport = await page.request.get('/api/export?result=loss');
+    expect(lossExport.status()).toBe(200);
+    const lossCsv = await lossExport.text();
+    const lossLines = lossCsv.split(/\r?\n/).filter((line) => line && !line.startsWith('#'));
+    const netIndex = lossLines[0]!.split(',').indexOf('net_pnl');
+    expect(netIndex).toBeGreaterThanOrEqual(0);
+    expect(lossLines.length).toBeGreaterThan(1);
+    for (const line of lossLines.slice(1)) {
+      const value = Number(line.split(',')[netIndex]);
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeLessThan(0);
+    }
+  });
+});
+
 test.describe('billing lifecycle', () => {
   test('fixture membership cancels, expires and becomes read-only', async ({ page }) => {
     await register(page, `e2e-billing-${Date.now()}@example.test`);

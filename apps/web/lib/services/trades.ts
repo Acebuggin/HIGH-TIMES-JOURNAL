@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { tradeImages, trades } from '@htt/db/schema';
 import {
   computeTradeMetrics,
@@ -16,6 +16,7 @@ import { findInstrument, ensureInstruments } from '@/lib/services/instruments';
 import { deleteImage } from '@/lib/storage';
 import { csvCell } from '@/lib/csv';
 import { assertAccountOwned } from '@/lib/services/accounts';
+import type { LedgerResult, LedgerSort } from '@/lib/ledger-query';
 
 export function toTrade(row: typeof trades.$inferSelect): Trade {
   return {
@@ -70,8 +71,24 @@ export interface TradeQuery {
   symbol?: string | null;
   strategyId?: string | null;
   reviewed?: boolean | null;
+  /** Free text across symbol, notes, lessons, session, grade, tags and mistakes. */
+  search?: string | null;
+  /** Effective net result, so an override is what the filter sees. */
+  result?: LedgerResult | null;
+  sort?: LedgerSort;
+  /** Explicit selection (bulk export). */
+  ids?: string[] | null;
   limit?: number;
   offset?: number;
+}
+
+/** Escape LIKE metacharacters so a search for "100%" stays a literal search. */
+function likePattern(value: string): string {
+  return `%${value.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
+}
+
+function effectivePnlSql() {
+  return sql`coalesce(${trades.pnlOverride}, ${trades.netPnl})`;
 }
 
 function buildWhere(userId: string, query: TradeQuery) {
@@ -82,7 +99,44 @@ function buildWhere(userId: string, query: TradeQuery) {
   if (query.symbol) clauses.push(eq(trades.symbol, query.symbol));
   if (query.strategyId) clauses.push(eq(trades.strategyId, query.strategyId));
   if (query.reviewed != null) clauses.push(eq(trades.reviewed, query.reviewed));
+  if (query.ids?.length) clauses.push(inArray(trades.id, query.ids));
+
+  if (query.search) {
+    const term = likePattern(query.search);
+    clauses.push(sql`(
+      ${trades.symbol} ILIKE ${term} ESCAPE '\\'
+      OR ${trades.notes} ILIKE ${term} ESCAPE '\\'
+      OR ${trades.lessons} ILIKE ${term} ESCAPE '\\'
+      OR coalesce(${trades.session}, '') ILIKE ${term} ESCAPE '\\'
+      OR coalesce(${trades.grade}, '') ILIKE ${term} ESCAPE '\\'
+      OR ${trades.tags}::text ILIKE ${term} ESCAPE '\\'
+      OR ${trades.mistakes}::text ILIKE ${term} ESCAPE '\\'
+    )`);
+  }
+
+  if (query.result === 'win') clauses.push(sql`${effectivePnlSql()} > 0.005`);
+  if (query.result === 'loss') clauses.push(sql`${effectivePnlSql()} < -0.005`);
+  if (query.result === 'breakeven') clauses.push(sql`${effectivePnlSql()} BETWEEN -0.005 AND 0.005`);
+
   return and(...clauses);
+}
+
+/** Only allow-listed sorts reach SQL; the mapping is deliberately total. */
+function orderFor(sort: LedgerSort | undefined): SQL[] {
+  switch (sort) {
+    case 'exit_asc':
+      return [asc(trades.exitTime), asc(trades.createdAt)];
+    case 'pnl_desc':
+      return [desc(effectivePnlSql()), desc(trades.exitTime)];
+    case 'pnl_asc':
+      return [asc(effectivePnlSql()), desc(trades.exitTime)];
+    case 'r_desc':
+      return [sql`${trades.rMultiple} DESC NULLS LAST`, desc(trades.exitTime)];
+    case 'symbol_asc':
+      return [asc(trades.symbol), desc(trades.exitTime)];
+    default:
+      return [desc(trades.exitTime), desc(trades.createdAt)];
+  }
 }
 
 export async function listTrades(userId: string, query: TradeQuery = {}): Promise<Trade[]> {
@@ -92,7 +146,7 @@ export async function listTrades(userId: string, query: TradeQuery = {}): Promis
     .select()
     .from(trades)
     .where(buildWhere(userId, query))
-    .orderBy(desc(trades.exitTime), desc(trades.createdAt))
+    .orderBy(...orderFor(query.sort))
     .limit(limit)
     .offset(query.offset ?? 0);
   return rows.map(toTrade);
@@ -110,7 +164,7 @@ export async function pageTrades(
       .select()
       .from(trades)
       .where(where)
-      .orderBy(desc(trades.exitTime), desc(trades.createdAt))
+      .orderBy(...orderFor(query.sort))
       .limit(Math.min(query.limit ?? 50, 500))
       .offset(query.offset ?? 0),
     dbc.select({ total: sql<number>`count(*)::int` }).from(trades).where(where),

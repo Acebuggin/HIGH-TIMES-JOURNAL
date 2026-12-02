@@ -23,6 +23,11 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Added
 
+- Ledger workspace: free-text search across the symbol, notes, lessons, session, grade,
+  tags and mistakes; account, instrument, strategy, result and close-date filters; six
+  sort orders including effective net P&L; per-browser column visibility; row selection
+  with bulk reviewed/unreviewed actions; and CSV export of either the current filter or
+  an explicit selection, in the order shown. Column choices persist locally.
 - OBSIDIAN visual-QA captures for desktop and mobile routes and the owner console in
   `docs/media/obsidian/`, generated with synthetic development data.
 - A Windows launcher at `Launch High Times Tradings.bat` outside the repository: it

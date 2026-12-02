@@ -31,7 +31,7 @@ import {
   resumeSubscription,
 } from '@/lib/billing/service';
 import { audit } from '@/lib/audit';
-import { requestOrigin } from '@/lib/http-security';
+import { requestOrigin, safeRedirectPath } from '@/lib/http-security';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { resendVerification } from '@/lib/auth/account';
 import { fromZonedTime } from 'date-fns-tz';
@@ -176,11 +176,24 @@ export async function duplicateTradeAction(formData: FormData): Promise<void> {
 
 export async function reviewTradesAction(formData: FormData): Promise<void> {
   const user = await guardWrite();
-  const ids = list(formData, 'ids');
+  const ids = list(formData, 'ids').filter((id) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  );
   const reviewed = text(formData, 'reviewed') === 'true';
-  await setReviewed(user.id, ids, reviewed);
+  const changed = await setReviewed(user.id, ids, reviewed);
+
+  // Return to the filtered ledger the customer acted from, never an
+  // arbitrary destination supplied by the request.
+  const requested = text(formData, 'next');
+  const safe = requested.startsWith('/ledger') ? safeRedirectPath(requested, '/ledger') : '/ledger';
+  const destination = new URL(safe, 'http://local.invalid');
+  const target =
+    destination.pathname === '/ledger' ? destination : new URL('/ledger', 'http://local.invalid');
+  target.searchParams.set('reviewed', String(changed));
+  target.searchParams.set('state', reviewed ? 'reviewed' : 'unreviewed');
+
   revalidatePath('/ledger');
-  redirect('/ledger?reviewed=1');
+  redirect(`${target.pathname}${target.search}`);
 }
 
 export async function saveAccountAction(formData: FormData): Promise<void> {
