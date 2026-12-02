@@ -84,10 +84,10 @@ persisted in `.data/pg`. The same migrations run against a server PostgreSQL whe
 
 ```bash
 npm run typecheck   # tsc across the web app and packages
-npm test            # 126 tests: financial maths, analytics, security, tenant isolation
+npm test            # 143 tests: financial maths, analytics, security, tenant isolation
 npm run build       # production build of all routes
 
-# browser acceptance (uses installed Chrome; 23 tests)
+# browser acceptance (uses installed Chrome; 28 tests)
 # Start the development server with RATE_LIMIT_DISABLED=1 first for the repeated logins.
 # That switch is ignored in production.
 PLAYWRIGHT_CHANNEL=chrome npx playwright test
@@ -129,6 +129,7 @@ not trade content, notes, strategies or screenshots.
 - `docs/ARCHITECTURE.md` — how the pieces fit together
 - `docs/DEVELOPMENT_PROGRESS.md` — evidence-based status, blockers, next steps
 - `docs/DEPLOYMENT.md` — VDS, Docker, nginx, TLS, migrations, rollback
+- `docs/VDS_RUNBOOK.md` — queue-07 staging/production runbook, backup/restore drill, smoke checks and evidence template
 - `docs/SECURITY.md` — threat model, controls, disclosure
 - `docs/RELEASE.md` — release and hotfix procedure
 - `CHANGELOG.md` — version history

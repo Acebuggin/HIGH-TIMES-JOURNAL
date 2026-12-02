@@ -157,16 +157,19 @@ cloud requirements and what actually exists. Status vocabulary:
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| Docker Compose, Dockerfile, nginx TLS, systemd | Built (untested) | In `infrastructure/`; never run on a server |
-| Migrations and rollback | Built | `scripts/migrate.ts`; rollback procedure documented |
-| Encrypted off-server backups | Built (untested) | `infrastructure/backups/backup.sh`; needs a real target |
-| Health checks | Built | `/api/health` |
-| CI: install, typecheck, test, build, browser suite | Built, Tested | GitHub run `46194029780` at `5b49bfd`: both jobs green; 17 browser tests pass locally and in the browser job |
-| Staging then approved production deploy | Built (not run) | `.github/workflows/deploy.yml`, manual approval |
+| Docker Compose, Dockerfile, nginx TLS, systemd | Prepared (not executed) | In `infrastructure/`; never run on a server. Dockerfile has a one-off `migrate` stage |
+| Migrations and rollback | Prepared (not executed) | `scripts/migrate.ts`, Compose `migrate` service and rollback procedure; local PGlite migration passes, server PostgreSQL run pending |
+| Encrypted off-server backups | Prepared (not executed) | `infrastructure/backups/backup.sh` encrypts with age, writes checksums/manifest and copies with rclone; needs a real target |
+| Backup restore drill | Prepared (not executed) | `infrastructure/backups/restore-drill.sh` restores into a scratch DB and verifies migrations/counts/uploads; staging run pending |
+| Deployment smoke check | Prepared (not executed on a server) | `scripts/smoke-check.mjs` uses GET only; exercised against local dev |
+| Health checks | Built | `/api/health`; minimal `{status,timestamp}` body |
+| CI: install, typecheck, test, build, browser suite | Built, Tested locally; CI rerun pending | Last recorded GitHub run `46194029780` at `5b49bfd` was green with the then-current 17 browser tests. The current local suite is 143 unit/integration + 28 browser tests; rerun CI for this checkpoint |
+| Staging then approved production deploy | Prepared (not run) | `.github/workflows/deploy.yml`, manual approval; backup, explicit migration, health, smoke and application-code rollback |
 | Load testing | Local probe built | `npm run load` sends read-only requests with configurable concurrency and reports p50/p95/p99. 120 requests at concurrency 8: 0 failures, p95 470 ms on the local dev server. No production capacity claim is made |
 
 ## 13. Documentation
 
-`README.md`, `CHANGELOG.md`, and `docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,SECURITY,RELEASE,OVERNIGHT_PROGRESS}.md`
+`README.md`, `CHANGELOG.md`, and
+`docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,VDS_RUNBOOK,SECURITY,RELEASE,OVERNIGHT_PROGRESS}.md`
 are current. Historical desktop decisions are recorded only in `CHANGELOG.md` and the
 archived branch.

@@ -24,7 +24,7 @@ are retained under `docs/media/obsidian/`.
 | 04 | Journal, calendar, ledger and media | Complete visual pass; full functional gaps listed below |
 | 05 | Analytics, accounts, playbook and reviews | Complete visual pass over the existing real metrics |
 | 06 | Commercial flows and security | Visual pass complete; open redirect, host-header origin trust, mutating-route same-origin checks and public health disclosure hardened |
-| 07 | VDS, storage and backups | Not deployed. No VDS credentials, DNS authority or provider secrets were supplied |
+| 07 | VDS, storage and backups | Blocked: no VDS credentials, DNS authority or provider secrets. A migration target, encrypted backup/restore drill, read-only smoke check and runbook are prepared but not executed |
 | 08 | Visual QA and regression | Desktop and mobile route captures generated and inspected; full suites run from this checkpoint |
 | 09 | Independent audit and morning report | Complete for this checkpoint: independent audit run, its top gaps fixed, tests and build rerun, code pushed and remote SHA verified. Deployment remains blocked under queue 07 |
 
@@ -101,7 +101,9 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   relative local PGlite/attachment paths. The launcher is outside the application folder
   and points to the verified current path.
 - The real VDS, Stripe test-mode checkout, transactional email and S3-compatible storage
-  remain unverified without owner-side credentials and authorization.
+  remain unverified without owner-side credentials and authorization. Queue-07 runbook
+  `docs/VDS_RUNBOOK.md`, the Docker `migrate` target, encrypted backup, restore drill and
+  smoke scripts are prepared; none has been run on a server.
 - No macOS/Windows installer work is in scope: the cloud directive supersedes the
   discontinued desktop application.
 - The ledger now implements search, account/instrument/strategy/result/close-date

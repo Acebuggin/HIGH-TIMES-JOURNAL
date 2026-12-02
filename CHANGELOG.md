@@ -23,6 +23,11 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Added
 
+- Queue-07 deployment preparation: a one-off `migrate` image stage and Compose
+  service, an encrypted database/uploads backup with checksums, manifest and off-server
+  rclone copy, a guarded restore drill into a scratch database, a read-only deployment
+  smoke check, a local preflight and `docs/VDS_RUNBOOK.md`. Prepared but not executed
+  against a server.
 - Private Vault gallery controls: the owner can edit a screenshot caption in the
   full-size viewer and move screenshots earlier or later within their trade. Both use
   the existing owner-scoped `PATCH /api/uploads/[id]`; read-only accounts keep the

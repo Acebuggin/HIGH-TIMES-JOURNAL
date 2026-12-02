@@ -41,8 +41,9 @@ application — Stripe Checkout and the billing portal handle them.
    a shared-nothing cluster; move to Redis when adding instances.
 3. **No WAF or bot protection.** nginx rate limits only; put the site behind Cloudflare
    or equivalent if abuse appears.
-4. **Backups are scripts until executed.** Encryption and off-server copying are
-   implemented but have never run against a real target.
+4. **Backups are scripts until executed.** `backup.sh` and `restore-drill.sh` are
+   prepared, but encryption, off-server copying and a restore have never run against a
+   real target. Do not treat the presence of the scripts as a restore guarantee.
 5. **Local disk storage** is private but not replicated; use the S3 backend for
    production durability.
 6. **No CSP header yet.** Adding one requires auditing inline styles from the chart

@@ -38,6 +38,10 @@ blob-report/
 attachments/
 .data/uploads/
 backups/
+# The deployment backup scripts live under infrastructure/backups; only
+# generated dumps and encrypted artifacts are ignored.
+!/infrastructure/backups/
+!/infrastructure/backups/*.sh
 *.log
 .htt-dev.log
 .install.log

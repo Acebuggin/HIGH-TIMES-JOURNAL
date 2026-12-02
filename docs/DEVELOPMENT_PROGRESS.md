@@ -12,6 +12,7 @@ Last updated: 2026-12-02. This file records what is true, not what is planned.
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
 | Production | Not deployed — no server, DNS, Stripe live keys, domain or authorization |
+| VDS deployment package | Prepared, not executed — `docs/VDS_RUNBOOK.md`, Docker `migrate` target, encrypted backup, restore drill and read-only smoke scripts |
 
 The commercial cloud build is implemented and exercised. Screenshot annotations, saved
 import mapping templates, the guided desktop migration walkthrough, the dedicated
@@ -93,8 +94,9 @@ listing, reading by id, updating, deleting, posting into another customer's acco
   preservation, duplicate rejection, tenant scoping and reversal.
 - Attachments: upload, private read via signed URL, gallery, categories, delete,
   storage accounting, and a freehand annotation editor that saves the marked-up chart as
-  a new private image without modifying the original. Caption metadata is stored by the
-  API but there is no caption-editor control in the terminal yet.
+  a new private image without modifying the original. The private Vault gallery exposes
+  owner caption editing and within-trade screenshot reordering; read-only accounts can
+  read captions but cannot edit or reorder.
 - Export: JSON archive (profile, subscription, accounts, instruments, strategies,
   trades, reviews, notebook, import batches, screenshot metadata, support messages) plus
   the trade-ledger CSV, both available in read-only state. Screenshot binaries remain
@@ -114,7 +116,7 @@ listing, reading by id, updating, deleting, posting into another customer's acco
 - Project cleanup: Electron shell, installer pipelines, hardware licensing, desktop QA
   scripts, generated installers and the desktop renderer removed; ~386 MB recovered.
 
-### Verified in a browser (Playwright, 23 tests)
+### Verified in a browser (Playwright, 28 tests)
 
 Public homepage and pricing, unauthenticated redirect, synthetic demo labelling,
 registration, sign-in, collapsed-sidebar keyboard removal, confirmed account deletion,
@@ -142,8 +144,8 @@ including desktop and mobile routes and the owner console, is in `docs/media/obs
 - Resend transactional email (falls back to `.data/outbox/emails.log`).
 - S3-compatible storage (local private disk is what runs; SigV4 presigning untested
   against a real bucket).
-- Docker Compose, nginx TLS, systemd, backup and restore scripts (never executed on a
-  server).
+- Docker Compose, nginx TLS, systemd, the one-off migration target, encrypted backup,
+  restore drill and smoke scripts (prepared; never executed on a server).
 
 ### Deliberately not built
 
@@ -180,7 +182,8 @@ them.
 
 ## Immediate next steps
 
-1. Stand up staging from `infrastructure/` and run the backup/restore drill.
+1. Stand up staging from `infrastructure/` using `docs/VDS_RUNBOOK.md`; run the explicit
+   migration, encrypted backup and restore drill, then the smoke checks.
 2. Point the load probe at staging and run import/analytics volumes with realistic data.
 3. Connect the live Stripe, Resend and S3/R2 credentials and repeat the provider checks.
 4. Make email verification a gate before trading (product decision, after a verified
