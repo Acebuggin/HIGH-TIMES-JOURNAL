@@ -39,7 +39,7 @@ const {
   breakdown,
   weekdayHourMatrix,
 } = await import('@htt/analytics');
-const { ensureSchema, getDb, closeDb, schema } = await import('@htt/db');
+const { ensureSchema, getSystemDb, closeDb, schema } = await import('@htt/db');
 const { saveAccount } = await import('../apps/web/lib/services/accounts.ts');
 const { createTrade, listTrades } = await import('../apps/web/lib/services/trades.ts');
 
@@ -208,7 +208,7 @@ async function runAnalyticsBenchmarks() {
 
 async function runConcurrentDbBenchmark() {
   await ensureSchema();
-  const dbc = getDb();
+  const dbc = getSystemDb();
 
   const [u1] = await dbc
     .insert(schema.users)
