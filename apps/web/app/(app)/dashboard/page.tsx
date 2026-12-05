@@ -176,7 +176,7 @@ export default async function DashboardPage({
         ]}
       />
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Panel
           title="Equity curve"
           description="Realised P&L in exit order, fees included."
@@ -204,7 +204,7 @@ export default async function DashboardPage({
           </dl>
         </Panel>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Panel
             title="Today"
             description={formatDate(new Date(), user.timezone)}
@@ -245,7 +245,7 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Panel
           title="Recent trades"
           description="The last eight closed positions."

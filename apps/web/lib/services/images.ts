@@ -4,7 +4,7 @@ import { tradeImages, trades, users } from '@htt/db/schema';
 import type { ImageCategory, TradeImage } from '@htt/engine';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
-import { deleteImage, putImage, signedFileUrl } from '@/lib/storage';
+import { deleteImage, MAX_IMAGE_BYTES, putImage, signedFileUrl } from '@/lib/storage';
 import { audit } from '@/lib/audit';
 
 export function toImage(row: typeof tradeImages.$inferSelect): TradeImage {
@@ -50,6 +50,7 @@ export interface AddImageInput {
   category?: ImageCategory;
   width?: number | null;
   height?: number | null;
+  thumbData?: Buffer;
 }
 
 export async function addTradeImage(
@@ -72,6 +73,11 @@ export async function addTradeImage(
   }
 
   const stored = await putImage(userId, data);
+  const thumbStored =
+    input.thumbData && input.thumbData.byteLength > 0 && input.thumbData.byteLength <= MAX_IMAGE_BYTES
+      ? await putImage(userId, input.thumbData)
+      : null;
+  const thumbKey = thumbStored ? thumbStored.key : stored.key;
   const order = await dbc
     .select({ max: sql<number>`coalesce(max(${tradeImages.sortOrder}), -1)::int` })
     .from(tradeImages)
@@ -83,7 +89,7 @@ export async function addTradeImage(
       userId,
       tradeId: input.tradeId,
       storageKey: stored.key,
-      thumbKey: stored.key,
+      thumbKey,
       caption: (input.caption ?? '').slice(0, 280),
       category: input.category ?? 'other',
       sortOrder: (order[0]?.max ?? -1) + 1,
@@ -163,11 +169,14 @@ export async function removeImage(userId: string, id: string): Promise<void> {
   await db();
   const dbc = getDb();
   const rows = await dbc
-    .select({ storageKey: tradeImages.storageKey })
+    .select({ storageKey: tradeImages.storageKey, thumbKey: tradeImages.thumbKey })
     .from(tradeImages)
     .where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)))
     .limit(1);
   if (!rows[0]) return;
   await dbc.delete(tradeImages).where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)));
   await deleteImage(rows[0].storageKey);
+  if (rows[0].thumbKey && rows[0].thumbKey !== rows[0].storageKey) {
+    await deleteImage(rows[0].thumbKey);
+  }
 }

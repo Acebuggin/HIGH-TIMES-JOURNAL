@@ -455,8 +455,8 @@ export function TerminalShell({
           </div>
         ) : null}
 
-        <main id="main-content" className="flex-1 px-4 py-5 sm:px-5 md:pb-24 lg:px-6">
-          <div className="mx-auto w-full max-w-[1480px]">{children}</div>
+        <main id="main-content" className="min-w-0 flex-1 overflow-x-hidden px-4 py-5 sm:px-5 md:pb-24 lg:px-6">
+          <div className="mx-auto w-full min-w-0 max-w-[1480px]">{children}</div>
         </main>
       </div>
 

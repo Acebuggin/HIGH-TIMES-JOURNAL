@@ -51,18 +51,12 @@ const BRUSHES = [
   { value: '#ffffff', label: 'White' },
 ];
 
-/**
- * Downscales in the browser so a 12 MP chart does not become a 6 MB upload.
- * Every step has a fallback: if a browser cannot decode or encode the image
- * (older Safari, some headless builds), the original file is uploaded and the
- * server validates it instead. The upload must never hang on a canvas call.
- */
-async function toWebp(file: File, maxEdge = 2200): Promise<Blob> {
+async function renderWebp(file: File | Blob, maxEdge: number, quality: number): Promise<Blob | null> {
   let bitmap: ImageBitmap | null = null;
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    return file;
+    return null;
   }
   try {
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
@@ -70,24 +64,42 @@ async function toWebp(file: File, maxEdge = 2200): Promise<Blob> {
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext('2d');
-    if (!context) return file;
+    if (!context) return null;
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve) => {
-      const timer = setTimeout(() => resolve(file), 5000);
+    return await new Promise<Blob | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), 5000);
       canvas.toBlob(
         (blob) => {
           clearTimeout(timer);
-          resolve(blob ?? file);
+          resolve(blob);
         },
         'image/webp',
-        0.9
+        quality
       );
     });
   } catch {
-    return file;
+    return null;
   } finally {
     bitmap.close?.();
   }
+}
+
+/**
+ * Downscales in the browser so a 12 MP chart does not become a 6 MB upload.
+ * Every step has a fallback: if a browser cannot decode or encode the image
+ * (older Safari, some headless builds), the original file is uploaded and the
+ * server validates it instead. The upload must never hang on a canvas call.
+ */
+async function toWebp(file: File, maxEdge = 2200): Promise<Blob> {
+  return (await renderWebp(file, maxEdge, 0.9)) ?? file;
+}
+
+/**
+ * Best-effort 480px WebP thumbnail for Trade Vault grids. Returns null on any
+ * decode/encode failure so callers can fall back to the full-size key.
+ */
+async function toThumbWebp(file: File | Blob, maxEdge = 480): Promise<Blob | null> {
+  return renderWebp(file, maxEdge, 0.78);
 }
 
 export function AttachmentPanel({
@@ -185,10 +197,14 @@ export function AttachmentPanel({
             continue;
           }
           const blob = await toWebp(file);
+          const thumbBlob = await toThumbWebp(blob).catch(() => null);
           const body = new FormData();
           body.append('tradeId', tradeId);
           body.append('category', category);
           body.append('file', new File([blob], 'screenshot.webp', { type: 'image/webp' }));
+          if (thumbBlob) {
+            body.append('thumb', new File([thumbBlob], 'screenshot-thumb.webp', { type: 'image/webp' }));
+          }
           const response = await fetch('/api/uploads', { method: 'POST', body });
           if (!response.ok) {
             const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -353,11 +369,15 @@ export function AttachmentPanel({
       const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, 'image/webp', 0.92));
       if (!blob) throw new Error('The annotated image could not be encoded.');
 
+      const thumbBlob = await toThumbWebp(blob).catch(() => null);
       const body = new FormData();
       body.append('tradeId', tradeId);
       body.append('category', viewer.category);
       body.append('caption', `Annotated: ${viewer.caption || viewer.category}`.slice(0, 280));
       body.append('file', new File([blob], 'annotated.webp', { type: 'image/webp' }));
+      if (thumbBlob) {
+        body.append('thumb', new File([thumbBlob], 'screenshot-thumb.webp', { type: 'image/webp' }));
+      }
       const response = await fetch('/api/uploads', { method: 'POST', body });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };

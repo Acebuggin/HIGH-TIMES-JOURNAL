@@ -19,6 +19,26 @@ type LayoutMap = Record<WindowId, WindowRect>;
 
 const STORAGE_MODE_KEY = 'htt.dashboard.workspaceMode';
 const STORAGE_LAYOUT_KEY = 'htt.dashboard.windowLayout';
+const GRID_SIZE = 16;
+const MIN_X = 8;
+const MIN_Y = 8;
+const MIN_WIDTH = 280;
+const MIN_HEIGHT = 220;
+const MAX_HEIGHT = 1200;
+
+function snap(v: number): number {
+  return Math.round(v / GRID_SIZE) * GRID_SIZE;
+}
+
+function clampRect(rect: WindowRect, canvasWidth: number): WindowRect {
+  const maxWidth = Math.max(MIN_WIDTH, canvasWidth - MIN_X * 2);
+  const width = Math.min(Math.max(MIN_WIDTH, rect.width), maxWidth);
+  const height = Math.min(Math.max(MIN_HEIGHT, rect.height), MAX_HEIGHT);
+  const maxX = Math.max(MIN_X, canvasWidth - width - MIN_X);
+  const x = Math.min(Math.max(MIN_X, rect.x), maxX);
+  const y = Math.max(MIN_Y, rect.y);
+  return { ...rect, x, y, width, height };
+}
 
 const DEFAULT_LAYOUT: LayoutMap = {
   equity: { x: 16, y: 16, width: 640, height: 420, z: 1 },
@@ -58,10 +78,11 @@ export function WorkspaceWindows({
       if (savedLayout) {
         const parsed = JSON.parse(savedLayout) as Partial<LayoutMap>;
         if (parsed.equity && parsed.session && parsed.trades) {
+          const canvasWidth = canvasRef.current?.clientWidth ?? 1200;
           setLayout({
-            equity: parsed.equity,
-            session: parsed.session,
-            trades: parsed.trades,
+            equity: clampRect(parsed.equity, canvasWidth),
+            session: clampRect(parsed.session, canvasWidth),
+            trades: clampRect(parsed.trades, canvasWidth),
           });
           topZRef.current = Math.max(parsed.equity.z, parsed.session.z, parsed.trades.z, 3) + 1;
         }
@@ -123,9 +144,9 @@ export function WorkspaceWindows({
     function onMove(moveEvent: PointerEvent) {
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
-      const maxX = Math.max(0, canvasWidth - origin.width - 8);
-      const nextX = Math.min(Math.max(8, origin.x + dx), Math.max(8, maxX));
-      const nextY = Math.max(8, origin.y + dy);
+      const maxX = Math.max(MIN_X, canvasWidth - origin.width - MIN_X);
+      const nextX = Math.min(Math.max(MIN_X, origin.x + dx), maxX);
+      const nextY = Math.max(MIN_Y, origin.y + dy);
 
       setLayout((prev) => ({
         ...prev,
@@ -137,12 +158,20 @@ export function WorkspaceWindows({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       setLayout((prev) => {
+        const current = prev[id];
+        const maxX = Math.max(MIN_X, canvasWidth - current.width - MIN_X);
+        const snappedX = Math.min(Math.max(MIN_X, snap(current.x)), maxX);
+        const snappedY = Math.max(MIN_Y, snap(current.y));
+        const next: LayoutMap = {
+          ...prev,
+          [id]: { ...current, x: snappedX, y: snappedY },
+        };
         try {
-          window.localStorage.setItem(STORAGE_LAYOUT_KEY, JSON.stringify(prev));
+          window.localStorage.setItem(STORAGE_LAYOUT_KEY, JSON.stringify(next));
         } catch {
           // Ignore storage errors
         }
-        return prev;
+        return next;
       });
     }
 
@@ -159,12 +188,14 @@ export function WorkspaceWindows({
     const startX = event.clientX;
     const startY = event.clientY;
     const origin = layout[id];
+    const canvasWidth = canvasRef.current?.clientWidth ?? 1200;
+    const maxWidth = Math.max(MIN_WIDTH, canvasWidth - origin.x - MIN_X);
 
     function onMove(moveEvent: PointerEvent) {
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
-      const nextWidth = Math.max(320, origin.width + dx);
-      const nextHeight = Math.max(220, origin.height + dy);
+      const nextWidth = Math.min(Math.max(MIN_WIDTH, origin.width + dx), maxWidth);
+      const nextHeight = Math.min(Math.max(MIN_HEIGHT, origin.height + dy), MAX_HEIGHT);
 
       setLayout((prev) => ({
         ...prev,
@@ -176,12 +207,19 @@ export function WorkspaceWindows({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       setLayout((prev) => {
+        const current = prev[id];
+        const snappedWidth = Math.min(Math.max(MIN_WIDTH, snap(current.width)), maxWidth);
+        const snappedHeight = Math.min(Math.max(MIN_HEIGHT, snap(current.height)), MAX_HEIGHT);
+        const next: LayoutMap = {
+          ...prev,
+          [id]: { ...current, width: snappedWidth, height: snappedHeight },
+        };
         try {
-          window.localStorage.setItem(STORAGE_LAYOUT_KEY, JSON.stringify(prev));
+          window.localStorage.setItem(STORAGE_LAYOUT_KEY, JSON.stringify(next));
         } catch {
           // Ignore storage errors
         }
-        return prev;
+        return next;
       });
     }
 

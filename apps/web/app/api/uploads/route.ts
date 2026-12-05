@@ -52,11 +52,17 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const thumb = form.get('thumb');
+    const thumbData =
+      thumb instanceof File && thumb.size > 0 && thumb.size <= MAX_IMAGE_BYTES
+        ? Buffer.from(await thumb.arrayBuffer())
+        : undefined;
     try {
       const image = await addTradeImage(user.id, buffer, {
         tradeId,
         category,
         caption: String(form.get('caption') ?? '').slice(0, 280),
+        thumbData,
       });
       return NextResponse.json({ image }, { status: 201 });
     } catch (error) {

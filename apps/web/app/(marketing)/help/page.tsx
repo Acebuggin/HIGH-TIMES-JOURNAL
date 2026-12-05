@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarDays, Camera, CreditCard, ShieldCheck, Upload } from 'lucide-react';
+import { HelpSearch, type HelpTopic } from '@/components/marketing/help-search';
 import { Badge } from '@/components/ui';
 
 export const metadata: Metadata = {
@@ -8,9 +8,10 @@ export const metadata: Metadata = {
   description: 'Guides for importing trades, managing screenshots, understanding calculations and billing.',
 };
 
-const TOPICS = [
+const TOPICS: HelpTopic[] = [
   {
-    icon: Upload,
+    id: 'importing-trades',
+    icon: 'upload',
     title: 'Importing trades',
     items: [
       {
@@ -32,7 +33,8 @@ const TOPICS = [
     ],
   },
   {
-    icon: CalendarDays,
+    id: 'calendar-and-reviews',
+    icon: 'calendar',
     title: 'Calendar and reviews',
     items: [
       {
@@ -46,7 +48,8 @@ const TOPICS = [
     ],
   },
   {
-    icon: Camera,
+    id: 'screenshots',
+    icon: 'camera',
     title: 'Screenshots',
     items: [
       {
@@ -64,7 +67,8 @@ const TOPICS = [
     ],
   },
   {
-    icon: CreditCard,
+    id: 'billing',
+    icon: 'credit-card',
     title: 'Billing',
     items: [
       {
@@ -82,7 +86,8 @@ const TOPICS = [
     ],
   },
   {
-    icon: ShieldCheck,
+    id: 'account-security',
+    icon: 'shield-check',
     title: 'Account security',
     items: [
       {
@@ -111,26 +116,7 @@ export default function HelpPage() {
         not marketing copy.
       </p>
 
-      <div className="mt-8 border-t border-[color:var(--color-line)]">
-        {TOPICS.map((topic) => (
-          <section key={topic.title} className="border-b border-[color:var(--color-line-soft)] py-6">
-            <div className="flex items-center gap-2">
-              <topic.icon size={14} className="text-[color:var(--color-blue-300)]" />
-              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">{topic.title}</h2>
-            </div>
-            <div className="mt-2 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
-              {topic.items.map((item) => (
-                <div key={item.q} className="py-3">
-                  <h3 className="text-[12px] font-medium text-[color:var(--color-ink)]">{item.q}</h3>
-                  <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
-                    {item.a}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      <HelpSearch topics={TOPICS} />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-5">
         <div>

@@ -5,6 +5,13 @@ const mocks = vi.hoisted(() => ({
   requireWriteAccess: vi.fn(),
   updateImage: vi.fn(),
   removeImage: vi.fn(),
+  putImage: vi.fn(),
+  deleteImage: vi.fn(),
+  signedFileUrl: vi.fn((key: string) => `/files/${key}`),
+  audit: vi.fn(),
+  dbSelectResults: [] as unknown[][],
+  insertedValues: [] as Record<string, unknown>[],
+  deletedCalls: 0,
 }));
 
 vi.mock('@/lib/auth/session', () => ({ getSessionUser: mocks.getSessionUser }));
@@ -13,6 +20,52 @@ vi.mock('@/lib/services/images', () => ({
   updateImage: mocks.updateImage,
   removeImage: mocks.removeImage,
 }));
+vi.mock('@/lib/storage', () => ({
+  MAX_IMAGE_BYTES: 8 * 1024 * 1024,
+  putImage: mocks.putImage,
+  deleteImage: mocks.deleteImage,
+  signedFileUrl: mocks.signedFileUrl,
+}));
+vi.mock('@/lib/audit', () => ({ audit: mocks.audit }));
+vi.mock('@/lib/db', () => {
+  const dbc = {
+    select: () => ({
+      from: () => ({
+        where: () => {
+          const rows = mocks.dbSelectResults.shift() ?? [];
+          return {
+            limit: async () => rows,
+            then: (resolve: (value: unknown[]) => unknown, reject?: (reason: unknown) => unknown) =>
+              Promise.resolve(rows).then(resolve, reject),
+          };
+        },
+      }),
+    }),
+    insert: () => ({
+      values: (vals: Record<string, unknown>) => {
+        mocks.insertedValues.push(vals);
+        return {
+          returning: async () => [
+            {
+              id: '33333333-3333-4333-8333-333333333333',
+              createdAt: new Date('2026-01-01T00:00:00Z'),
+              ...vals,
+            },
+          ],
+        };
+      },
+    }),
+    delete: () => ({
+      where: async () => {
+        mocks.deletedCalls += 1;
+      },
+    }),
+  };
+  return {
+    db: vi.fn(async () => dbc),
+    getDb: vi.fn(() => dbc),
+  };
+});
 
 import { PATCH } from '@/app/api/uploads/[id]/route';
 
@@ -92,5 +145,58 @@ describe('PATCH /api/uploads/[id]', () => {
     const response = await PATCH(patchRequest({ sortOrder: 10_000 }), context);
     expect(response.status).toBe(400);
     expect(mocks.updateImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('trade image thumbnails (images service)', () => {
+  const TRADE_ID = '44444444-4444-4444-8444-444444444444';
+
+  beforeEach(() => {
+    mocks.putImage.mockReset();
+    mocks.deleteImage.mockReset().mockResolvedValue(undefined);
+    mocks.signedFileUrl.mockClear();
+    mocks.audit.mockReset().mockResolvedValue(undefined);
+    mocks.dbSelectResults.length = 0;
+    mocks.insertedValues.length = 0;
+    mocks.deletedCalls = 0;
+  });
+
+  it('stores a distinct thumbKey when thumbData is provided and removes both keys', async () => {
+    const { addTradeImage, removeImage } = await vi.importActual<typeof import('@/lib/services/images')>(
+      '@/lib/services/images'
+    );
+
+    const fullKey = `${OWNER}/full-image.webp`;
+    const thumbKey = `${OWNER}/thumb-image.webp`;
+
+    mocks.dbSelectResults.push([{ id: TRADE_ID }], [{ bytes: 0 }], [{ bytes: 100_000_000 }], [{ max: -1 }]);
+    mocks.putImage
+      .mockResolvedValueOnce({ key: fullKey, byteSize: 4096, contentType: 'image/webp' })
+      .mockResolvedValueOnce({ key: thumbKey, byteSize: 512, contentType: 'image/webp' });
+
+    const fullBuf = Buffer.from('full-image-bytes');
+    const thumbBuf = Buffer.from('thumb-image-bytes');
+    const created = await addTradeImage(OWNER, fullBuf, {
+      tradeId: TRADE_ID,
+      caption: 'Entry',
+      category: 'entry',
+      thumbData: thumbBuf,
+    });
+
+    expect(mocks.putImage).toHaveBeenCalledTimes(2);
+    expect(mocks.putImage).toHaveBeenNthCalledWith(1, OWNER, fullBuf);
+    expect(mocks.putImage).toHaveBeenNthCalledWith(2, OWNER, thumbBuf);
+    expect(mocks.insertedValues[0]?.storageKey).toBe(fullKey);
+    expect(mocks.insertedValues[0]?.thumbKey).toBe(thumbKey);
+    expect(created.url).toBe(`/files/${fullKey}`);
+    expect(created.thumbUrl).toBe(`/files/${thumbKey}`);
+
+    mocks.dbSelectResults.push([{ storageKey: fullKey, thumbKey }]);
+    await removeImage(OWNER, IMAGE);
+
+    expect(mocks.deletedCalls).toBe(1);
+    expect(mocks.deleteImage).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteImage).toHaveBeenNthCalledWith(1, fullKey);
+    expect(mocks.deleteImage).toHaveBeenNthCalledWith(2, thumbKey);
   });
 });

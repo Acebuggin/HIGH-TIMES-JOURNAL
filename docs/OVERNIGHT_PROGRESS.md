@@ -164,3 +164,14 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   - `npm run build`: **exit 0** (Next.js 15.5.29).
   - `npm run db:migrate`: **7 migrations applied**.
   - `npm run vds:preflight`: **29 passed, 0 failed**.
+
+---
+
+## Queue Continuation: Vault Thumbnails, Searchable Help, Window Snapping & Multi-Viewport QA (2026-12-05)
+
+- **Remote CI verified green:** GitHub Actions run `47485090398` (`23f95935454005ea2e588884063d0ca395dc3f22`) completed with `conclusion: success` on both `Typecheck, test and build` and `Browser smoke (Playwright)`.
+- **Vault real thumbnails (`thumbKey`):** `apps/web/components/terminal/attachment-panel.tsx` generates a 480px WebP thumbnail (`toThumbWebp`) for uploads and annotations; `apps/web/app/api/uploads/route.ts` and `apps/web/lib/services/images.ts` store and clean up distinct `thumbKey` objects (`tests/uploads-patch.test.ts` 8/8 passed).
+- **Searchable Help Center & Window Snapping:** Created `apps/web/components/marketing/help-search.tsx` for `/help` (instant keyword + category filtering); added 16px grid snapping & clamping to `apps/web/components/terminal/workspace-windows.tsx`; fixed tablet/mobile `/dashboard` grid overflow via `min-w-0 overflow-x-hidden`.
+- **Queue 00–14 Cross-Reference:** Added explicit cross-reference table in `docs/QUEUE_STATUS.md`.
+- **Multi-viewport Visual QA (`scripts/capture-glass.mjs`):** **29 checks, 0 errors** across `1280x800`, `1440x900`, `1920x1080`, `1920x1200`, `2560x1440`, `768x1024`, and `390x844` in GLACIER and MIDNIGHT (`docs/media/glass/`).
+- **Smoke & Load Verification:** `npm run smoke` (**10 passed, 0 failed**), `npm run load` (**200 requests, concurrency 10, 0 failures**).
