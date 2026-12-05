@@ -17,12 +17,9 @@ import {
   TrendingUp,
   ShieldCheck,
   FileText,
-  Sun,
-  Moon,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   ArrowUpRight,
   ArrowDownRight,
 } from 'lucide-react';
@@ -30,6 +27,20 @@ import { cn } from '@/lib/utils';
 import './spatial-materials.css';
 import { SpatialArtwork, type SpatialConcept } from './spatial-artwork';
 import { SpatialWindowFrame, type SpatialWindowRect } from './spatial-window-frame';
+import { SpatialComponentLab } from './spatial-component-lab';
+import {
+  SpatialSegmentedControl,
+  ElasticSwitch,
+  ElasticLoader,
+  SpatialCheckbox,
+  type SpatialCheckboxState,
+} from '@/components/spatial/uiverse';
+import {
+  AccountBalance,
+  type AccountBalancePoint,
+  type AccountBalanceRange,
+} from '@/components/spatial/bencho/account-balance';
+import { SpatialDock, SpatialDockItem } from '@/components/spatial/spatial-dock';
 import {
   SYNTHETIC_CALENDAR_DAYS,
   SYNTHETIC_EQUITY_CURVE,
@@ -191,29 +202,46 @@ export function layoutForConcept(
     };
   }
 
-  // Default: silver-spatial
-  const leftW = clamp(snap16(compW * 0.46), 416, 544);
-  const rightW = clamp(snap16(compW - leftW - gap), 432, 576);
-  const calH = clamp(snap16(compH * 0.68), 416, 464);
-  const recH = clamp(snap16(compH - calH - gap), 152, 216);
-  const perfH = clamp(snap16(compH * 0.48), 272, 352);
-  const propH = clamp(snap16(compH - perfH - gap), 200, 248);
+  // Default: silver-spatial — Foundable reference proportions (dominant calendar, smaller staggered cards, >=30% negative space)
+  const calW = clamp(snap16(compW * 0.50), 480, 576);
+  const secW = clamp(snap16(compW * 0.32), 312, 352);
+  const recW = clamp(snap16(secW - 16), 296, 320);
+  const gapX = clamp(snap16(compW * 0.032), 20, 36);
+  const groupW = calW + gapX + secW;
+  const startX = Math.max(20, Math.round((safeW - groupW) / 2));
+
+  const calH = clamp(snap16(compH * 0.52), 336, 368);
+  const recH = clamp(snap16(compH * 0.30), 208, 224);
+  const perfH = clamp(snap16(compH * 0.50), 328, 368);
+  const propH = clamp(snap16(compH * 0.30), 192, 208);
+  const gapY = clamp(snap16(compH * 0.03), 16, 24);
+  const totalH = Math.max(calH + gapY + propH, 16 + recH + gapY + perfH);
+  const startY = Math.max(topReserve, Math.round((safeH - bottomReserve - totalH) / 2));
 
   return {
-    calendar: { x: offsetX, y: offsetY, width: leftW, height: calH, z: 30 },
-    receipt: { x: offsetX, y: offsetY + calH + gap, width: leftW, height: recH, z: 20 },
-    performance: { x: offsetX + leftW + gap, y: offsetY, width: rightW, height: perfH, z: 22 },
+    calendar: { x: startX, y: startY, width: calW, height: calH, z: 30 },
+    receipt: { x: startX + calW + gapX, y: startY + 16, width: recW, height: recH, z: 22 },
+    performance: {
+      x: startX + calW + gapX,
+      y: startY + 16 + recH + gapY,
+      width: secW,
+      height: perfH,
+      z: 24,
+    },
     prop: {
-      x: offsetX + leftW + gap,
-      y: offsetY + perfH + gap,
-      width: rightW,
+      x: startX + 24,
+      y: startY + calH + gapY,
+      width: recW,
       height: propH,
-      z: 21,
+      z: 20,
     },
     trade: {
-      x: Math.round(safeW / 2 - 208),
-      y: Math.max(topReserve, Math.round(safeH / 2 - 176)),
-      width: 416,
+      x:
+        safeW >= startX + groupW + 400
+          ? startX + groupW + 24
+          : Math.max(24, Math.round(safeW / 2 - 192)),
+      y: Math.max(topReserve, Math.round(safeH / 2 - 168)),
+      width: 384,
       height: 336,
       z: 35,
     },
@@ -267,8 +295,20 @@ export function SpatialLabClient() {
   const prefersReducedMotion = useReducedMotion();
   const stageRef = React.useRef<HTMLDivElement | null>(null);
 
+  const [viewMode, setViewMode] = React.useState<'workspace' | 'lab'>('workspace');
   const [concept, setConcept] = React.useState<SpatialConcept>('silver-spatial');
   const [dark, setDark] = React.useState<boolean>(false);
+  const [balanceRange, setBalanceRange] = React.useState<AccountBalanceRange>('30D');
+  const [balanceSeries, setBalanceSeries] = React.useState<AccountBalancePoint[]>(() =>
+    SYNTHETIC_EQUITY_CURVE.map((pt) => ({
+      date: pt.date,
+      balance: pt.equity,
+    })),
+  );
+  const [receiptChecks, setReceiptChecks] = React.useState<Record<string, SpatialCheckboxState>>(() =>
+    Object.fromEntries(SYNTHETIC_RECEIPT.steps.map((step) => [step, true])),
+  );
+  const [propSyncing, setPropSyncing] = React.useState<boolean>(false);
   const [stageSize, setStageSize] = React.useState<{ width: number; height: number }>({
     width: 1136,
     height: 856,
@@ -291,8 +331,9 @@ export function SpatialLabClient() {
     'London Open MNQ expansion + NY Pullback ES continuation. Zero rule breaks.',
   );
 
-  // Measure stage reliably on mount & resize
+  // Measure stage reliably on mount, resize, & when switching back to workspace
   React.useEffect(() => {
+    if (viewMode !== 'workspace') return;
     const el = stageRef.current;
     if (!el) return;
 
@@ -308,11 +349,13 @@ export function SpatialLabClient() {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [viewMode]);
 
   // Recompute layout when concept or stage dimensions change
   React.useEffect(() => {
-    setRects(layoutForConcept(concept, stageSize.width, stageSize.height));
+    const liveW = stageRef.current?.clientWidth || stageSize.width;
+    const liveH = stageRef.current?.clientHeight || stageSize.height;
+    setRects(layoutForConcept(concept, liveW, liveH));
   }, [concept, stageSize.width, stageSize.height]);
 
   const isCompact = stageSize.width < 920;
@@ -390,7 +433,9 @@ export function SpatialLabClient() {
     setCalendarMonth('2026-12');
     setSelectedDate('2026-12-05');
     setSelectedTradeId('sl-tr-13');
-    setRects(layoutForConcept(concept, stageSize.width, stageSize.height));
+    const liveW = stageRef.current?.clientWidth || stageSize.width;
+    const liveH = stageRef.current?.clientHeight || stageSize.height;
+    setRects(layoutForConcept(concept, liveW, liveH));
   }, [concept, stageSize.width, stageSize.height]);
 
   const handleSelectDate = React.useCallback(
@@ -440,9 +485,27 @@ export function SpatialLabClient() {
   const drawdownRemaining =
     SYNTHETIC_PROP_ACCOUNT.maxDrawdown - SYNTHETIC_PROP_ACCOUNT.drawdownUsed;
 
+  const handleBalanceRefresh = React.useCallback(async () => {
+    setPropSyncing(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setBalanceSeries((prev) => {
+        const last = prev[prev.length - 1];
+        if (!last) return prev;
+        const delta = prev.length % 2 === 0 ? 45 : -25;
+        return [...prev.slice(0, -1), { ...last, balance: last.balance + delta }];
+      });
+    } finally {
+      setPropSyncing(false);
+    }
+  }, []);
+
   return (
     <div
-      className="spatial-lab-root relative z-0 flex min-h-screen flex-col overflow-x-hidden"
+      className={cn(
+        'spatial-lab-root relative z-0 flex min-h-screen flex-col overflow-x-hidden',
+        dark && 'dark',
+      )}
       data-concept={concept}
       data-dark={dark ? 'true' : 'false'}
       style={{ color: dark ? '#f1f5f9' : '#0f141c' }}
@@ -450,75 +513,91 @@ export function SpatialLabClient() {
       <SpatialArtwork concept={concept} dark={dark} />
 
       {/* Compact 44px OS Top Bar */}
-      <header className="sl-topbar sticky top-0 z-50 flex items-center justify-between gap-3 px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex items-center gap-2">
+      <header
+        style={{ height: 'auto' }}
+        className="sl-topbar sticky top-0 z-50 flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-1.5 md:h-11 md:flex-nowrap md:px-4 md:py-0"
+      >
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <span
               aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-current opacity-85"
+              className="h-2 w-2 shrink-0 rounded-full bg-current opacity-85"
             />
-            <span className="truncate text-[11.5px] font-semibold tracking-[0.08em] uppercase">
+            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase sm:hidden">
+              HTT
+            </span>
+            <span className="hidden truncate text-[11.5px] font-semibold tracking-[0.08em] uppercase sm:inline">
               HIGH TIMES TRADINGS
             </span>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Spatial material concept"
-            className="hidden items-center gap-1 rounded-full border border-current/10 bg-current/[0.04] p-0.5 sm:flex"
-          >
-            {CONCEPT_OPTIONS.map((opt) => {
-              const selected = concept === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setConcept(opt.id)}
-                  style={{
-                    backgroundColor: selected
-                      ? dark
-                        ? 'rgba(248, 250, 252, 0.18)'
-                        : 'rgba(15, 20, 28, 0.12)'
-                      : 'transparent',
-                    color: 'var(--sl-ink)',
-                  }}
-                  className={cn(
-                    'rounded-full px-2.5 py-1 text-[11px] font-medium',
-                    selected ? 'shadow-xs' : 'opacity-65 hover:opacity-100',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SpatialSegmentedControl
+            ariaLabel="Lab view mode"
+            value={viewMode}
+            onValueChange={(v) => setViewMode(v as 'workspace' | 'lab')}
+            options={[
+              { value: 'workspace', label: 'Workspace' },
+              { value: 'lab', label: 'Lab' },
+            ]}
+          />
+
+          {viewMode === 'workspace' ? (
+            <div
+              role="tablist"
+              aria-label="Spatial material concept"
+              className="hidden items-center gap-1 rounded-full border border-current/10 bg-current/[0.04] p-0.5 lg:flex"
+            >
+              {CONCEPT_OPTIONS.map((opt) => {
+                const selected = concept === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setConcept(opt.id)}
+                    style={{
+                      backgroundColor: selected
+                        ? dark
+                          ? 'rgba(248, 250, 252, 0.18)'
+                          : 'rgba(15, 20, 28, 0.12)'
+                        : 'transparent',
+                      color: 'var(--sl-ink)',
+                    }}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-[11px] font-medium',
+                      selected ? 'shadow-xs' : 'opacity-65 hover:opacity-100',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <span className="hidden font-mono text-[11px] opacity-70 md:inline">
             Sat, Dec 5
           </span>
 
-          <button
-            type="button"
-            onClick={() => setDark((d) => !d)}
-            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-7 items-center gap-1.5 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
-          >
-            {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{dark ? 'Light' : 'Dark'}</span>
-          </button>
+          <ElasticSwitch
+            checked={dark}
+            onCheckedChange={setDark}
+            label={dark ? 'Midnight' : 'Glacier'}
+          />
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="flex h-7 items-center gap-1 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>Reset</span>
-          </button>
+          {viewMode === 'workspace' ? (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="flex h-7 items-center gap-1 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset</span>
+            </button>
+          ) : null}
 
           <span className="hidden rounded-full border border-current/12 px-2 py-0.5 font-mono text-[10px] opacity-65 xl:inline">
             Dev Lab · Synthetic
@@ -526,8 +605,12 @@ export function SpatialLabClient() {
         </div>
       </header>
 
-      {/* Main Spatial Desktop Area */}
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_304px]">
+      {viewMode === 'lab' ? (
+        <main className="flex-1 overflow-y-auto">
+          <SpatialComponentLab dark={dark} onToggleDark={setDark} />
+        </main>
+      ) : (
+        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_304px]">
         {/* Spatial Window Stage */}
         <main
           ref={stageRef}
@@ -632,127 +715,129 @@ export function SpatialLabClient() {
                     </div>
                   </div>
 
-                  {/* 7-column calendar grid */}
-                  <div className="grid grid-cols-7 gap-y-1 text-center">
-                    {WEEKDAYS.map((wd) => (
-                      <div
-                        key={wd}
-                        className="pb-1 text-[10px] font-medium tracking-wide uppercase opacity-50"
-                      >
-                        {wd}
-                      </div>
-                    ))}
-                    {monthCells.map((day, idx) => {
-                      if (day === null) {
-                        return <div key={`empty-${idx}`} className="h-9" />;
-                      }
-                      const dayStr = String(day).padStart(2, '0');
-                      const dateStr = `${calendarMonth}-${dayStr}`;
-                      const summary = calendarByDate.get(dateStr);
-                      const isSelected = selectedDate === dateStr;
-                      const isWin = summary && summary.netPnl > 0;
-                      const isLoss = summary && summary.netPnl < 0;
-
-                      return (
-                        <button
-                          key={dateStr}
-                          type="button"
-                          onClick={() => handleSelectDate(dateStr)}
-                          className="group flex h-9 flex-col items-center justify-center gap-0.5 rounded-lg transition hover:bg-current/[0.06]"
+                  {/* Split-pane Calendar Grid + Selected Day Trades (Foundable layout) */}
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+                    {/* 7-column calendar grid */}
+                    <div className="grid min-w-0 flex-1 grid-cols-7 gap-y-0.5 text-center">
+                      {WEEKDAYS.map((wd) => (
+                        <div
+                          key={wd}
+                          className="pb-1 text-[10px] font-medium tracking-wide uppercase opacity-50"
                         >
-                          <span
-                            className={cn(
-                              'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11.5px] tabular-nums transition',
-                              isSelected
-                                ? 'bg-rose-500 font-semibold text-white shadow-xs'
-                                : 'group-hover:bg-current/10',
-                            )}
+                          {wd}
+                        </div>
+                      ))}
+                      {monthCells.map((day, idx) => {
+                        if (day === null) {
+                          return <div key={`empty-${idx}`} className="h-8" />;
+                        }
+                        const dayStr = String(day).padStart(2, '0');
+                        const dateStr = `${calendarMonth}-${dayStr}`;
+                        const summary = calendarByDate.get(dateStr);
+                        const isSelected = selectedDate === dateStr;
+                        const isWin = summary && summary.netPnl > 0;
+                        const isLoss = summary && summary.netPnl < 0;
+
+                        return (
+                          <button
+                            key={dateStr}
+                            type="button"
+                            onClick={() => handleSelectDate(dateStr)}
+                            className="group flex h-8 flex-col items-center justify-center gap-0.5 rounded-lg transition hover:bg-current/[0.06]"
                           >
-                            {day}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'h-1 w-1 rounded-full',
-                              isWin
-                                ? 'bg-emerald-500'
-                                : isLoss
-                                  ? 'bg-rose-500'
-                                  : 'bg-transparent',
-                            )}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Selected Day Inline Trades */}
-                  <div className="mt-auto border-t border-current/10 pt-2.5">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                      <span className="font-medium opacity-75">
-                        {selectedDate} · {dayTrades.length}{' '}
-                        {dayTrades.length === 1 ? 'trade' : 'trades'}
-                      </span>
-                      {selectedDaySummary ? (
-                        <span
-                          className={cn(
-                            'font-mono font-semibold tabular-nums',
-                            selectedDaySummary.netPnl >= 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400',
-                          )}
-                        >
-                          {formatCurrency(selectedDaySummary.netPnl, true)}
-                        </span>
-                      ) : (
-                        <span className="text-[10.5px] opacity-50">No executions</span>
-                      )}
-                    </div>
-
-                    {dayTrades.length > 0 ? (
-                      <div className="flex flex-col gap-1">
-                        {dayTrades.map((trade) => {
-                          const isCurrent = trade.id === selectedTradeId;
-                          return (
-                            <button
-                              key={trade.id}
-                              type="button"
-                              onClick={() => handleSelectTrade(trade, true)}
+                            <span
                               className={cn(
-                                'flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-[11.5px] transition',
-                                isCurrent
-                                  ? 'border-current/25 bg-current/10'
-                                  : 'border-current/8 bg-current/[0.03] hover:bg-current/[0.07]',
+                                'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] tabular-nums transition',
+                                isSelected
+                                  ? 'bg-rose-500 font-semibold text-white shadow-xs'
+                                  : 'group-hover:bg-current/10',
                               )}
                             >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span className="font-mono font-semibold">{trade.symbol}</span>
-                                <span className="rounded bg-current/10 px-1.5 py-0.5 text-[10px] opacity-80">
-                                  {trade.direction}
-                                </span>
-                                <span className="truncate text-[11px] opacity-65">
-                                  {trade.setup}
-                                </span>
-                              </div>
-                              <span
+                              {day}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'h-1 w-1 rounded-full',
+                                isWin
+                                  ? 'bg-emerald-500'
+                                  : isLoss
+                                    ? 'bg-rose-500'
+                                    : 'bg-transparent',
+                              )}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Selected Day Split-Pane Trades */}
+                    <div className="flex shrink-0 flex-col border-t border-current/10 pt-2 sm:w-[196px] sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+                      <div className="mb-2 flex items-center justify-between text-[11px]">
+                        <span className="font-medium opacity-75">
+                          {selectedDate.slice(5)} · {dayTrades.length}{' '}
+                          {dayTrades.length === 1 ? 'trade' : 'trades'}
+                        </span>
+                        {selectedDaySummary ? (
+                          <span
+                            className={cn(
+                              'font-mono font-semibold tabular-nums',
+                              selectedDaySummary.netPnl >= 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400',
+                            )}
+                          >
+                            {formatCurrency(selectedDaySummary.netPnl, true)}
+                          </span>
+                        ) : (
+                          <span className="text-[10.5px] opacity-50">Idle</span>
+                        )}
+                      </div>
+
+                      {dayTrades.length > 0 ? (
+                        <div className="flex flex-col gap-1.5">
+                          {dayTrades.map((trade) => {
+                            const isCurrent = trade.id === selectedTradeId;
+                            return (
+                              <button
+                                key={trade.id}
+                                type="button"
+                                onClick={() => handleSelectTrade(trade, true)}
                                 className={cn(
-                                  'shrink-0 font-mono font-semibold tabular-nums',
-                                  trade.netPnl >= 0
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400',
+                                  'flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[11px] transition',
+                                  isCurrent
+                                    ? 'border-current/25 bg-current/10'
+                                    : 'border-current/8 bg-current/[0.03] hover:bg-current/[0.07]',
                                 )}
                               >
-                                {formatCurrency(trade.netPnl, true)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-dashed border-current/12 px-2.5 py-2 text-[11px] opacity-55">
-                        Select a marked trading day to inspect executions.
-                      </div>
-                    )}
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-mono font-semibold">{trade.symbol}</span>
+                                  <span
+                                    className={cn(
+                                      'font-mono font-semibold tabular-nums',
+                                      trade.netPnl >= 0
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : 'text-rose-600 dark:text-rose-400',
+                                    )}
+                                  >
+                                    {formatCurrency(trade.netPnl, true)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[10px] opacity-65">
+                                  <span>{trade.direction}</span>
+                                  <span>·</span>
+                                  <span className="truncate">{trade.setup}</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="rounded-lg border border-dashed border-current/12 px-2.5 py-2 text-[11px] opacity-55">
+                          Select a marked trading day to inspect executions.
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </SpatialWindowFrame>
@@ -773,7 +858,7 @@ export function SpatialLabClient() {
                 onResizeEnd={handleResizeEnd}
                 onMinimize={minimizeWindow}
               >
-                <div className="flex h-full flex-col justify-between gap-2">
+                <div className="flex flex-col gap-2.5">
                   <div className="flex items-baseline justify-between">
                     <div>
                       <div className="text-[10.5px] tracking-wide uppercase opacity-60">
@@ -793,17 +878,19 @@ export function SpatialLabClient() {
                     </div>
                   </div>
 
-                  <ul className="space-y-1 border-t border-current/10 pt-2">
+                  <div className="flex flex-col items-start gap-1.5 border-t border-current/10 pt-2">
                     {SYNTHETIC_RECEIPT.steps.map((step) => (
-                      <li
+                      <SpatialCheckbox
                         key={step}
-                        className="flex items-center gap-1.5 text-[11px] opacity-85"
-                      >
-                        <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
-                        <span className="truncate">{step}</span>
-                      </li>
+                        checked={receiptChecks[step] ?? true}
+                        onCheckedChange={(next) =>
+                          setReceiptChecks((prev) => ({ ...prev, [step]: next }))
+                        }
+                        label={step}
+                        className="w-full text-[11px]"
+                      />
                     ))}
-                  </ul>
+                  </div>
                 </div>
               </SpatialWindowFrame>
             ) : null}
@@ -813,7 +900,7 @@ export function SpatialLabClient() {
                 key="performance"
                 id="performance"
                 title="Performance Lab"
-                badge="Equity Curve"
+                badge="Account Balance"
                 tier="secondary"
                 active={focusedId === 'performance'}
                 rect={rects.performance}
@@ -823,86 +910,15 @@ export function SpatialLabClient() {
                 onResizeEnd={handleResizeEnd}
                 onMinimize={minimizeWindow}
               >
-                <div className="flex h-full flex-col gap-2.5">
-                  <div className="grid grid-cols-3 gap-2 rounded-lg border border-current/10 bg-current/[0.03] px-2.5 py-1.5">
-                    <div>
-                      <div className="text-[10px] opacity-60">Net Profit</div>
-                      <div className="font-mono text-[12.5px] font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
-                        +$2,840.00
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] opacity-60">Win Rate</div>
-                      <div className="font-mono text-[12.5px] font-semibold tabular-nums">
-                        78.6% win
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] opacity-60">Max DD</div>
-                      <div className="whitespace-nowrap font-mono text-[12.5px] font-semibold tabular-nums">
-                        $420.00
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="min-h-[140px] w-full flex-1 overflow-hidden">
-                    <ResponsiveContainer
-                      key={`${concept}-${rects.performance.width}-${rects.performance.height}`}
-                      width="100%"
-                      height="100%"
-                    >
-                      <AreaChart
-                        data={SYNTHETIC_EQUITY_CURVE}
-                        margin={{ top: 8, right: 14, left: -12, bottom: 4 }}
-                      >
-                        <defs>
-                          <linearGradient id="sl-eq-fill" x1="0" y1="0" x2="0" y2="1">
-                            <stop
-                              offset="0%"
-                              stopColor={dark ? '#94a3b8' : '#334155'}
-                              stopOpacity={0.32}
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor={dark ? '#94a3b8' : '#334155'}
-                              stopOpacity={0.02}
-                            />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke={dark ? 'rgba(226,232,240,0.08)' : 'rgba(15,20,28,0.08)'}
-                          vertical={false}
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={(val: string) => val.slice(5)}
-                          tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.55 }}
-                          axisLine={false}
-                          tickLine={false}
-                          minTickGap={22}
-                        />
-                        <YAxis
-                          domain={[50000, 53000]}
-                          ticks={[50000, 51000, 52000, 53000]}
-                          tickFormatter={(val: number) => `$${Math.round(val / 1000)}k`}
-                          tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.55 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip content={<EquityTooltip />} />
-                        <Area
-                          type="monotone"
-                          dataKey="equity"
-                          stroke={dark ? '#e2e8f0' : '#0f172a'}
-                          strokeWidth={1.75}
-                          fill="url(#sl-eq-fill)"
-                          isAnimationActive={false}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
+                <AccountBalance
+                  series={balanceSeries}
+                  onRefresh={handleBalanceRefresh}
+                  accountLabel="Apex 50K Evaluation"
+                  range={balanceRange}
+                  onRangeChange={setBalanceRange}
+                  compact
+                  className="border-0 bg-transparent p-0 shadow-none"
+                />
               </SpatialWindowFrame>
             ) : null}
 
@@ -951,13 +967,14 @@ export function SpatialLabClient() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-current/10 pt-2 text-[11px]">
+                  <div className="flex items-center justify-between border-t border-current/10 pt-2 text-[11px]">
                     <div>
                       <div className="text-[10px] opacity-60">Trailing DD Headroom</div>
                       <div className="font-mono font-semibold tabular-nums">
                         {formatCurrency(drawdownRemaining)} left
                       </div>
                     </div>
+                    <ElasticLoader active={propSyncing} size="sm" label={propSyncing ? 'Syncing' : 'Synced'} />
                     <div className="text-right">
                       <div className="text-[10px] opacity-60">Daily Loss Limit</div>
                       <div className="font-mono font-semibold tabular-nums">
@@ -1057,55 +1074,29 @@ export function SpatialLabClient() {
             ) : null}
           </AnimatePresence>
 
-          {/* Centered Floating Application Dock */}
+          {/* Centered Floating Magic UI Spatial Dock */}
           <div className="pointer-events-none fixed right-0 bottom-3.5 left-0 z-40 flex justify-center lg:right-[304px]">
-            <nav
-              aria-label="Application dock"
-              className="sl-dock pointer-events-auto flex items-center gap-1.5 rounded-2xl px-2.5 py-1.5"
-            >
+            <SpatialDock ariaLabel="Application dock" className="pointer-events-auto">
               {WINDOW_METAS.map((win) => {
                 const isOpen = openWindows[win.id];
                 const isFocused = isOpen && focusedId === win.id;
                 return (
-                  <motion.button
+                  <SpatialDockItem
                     key={win.id}
-                    type="button"
-                    aria-label={win.title}
-                    title={win.title}
+                    label={win.title}
+                    icon={dockIcons[win.id]}
+                    open={isOpen}
+                    active={isFocused}
                     onClick={() => toggleFromDock(win.id)}
-                    whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.06 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                    className={cn(
-                      'relative flex h-9 w-9 flex-col items-center justify-center rounded-xl border transition-colors',
-                      isFocused
-                        ? 'border-current/25 bg-current/12 opacity-100'
-                        : isOpen
-                          ? 'border-current/10 bg-current/[0.05] opacity-85 hover:opacity-100'
-                          : 'border-transparent opacity-55 hover:bg-current/[0.06] hover:opacity-90',
-                    )}
-                  >
-                    {dockIcons[win.id]}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'mt-0.5 h-1 w-1 rounded-full transition-opacity',
-                        isFocused
-                          ? 'bg-emerald-500 opacity-100'
-                          : isOpen
-                            ? 'bg-current opacity-65'
-                            : 'opacity-0',
-                      )}
-                    />
-                  </motion.button>
+                  />
                 );
               })}
-            </nav>
+            </SpatialDock>
           </div>
         </main>
 
         {/* Persistent Right Contextual Trading Inspector */}
-        <aside className="sl-inspector z-30 flex flex-col gap-4 p-4">
+        <aside className="sl-inspector z-30 flex flex-col gap-4 p-4 pb-24 lg:pb-4">
           <div className="flex items-center justify-between border-b border-current/10 pb-2.5">
             <div>
               <div className="text-[10px] font-semibold tracking-[0.08em] uppercase opacity-55">
@@ -1234,7 +1225,8 @@ export function SpatialLabClient() {
             />
           </div>
         </aside>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
