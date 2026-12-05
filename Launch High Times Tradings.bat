@@ -102,6 +102,7 @@ echo ERROR: A server holding port %HTT_PORT% could not be stopped.
 echo Port %HTT_PORT% is held by:
 netstat -ano | findstr /R /C:":%HTT_PORT% .*LISTENING"
 echo Close the window running it, or end it with taskkill /PID n /T /F
+echo where n is the last number above.
 pause
 exit /b 1
 
@@ -110,8 +111,9 @@ echo.
 echo ERROR: Port %HTT_PORT% is already in use by another program.
 echo Port %HTT_PORT% is held by:
 netstat -ano | findstr /R /C:":%HTT_PORT% .*LISTENING"
-echo Stop that program, or change HTT_PORT near the top of this file and the
-echo dev script in apps/web/package.json to match.
+echo Close the window that started it, or end it with taskkill /PID n /T /F
+echo where n is the last number above. To use another port, change HTT_PORT and
+echo the dev script in apps/web/package.json.
 pause
 exit /b 1
 
