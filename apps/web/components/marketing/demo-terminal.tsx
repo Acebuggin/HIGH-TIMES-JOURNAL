@@ -294,7 +294,7 @@ const FIXTURES: DemoTradeFixture[] = [
     grade: 'A',
     duration: '26m',
     screenshots: 2,
-    note: 'Clean opening range break with volume expansion and a orderly pullback.',
+    note: 'Clean opening range break with volume expansion and an orderly pullback.',
   },
   {
     id: 'd15',
@@ -892,7 +892,7 @@ export function DemoTerminal() {
                           aria-pressed={selected}
                           aria-label={`${shortDate(key)}${total ? `, ${money(total.net, 'USD', true)}, ${total.count} ${total.count === 1 ? 'trade' : 'trades'}` : ', no trades'}`}
                           className={cn(
-                            'flex h-[52px] flex-col rounded border p-1 text-left transition-colors',
+                            'flex h-[52px] min-w-0 flex-col overflow-hidden rounded border p-1 text-left transition-colors',
                             selected
                               ? 'border-[color:var(--color-blue-400)] bg-[color:var(--color-accent-soft)]/35'
                               : 'border-[color:var(--color-line-soft)] hover:border-[color:var(--color-line-strong)]',
@@ -906,7 +906,7 @@ export function DemoTerminal() {
                           </span>
                           {total ? (
                             <>
-                              <span className={cn('mt-auto font-mono text-[9.5px]', pnlClass(total.net))}>
+                              <span className={cn('mt-auto w-full truncate font-mono text-[8.5px] sm:text-[9.5px]', pnlClass(total.net))}>
                                 {money(total.net, 'USD', true)}
                               </span>
                               <span className="text-[8px] text-[color:var(--color-muted-dim)]">{total.count}t</span>

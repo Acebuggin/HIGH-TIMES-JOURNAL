@@ -279,6 +279,30 @@ export async function saveReviewAction(formData: FormData): Promise<void> {
   redirect(`/review?saved=1&date=${parsed.data.date}`);
 }
 
+export async function saveDashboardDayJournalAction(formData: FormData): Promise<{ ok: boolean }> {
+  const user = await guardWrite();
+  const date = text(formData, 'date');
+  const notes = text(formData, 'notes');
+  if (!date) return { ok: false };
+  await saveReview(user.id, {
+    date,
+    scope: 'daily',
+    accountId: null,
+    wentWell: '',
+    wentWrong: '',
+    planAdherence: null,
+    emotionalState: '',
+    bestSetup: '',
+    biggestMistake: '',
+    lessons: '',
+    nextSession: '',
+    notes,
+  });
+  revalidatePath('/dashboard');
+  revalidatePath('/review');
+  return { ok: true };
+}
+
 export async function saveNoteAction(formData: FormData): Promise<void> {
   const user = await guardWrite();
   const parsed = noteSchema.safeParse({

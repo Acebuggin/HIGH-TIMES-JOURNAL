@@ -151,18 +151,18 @@ html[data-theme='midnight'] {
 @utility surface {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: 0.875rem;
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-radius: var(--sl-user-radius, 0.875rem);
+  backdrop-filter: blur(var(--sl-user-blur, 20px)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--sl-user-blur, 20px)) saturate(160%);
   box-shadow: var(--htt-surface-shadow);
 }
 
 @utility surface-soft {
   background: var(--color-rail);
   border: 1px solid var(--color-line-soft);
-  border-radius: 0.875rem;
-  backdrop-filter: blur(16px) saturate(145%);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border-radius: var(--sl-user-radius, 0.875rem);
+  backdrop-filter: blur(var(--sl-user-blur, 16px)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--sl-user-blur, 16px)) saturate(145%);
 }
 
 @utility focus-ring {
@@ -204,19 +204,28 @@ html[data-theme='midnight'] {
 }
 
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--color-rail);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2a3343;
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 999px;
-  border: 2px solid var(--color-rail);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a465b;
+  background: rgba(100, 116, 139, 0.45);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html[data-theme='midnight'] ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -278,13 +287,14 @@ html[data-theme='midnight'] .spatial-stage-backdrop {
   background-image:
     linear-gradient(
       118deg,
-      rgba(96, 165, 250, 0.1) 0%,
-      rgba(15, 23, 42, 0.25) 26%,
-      rgba(56, 189, 248, 0.08) 48%,
-      rgba(15, 23, 42, 0.35) 72%,
-      rgba(37, 99, 235, 0.12) 100%
+      rgba(148, 163, 184, 0.14) 0%,
+      rgba(15, 23, 42, 0.22) 24%,
+      rgba(96, 165, 250, 0.14) 44%,
+      rgba(15, 23, 42, 0.34) 68%,
+      rgba(148, 163, 184, 0.12) 86%,
+      rgba(56, 189, 248, 0.14) 100%
     ),
-    radial-gradient(760px 420px at 18% 12%, rgba(37, 99, 235, 0.16), transparent 65%),
+    radial-gradient(820px 460px at 18% 12%, rgba(59, 130, 246, 0.2), transparent 65%),
     linear-gradient(145deg, #070b13 0%, #0d1320 50%, #080c15 100%);
 }
 
@@ -319,13 +329,14 @@ html[data-spatial='true'][data-theme='midnight'] body {
   background-image:
     linear-gradient(
       118deg,
-      rgba(96, 165, 250, 0.1) 0%,
-      rgba(15, 23, 42, 0.25) 26%,
-      rgba(56, 189, 248, 0.08) 48%,
-      rgba(15, 23, 42, 0.35) 72%,
-      rgba(37, 99, 235, 0.12) 100%
+      rgba(148, 163, 184, 0.14) 0%,
+      rgba(15, 23, 42, 0.22) 24%,
+      rgba(96, 165, 250, 0.14) 44%,
+      rgba(15, 23, 42, 0.34) 68%,
+      rgba(148, 163, 184, 0.12) 86%,
+      rgba(56, 189, 248, 0.14) 100%
     ),
-    radial-gradient(860px 480px at 18% 12%, rgba(37, 99, 235, 0.18), transparent 65%),
+    radial-gradient(860px 480px at 18% 12%, rgba(59, 130, 246, 0.2), transparent 65%),
     linear-gradient(145deg, #060911 0%, #0c1220 50%, #070b14 100%);
 }
 

@@ -92,8 +92,9 @@ export default async function AccountsPage({
         ))}
       </div>
 
-      <div className="grid gap-3 2xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Panel
+      <div className="grid min-w-0 gap-3 2xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0">
+          <Panel
           title="Accounts"
           description="Each book keeps its own trades, balance and configured rule progress."
           actions={
@@ -235,6 +236,7 @@ export default async function AccountsPage({
             </div>
           )}
         </Panel>
+        </div>
 
         <Panel
           className="2xl:sticky 2xl:top-[72px] 2xl:self-start"

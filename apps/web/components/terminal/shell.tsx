@@ -25,7 +25,13 @@ import {
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/brand';
-import { ThemeToggle } from '@/components/theme-provider';
+import { ThemeToggle, useTheme } from '@/components/theme-provider';
+import '@/components/design/spatial-materials.css';
+import { SpatialArtwork } from '@/components/design/spatial-artwork';
+import {
+  SpatialCustomizeMenu,
+  DEFAULT_PERSONALIZATION,
+} from '@/components/design/spatial-customize-menu';
 import { cn, initials } from '@/lib/utils';
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -212,9 +218,29 @@ export function TerminalShell({
   }, [mobileOpen]);
 
   const openSection = SECTIONS.find((section) => section.id === openSectionId) ?? current;
+  const { theme, personalization, setPersonalization, resetPersonalization } = useTheme();
+  const isDark = theme === 'midnight';
+  const isCustomized =
+    personalization.presetId !== 'silver-glacier' ||
+    personalization.blurPx !== DEFAULT_PERSONALIZATION.blurPx ||
+    personalization.glassOpacityPct !== DEFAULT_PERSONALIZATION.glassOpacityPct ||
+    personalization.cornerRadiusPx !== DEFAULT_PERSONALIZATION.cornerRadiusPx;
 
   return (
-    <div className="flex min-h-screen bg-[color:var(--color-canvas)]">
+    <div
+      className={cn(
+        'spatial-lab-root relative z-0 flex min-h-screen',
+        isDark && 'dark',
+      )}
+      data-concept={personalization.concept}
+      data-dark={isDark ? 'true' : 'false'}
+      data-customized={isCustomized ? 'true' : 'false'}
+    >
+      <SpatialArtwork
+        concept={personalization.concept}
+        dark={isDark}
+        backdropTint={personalization.backdropTint}
+      />
       <a
         href="#main-content"
         className="sr-only z-[100] rounded-md bg-white px-3 py-2 text-sm text-black focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -290,7 +316,7 @@ export function TerminalShell({
         id="contextual-sidebar"
         className={cn(
           'sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)] backdrop-blur-xl transition-[width] duration-150 lg:flex',
-          sidebarOpen ? 'w-[232px]' : 'w-0 overflow-hidden border-r-0'
+          sidebarOpen ? 'w-[232px] min-w-[232px]' : 'w-0 overflow-hidden border-r-0'
         )}
         aria-label={`${openSection.label} navigation`}
         aria-hidden={!sidebarOpen}
@@ -312,6 +338,13 @@ export function TerminalShell({
         </div>
 
         <div className="flex-1 overflow-y-auto px-2 py-3">
+          <Link
+            href="/ledger?new=1"
+            style={{ backgroundColor: personalization.accentColor }}
+            className="mb-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold text-white shadow-xs transition hover:opacity-95"
+          >
+            + Log a trade
+          </Link>
           <NavItems items={openSection.items} pathname={pathname} />
         </div>
 
@@ -421,7 +454,11 @@ export function TerminalShell({
           </div>
 
           <div className="flex items-center gap-2">
-            <ThemeToggle />
+            <SpatialCustomizeMenu
+              value={personalization}
+              onChange={setPersonalization}
+              onResetAll={resetPersonalization}
+            />
             {user.role === 'admin' ? (
               <Link
                 href="/admin"
@@ -437,7 +474,8 @@ export function TerminalShell({
             ) : null}
             <Link
               href="/ledger?new=1"
-              className="inline-flex h-8 items-center rounded-md bg-[color:var(--color-blue-500)] px-3 text-[11.5px] font-medium text-white transition-colors hover:bg-[#1d4ed8]"
+              style={{ backgroundColor: personalization.accentColor }}
+              className="inline-flex h-8 items-center rounded-xl px-3 text-[11.5px] font-semibold text-white transition-opacity hover:opacity-95"
             >
               Log a trade
             </Link>
