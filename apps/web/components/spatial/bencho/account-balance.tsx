@@ -2,7 +2,7 @@
 
 /* Adapted from Bencho Balance by Lorenzo Cabra - https://bencho.dev/blocks/pull (MIT License - https://bencho.dev/licence) */
 
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn, money } from '@/lib/utils';
 import { PullToRefresh } from './pull-to-refresh';
@@ -64,6 +64,7 @@ function formatShortDate(dateStr: string): string {
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   }).format(new Date(ms));
 }
 
@@ -77,7 +78,12 @@ export function AccountBalance({
   compact = false,
   className,
 }: AccountBalanceProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const rawPrefersReducedMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const prefersReducedMotion = mounted && Boolean(rawPrefersReducedMotion);
   const gradientId = useId();
   const tabListId = useId();
 

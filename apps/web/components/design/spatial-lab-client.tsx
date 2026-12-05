@@ -22,6 +22,8 @@ import {
   ChevronRight,
   ArrowUpRight,
   ArrowDownRight,
+  Pencil,
+  Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import './spatial-materials.css';
@@ -73,6 +75,8 @@ const CONCEPT_OPTIONS: { id: SpatialConcept; label: string }[] = [
   { id: 'crystal', label: 'Crystal' },
   { id: 'titanium', label: 'Titanium' },
 ];
+
+const SAVED_LAYOUTS_STORAGE_KEY = 'htt.spatialLab.savedLayouts.v1';
 
 const DEFAULT_OPEN_WINDOWS: Record<WindowId, boolean> = {
   calendar: true,
@@ -307,6 +311,11 @@ export function SpatialLabClient() {
   const [viewMode, setViewMode] = React.useState<'workspace' | 'lab'>('workspace');
   const [concept, setConcept] = React.useState<SpatialConcept>('silver-spatial');
   const [dark, setDark] = React.useState<boolean>(false);
+  const [isEditingLayout, setIsEditingLayout] = React.useState<boolean>(false);
+  const [savedLayouts, setSavedLayouts] = React.useState<
+    Partial<Record<SpatialConcept, Record<WindowId, SpatialWindowRect>>>
+  >({});
+  const [layoutsLoaded, setLayoutsLoaded] = React.useState<boolean>(false);
   const [balanceRange, setBalanceRange] = React.useState<AccountBalanceRange>('30D');
   const [balanceSeries, setBalanceSeries] = React.useState<AccountBalancePoint[]>(() =>
     SYNTHETIC_EQUITY_CURVE.map((pt) => ({
@@ -360,12 +369,36 @@ export function SpatialLabClient() {
     return () => observer.disconnect();
   }, [viewMode]);
 
-  // Recompute layout when concept or stage dimensions change
+  // Load saved custom layouts after mount (hydration-safe)
   React.useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SAVED_LAYOUTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<
+          Record<SpatialConcept, Record<WindowId, SpatialWindowRect>>
+        >;
+        if (parsed && typeof parsed === 'object') {
+          setSavedLayouts(parsed);
+        }
+      }
+    } catch {
+      // Ignore malformed localStorage data
+    } finally {
+      setLayoutsLoaded(true);
+    }
+  }, []);
+
+  // Recompute layout when concept or stage dimensions change, preserving saved custom layout
+  React.useEffect(() => {
+    const saved = savedLayouts[concept];
+    if (saved && saved.calendar && saved.receipt && saved.performance && saved.prop && saved.trade) {
+      setRects(saved);
+      return;
+    }
     const liveW = stageRef.current?.clientWidth || stageSize.width;
     const liveH = stageRef.current?.clientHeight || stageSize.height;
     setRects(layoutForConcept(concept, liveW, liveH));
-  }, [concept, stageSize.width, stageSize.height]);
+  }, [concept, stageSize.width, stageSize.height, savedLayouts, layoutsLoaded]);
 
   const isCompact = stageSize.width < 920;
 
@@ -417,31 +450,68 @@ export function SpatialLabClient() {
     [openWindows, focusedId, focusWindow, minimizeWindow],
   );
 
-  const handleDragEnd = React.useCallback((id: string, next: { x: number; y: number }) => {
-    const winId = id as WindowId;
-    setRects((prev) => ({
-      ...prev,
-      [winId]: { ...prev[winId], x: next.x, y: next.y },
-    }));
-  }, []);
-
-  const handleResizeEnd = React.useCallback(
-    (id: string, next: { width: number; height: number }) => {
-      const winId = id as WindowId;
-      setRects((prev) => ({
-        ...prev,
-        [winId]: { ...prev[winId], width: next.width, height: next.height },
-      }));
+  const persistConceptLayout = React.useCallback(
+    (targetConcept: SpatialConcept, nextRects: Record<WindowId, SpatialWindowRect>) => {
+      setSavedLayouts((prev) => {
+        const updated = { ...prev, [targetConcept]: nextRects };
+        try {
+          window.localStorage.setItem(SAVED_LAYOUTS_STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore storage quota / private mode errors
+        }
+        return updated;
+      });
     },
     [],
   );
 
+  const handleDragEnd = React.useCallback(
+    (id: string, next: { x: number; y: number }) => {
+      const winId = id as WindowId;
+      setRects((prev) => {
+        const nextRects = {
+          ...prev,
+          [winId]: { ...prev[winId], x: next.x, y: next.y },
+        };
+        persistConceptLayout(concept, nextRects);
+        return nextRects;
+      });
+    },
+    [concept, persistConceptLayout],
+  );
+
+  const handleResizeEnd = React.useCallback(
+    (id: string, next: { width: number; height: number }) => {
+      const winId = id as WindowId;
+      setRects((prev) => {
+        const nextRects = {
+          ...prev,
+          [winId]: { ...prev[winId], width: next.width, height: next.height },
+        };
+        persistConceptLayout(concept, nextRects);
+        return nextRects;
+      });
+    },
+    [concept, persistConceptLayout],
+  );
+
   const handleReset = React.useCallback(() => {
+    setIsEditingLayout(false);
     setOpenWindows(DEFAULT_OPEN_WINDOWS);
     setFocusedId('calendar');
     setCalendarMonth('2026-12');
     setSelectedDate('2026-12-05');
     setSelectedTradeId('sl-tr-13');
+    setSavedLayouts((prev) => {
+      const next = { ...prev };
+      delete next[concept];
+      try {
+        window.localStorage.setItem(SAVED_LAYOUTS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
     const liveW = stageRef.current?.clientWidth || stageSize.width;
     const liveH = stageRef.current?.clientHeight || stageSize.height;
     setRects(layoutForConcept(concept, liveW, liveH));
@@ -598,14 +668,42 @@ export function SpatialLabClient() {
           />
 
           {viewMode === 'workspace' ? (
-            <button
-              type="button"
-              onClick={handleReset}
-              className="flex h-7 items-center gap-1 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </button>
+            <>
+              {!isCompact ? (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingLayout((prev) => !prev)}
+                  aria-pressed={isEditingLayout}
+                  className={cn(
+                    'flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition',
+                    isEditingLayout
+                      ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'border-current/12 bg-current/[0.04] hover:bg-current/10',
+                  )}
+                >
+                  {isEditingLayout ? (
+                    <>
+                      <Check className="h-3 w-3" />
+                      <span>Done</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pencil className="h-3 w-3" />
+                      <span>Edit Layout</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={handleReset}
+                className="flex h-7 items-center gap-1 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Reset</span>
+              </button>
+            </>
           ) : null}
 
           <span className="hidden rounded-full border border-current/12 px-2 py-0.5 font-mono text-[10px] opacity-65 xl:inline">
@@ -682,6 +780,7 @@ export function SpatialLabClient() {
                 active={focusedId === 'calendar'}
                 rect={rects.calendar}
                 compact={isCompact}
+                editable={isEditingLayout}
                 onFocus={focusWindow}
                 onDragEnd={handleDragEnd}
                 onResizeEnd={handleResizeEnd}
@@ -877,6 +976,7 @@ export function SpatialLabClient() {
                 active={focusedId === 'receipt'}
                 rect={rects.receipt}
                 compact={isCompact}
+                editable={isEditingLayout}
                 onFocus={focusWindow}
                 onDragEnd={handleDragEnd}
                 onResizeEnd={handleResizeEnd}
@@ -929,6 +1029,7 @@ export function SpatialLabClient() {
                 active={focusedId === 'performance'}
                 rect={rects.performance}
                 compact={isCompact}
+                editable={isEditingLayout}
                 onFocus={focusWindow}
                 onDragEnd={handleDragEnd}
                 onResizeEnd={handleResizeEnd}
@@ -956,6 +1057,7 @@ export function SpatialLabClient() {
                 active={focusedId === 'prop'}
                 rect={rects.prop}
                 compact={isCompact}
+                editable={isEditingLayout}
                 onFocus={focusWindow}
                 onDragEnd={handleDragEnd}
                 onResizeEnd={handleResizeEnd}
@@ -1020,6 +1122,7 @@ export function SpatialLabClient() {
                 active={focusedId === 'trade'}
                 rect={rects.trade}
                 compact={isCompact}
+                editable={isEditingLayout}
                 onFocus={focusWindow}
                 onDragEnd={handleDragEnd}
                 onResizeEnd={handleResizeEnd}

@@ -20,6 +20,7 @@ export interface SpatialWindowFrameProps {
   active: boolean;
   rect: SpatialWindowRect;
   compact: boolean;
+  editable?: boolean;
   onFocus: (id: string) => void;
   onDragEnd: (id: string, next: { x: number; y: number }) => void;
   onResizeEnd: (id: string, next: { width: number; height: number }) => void;
@@ -48,6 +49,7 @@ export function SpatialWindowFrame({
   active,
   rect,
   compact,
+  editable = false,
   onFocus,
   onDragEnd,
   onResizeEnd,
@@ -55,6 +57,11 @@ export function SpatialWindowFrame({
   children,
 }: SpatialWindowFrameProps) {
   const prefersReducedMotion = useReducedMotion();
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  const reduceMotion = mounted && Boolean(prefersReducedMotion);
   const frameRef = React.useRef<HTMLElement | null>(null);
 
   const [dragOffset, setDragOffset] = React.useState<{ dx: number; dy: number } | null>(null);
@@ -77,7 +84,7 @@ export function SpatialWindowFrame({
     if (target?.closest('[data-no-drag="true"]')) return;
 
     onFocus(id);
-    if (compact) return;
+    if (compact || !editable) return;
 
     event.preventDefault();
     const startX = event.clientX;
@@ -115,7 +122,7 @@ export function SpatialWindowFrame({
   };
 
   const handleResizePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || compact) return;
+    if (event.button !== 0 || compact || !editable) return;
     event.stopPropagation();
     event.preventDefault();
     onFocus(id);
@@ -157,7 +164,7 @@ export function SpatialWindowFrame({
   const currentWidth = resizeSize?.width ?? rect.width;
   const currentHeight = resizeSize?.height ?? rect.height;
 
-  const springTransition = prefersReducedMotion
+  const springTransition = reduceMotion
     ? { duration: 0 }
     : { type: 'spring' as const, stiffness: 420, damping: 34, mass: 0.8 };
 
@@ -167,10 +174,11 @@ export function SpatialWindowFrame({
       data-window-id={id}
       data-tier={tier}
       data-active={active ? 'true' : 'false'}
+      data-editable={editable && !compact ? 'true' : 'false'}
       onPointerDown={() => onFocus(id)}
-      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 8 }}
+      initial={false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 6 }}
+      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 6 }}
       transition={springTransition}
       style={
         compact
@@ -189,13 +197,14 @@ export function SpatialWindowFrame({
         tier === 'primary' ? 'sl-win-primary' : 'sl-win-secondary',
         active ? 'sl-win-active' : 'sl-win-inactive',
         compact ? 'relative w-full min-h-[260px]' : 'select-none',
+        editable && !compact && 'ring-1 ring-current/25',
       )}
     >
       <header
         onPointerDown={handleHeaderPointerDown}
         className={cn(
           'flex h-[34px] shrink-0 items-center justify-between border-b border-white/10 px-3',
-          !compact && 'cursor-grab active:cursor-grabbing',
+          !compact && editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -233,13 +242,13 @@ export function SpatialWindowFrame({
 
       <div className="min-h-0 flex-1 overflow-auto p-3">{children}</div>
 
-      {!compact ? (
+      {!compact && editable ? (
         <button
           type="button"
           data-no-drag="true"
           aria-label={`Resize ${title}`}
           onPointerDown={handleResizePointerDown}
-          className="absolute right-0 bottom-0 h-3.5 w-3.5 cursor-nwse-resize opacity-40 transition-opacity hover:opacity-90"
+          className="absolute right-0 bottom-0 h-3.5 w-3.5 cursor-nwse-resize opacity-55 transition-opacity hover:opacity-100"
         >
           <span
             aria-hidden="true"

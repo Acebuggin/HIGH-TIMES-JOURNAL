@@ -2,7 +2,7 @@
 
 /* Adapted from Magic UI Dock - https://magicui.design/docs/components/dock (MIT License) */
 
-import React, { createContext, useContext, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   motion,
   useMotionValue,
@@ -141,7 +141,12 @@ export const SpatialDockItem = React.forwardRef<
   ) => {
     const itemRef = useRef<HTMLButtonElement>(null);
     const dockContext = useContext(SpatialDockContext);
-    const prefersReducedMotion = useReducedMotion();
+    const rawPrefersReducedMotion = useReducedMotion();
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+      setMounted(true);
+    }, []);
+    const prefersReducedMotion = mounted && Boolean(rawPrefersReducedMotion);
     const fallbackMouseX = useMotionValue(Infinity);
 
     const resolvedSize = size ?? dockContext?.iconSize ?? DEFAULT_ICON_SIZE;
