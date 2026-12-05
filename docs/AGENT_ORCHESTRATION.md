@@ -3,8 +3,14 @@
 ## Runtime Capabilities
 
 - **Environment:** Antigravity IDE / Windows PowerShell 5.1.
+- **Local Tooling Constraint:** `docker`, `psql`, and `wsl` are absent on the local Windows host, so real PostgreSQL 16 staging (`postgres:16-alpine`), `pg_dump`/`pg_restore`, and `htt_app` non-owner RLS verification are executed via `.github/workflows/ci.yml`'s `postgres-staging` service container.
 - **Delegation Mechanism:** `invoke_subagent` (parallel `research`, `browser`, `self`, `image-generator` subagents).
 - **Swarm Note:** Native `swarm` tool is reserved exclusively for explicit `/swarm` sessions; normal multi-agent parallelism uses concurrent `invoke_subagent` calls.
+
+## Agent Accounting Summary (Queues 00–20)
+
+- **Total subagents invoked:** **23** (`14 research + 6 self + 3 browser = 23`)
+- **Peak concurrency:** **7** (7 parallel `research` subagents during the Takeover Audit Wave)
 
 ---
 

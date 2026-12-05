@@ -190,3 +190,11 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   - `npm run build` (Next.js 15.5.29): **exit 0**.
   - `npm run db:migrate`: **7 migrations applied**.
   - `npm run vds:preflight`: **29 passed, 0 failed**.
+
+---
+
+## Queues 18–20 — CI PostgreSQL 16 Staging, E2E Hardening & Reconciliation (2026-12-05)
+
+- **Queue 18 (`postgres-staging` CI job):** Added `postgres-staging` (`postgres:16-alpine` service container) to `.github/workflows/ci.yml` to run `npm run db:migrate`, `tests/tenant-isolation.test.ts`, `tests/security.test.ts`, `tests/export.test.ts`, `scripts/perf-benchmark.mjs`, and an isolated `pg_dump` / `pg_restore` drill (required because `docker`, `psql`, and `wsl` are absent on the local Windows host).
+- **Queue 19 (E2E Thumbnail/Viewer Hardening):** Updated `tests/e2e/acceptance.spec.ts` to assert distinct signed private URLs and 403 tamper protection for both the card thumbnail and the fullscreen annotated original.
+- **Queue 20 (Queue 00–20 & Agent Accounting Reconciliation):** Reconciled `docs/QUEUE_STATUS.md`, `docs/AGENT_ORCHESTRATION.md`, and `docs/OVERNIGHT_PROGRESS.md` to cover Queues 00–20 with the required classification/verification matrix and corrected total subagent accounting (`14 research + 6 self + 3 browser = 23`, peak concurrency: `7`).

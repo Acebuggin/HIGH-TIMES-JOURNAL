@@ -85,3 +85,59 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  postgres-staging:
+    name: Real PostgreSQL 16 staging, RLS & DR drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: verify
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: htt_ci_postgres_password
+          POSTGRES_DB: htt_staging
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install PostgreSQL 16 client tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Run migrations and tenant-isolation / security / export suites on PostgreSQL 16
+        run: |
+          npm run db:migrate
+          npx vitest run tests/tenant-isolation.test.ts tests/security.test.ts tests/export.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+
+      - name: Run performance benchmark (1k, 10k, 50k trades + concurrent tenants)
+        run: node --conditions=react-server --import tsx scripts/perf-benchmark.mjs
+        env:
+          DATABASE_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+
+      - name: Isolated pg_dump backup and restore drill
+        run: |
+          PGPASSWORD=htt_ci_postgres_password pg_dump -h 127.0.0.1 -U postgres -Fc -f /tmp/htt_staging.dump htt_staging
+          PGPASSWORD=htt_ci_postgres_password psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE htt_restore_test;"
+          PGPASSWORD=htt_ci_postgres_password pg_restore -h 127.0.0.1 -U postgres -d htt_restore_test --no-owner --no-acl /tmp/htt_staging.dump
+          MIG_COUNT=$(PGPASSWORD=htt_ci_postgres_password psql -h 127.0.0.1 -U postgres -d htt_restore_test -tAc "SELECT count(*) FROM htt_migrations;")
+          echo "Restored migrations: $MIG_COUNT"
+          test "$MIG_COUNT" -ge 7
+          PGPASSWORD=htt_ci_postgres_password psql -h 127.0.0.1 -U postgres -d postgres -c "DROP DATABASE htt_restore_test;"
+          rm -f /tmp/htt_staging.dump

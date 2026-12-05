@@ -348,13 +348,14 @@ test.describe('customer journey', () => {
 
     await page.reload();
     await expect(page.locator('input[type=file]')).toBeAttached();
-    const annotated = page.locator('img[src*="/api/files/"][alt*="Annotated"]');
-    await expect(annotated.first()).toBeVisible({ timeout: 25_000 });
-    const annotatedSrc = await annotated.first().getAttribute('src');
+    // The card renders the private thumbnail; the fullscreen viewer loads the
+    // full-size annotated original. Both are signed, private, and distinct from the base image.
+    const annotated = page.locator('img[src*="/api/files/"][alt*="Annotated"]').last();
+    await expect(annotated).toBeVisible({ timeout: 25_000 });
+    const annotatedSrc = await annotated.getAttribute('src');
     expect(annotatedSrc).toContain('/api/files/');
     expect(annotatedSrc).toContain('sig=');
 
-    // The annotation is a new private object, not metadata on the original.
     const annotatedRead = await page.request.get(annotatedSrc!);
     const baseRead = await page.request.get(baseSrc!);
     expect(annotatedRead.status()).toBe(200);
@@ -365,15 +366,23 @@ test.describe('customer journey', () => {
     );
     expect(tamperedAnnotated.status()).toBe(403);
 
-    // The annotated file still opens through the signed fullscreen viewer.
-    const annotatedCard = annotated.first().locator('xpath=..');
+    const annotatedCard = annotated.locator('xpath=..');
     await annotatedCard.getByRole('button', { name: 'View full size' }).click({ force: true });
     const annotatedViewer = page.getByRole('dialog', { name: 'Screenshot viewer' });
     await expect(annotatedViewer).toBeVisible();
     await expect(annotatedViewer.locator('img')).toHaveAttribute('alt', /Annotated/);
     const viewerSrc = await annotatedViewer.locator('img').getAttribute('src');
-    expect(viewerSrc).toBe(annotatedSrc);
-    expect((await page.request.get(viewerSrc!)).status()).toBe(200);
+    expect(viewerSrc).toContain('/api/files/');
+    expect(viewerSrc).toContain('sig=');
+    expect(viewerSrc).not.toBe(baseSrc);
+    const viewerRead = await page.request.get(viewerSrc!);
+    expect(viewerRead.status()).toBe(200);
+    expect(viewerRead.headers()['content-type']).toMatch(/^image\//);
+    expect((await viewerRead.body()).equals(await baseRead.body())).toBe(false);
+    const tamperedViewer = await page.request.get(
+      viewerSrc!.replace(/sig=[^&]+/, 'sig=not-a-signature')
+    );
+    expect(tamperedViewer.status()).toBe(403);
     await page.getByRole('button', { name: 'Close viewer' }).click();
   });
 
