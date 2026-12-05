@@ -351,7 +351,11 @@ async function currentSessionUser() {
 export async function beginMfaAction(): Promise<void> {
   const user = await currentSessionUser();
   const { beginMfaEnrolment } = await import('@/lib/auth/mfa');
-  await beginMfaEnrolment(user.id);
+  try {
+    await beginMfaEnrolment(user.id);
+  } catch {
+    redirect('/settings?section=security&error=mfa');
+  }
   revalidatePath('/settings');
   redirect('/settings?section=security&mfa=started');
 }

@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import { authTokens, securityEvents, sessions, tradingAccounts, users } from '@htt/db/schema';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
@@ -217,11 +217,13 @@ export async function resendVerification(userId: string, meta: SessionMeta): Pro
   await logSecurity('verification_email_sent', 'Verification email re-sent from settings', meta, userId);
 }
 
-async function revokeUserSessions(userId: string): Promise<void> {
+async function revokeUserSessions(userId: string, exceptSessionId?: string): Promise<void> {
+  const conditions = [eq(sessions.userId, userId), isNull(sessions.revokedAt)];
+  if (exceptSessionId) conditions.push(ne(sessions.id, exceptSessionId));
   await getDb()
     .update(sessions)
     .set({ revokedAt: new Date() })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    .where(and(...conditions));
 }
 
 export async function requestPasswordReset(email: string, meta: SessionMeta): Promise<void> {
@@ -256,7 +258,8 @@ export async function changePassword(
   userId: string,
   currentPassword: string,
   nextPassword: string,
-  meta: SessionMeta
+  meta: SessionMeta,
+  currentSessionId?: string
 ): Promise<void> {
   await db();
   const dbc = getDb();
@@ -271,7 +274,7 @@ export async function changePassword(
     .update(users)
     .set({ passwordHash: await hashPassword(nextPassword), updatedAt: new Date() })
     .where(eq(users.id, userId));
-  await revokeUserSessions(userId);
+  await revokeUserSessions(userId, currentSessionId);
   await logSecurity('password_changed', 'Password changed from account settings', meta, userId);
 }
 

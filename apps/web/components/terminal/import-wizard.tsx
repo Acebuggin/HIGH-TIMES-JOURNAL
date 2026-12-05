@@ -18,6 +18,7 @@ const FIELD_LABELS: Record<string, string> = {
   entryPrice: 'Entry price',
   exitPrice: 'Exit price',
   time: 'Fill time',
+  account: 'Account',
   entryTime: 'Entry time',
   exitTime: 'Exit time',
   fees: 'Fees',

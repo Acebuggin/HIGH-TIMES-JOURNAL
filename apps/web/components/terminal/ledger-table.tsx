@@ -224,7 +224,7 @@ export function LedgerTable({
             <summary className={buttonClass('secondary', 'sm', 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
               <Columns3 size={13} /> Columns
             </summary>
-            <div className="absolute left-0 z-20 mt-1 w-52 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-2 shadow-xl">
+            <div className="absolute left-0 z-20 mt-1 w-52 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-2 shadow-xl backdrop-blur-xl">
               <p className="px-1 pb-1.5 text-[9.5px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
                 Visible columns
               </p>

@@ -188,7 +188,7 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
   const meta = await requestMeta();
   let failure: string | null = null;
   try {
-    await changePassword(user.id, current, next, meta);
+    await changePassword(user.id, current, next, meta, user.sessionId);
   } catch (error) {
     failure = codeOf(error);
   }

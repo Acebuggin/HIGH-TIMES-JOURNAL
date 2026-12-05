@@ -133,3 +133,24 @@ describe('same-origin mutation guard', () => {
     expect(isSameOriginRequest(request({ origin: 'http://127.0.0.1:3100' }))).toBe(false);
   });
 });
+
+describe('Content-Security-Policy header', () => {
+  it('omits unsafe-eval in production while allowing it in development', async () => {
+    const nextConfig = (await import('../apps/web/next.config')).default;
+    const prevEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      const prodRules = await nextConfig.headers!();
+      const prodCsp = prodRules[0]!.headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+      expect(prodCsp).toContain("script-src 'self' 'unsafe-inline'");
+      expect(prodCsp).not.toContain('unsafe-eval');
+
+      process.env.NODE_ENV = 'development';
+      const devRules = await nextConfig.headers!();
+      const devCsp = devRules[0]!.headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+      expect(devCsp).toContain("'unsafe-eval'");
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
+});

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -372,18 +373,19 @@ export function Gallery({
         })}
       </div>
 
-      {viewer ? (
-        <div
-          ref={dialogRef}
-          className="fixed inset-0 z-[60] flex flex-col bg-black/95"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Screenshot viewer"
-          aria-describedby={titleId}
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeViewer();
-          }}
-        >
+      {viewer && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={dialogRef}
+              className="fixed inset-0 z-[60] flex flex-col bg-black/95"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Screenshot viewer"
+              aria-describedby={titleId}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) closeViewer();
+              }}
+            >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
               <p id={titleId} className="truncate font-mono text-[12px] text-white">
@@ -587,8 +589,10 @@ export function Gallery({
               {viewerNote}
             </p>
           ) : null}
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

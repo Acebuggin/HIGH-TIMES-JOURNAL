@@ -147,3 +147,20 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   - `npm run typecheck`: **exit 0**.
   - `npm test`: **17 test files, 150 tests passed**.
   - `npm run build`: **exit 0** (Next.js 15.5.29 production build).
+
+---
+
+## CI Regression Recovery & Queue Archive Wave (2026-12-05)
+
+- **Root causes fixed:**
+  - `apps/web/next.config.ts`: made `Content-Security-Policy` environment-aware so `'unsafe-eval'` and `ws: wss:` are included in development (`NODE_ENV !== 'production'`) for Webpack/HMR while production keeps strict `script-src 'self' 'unsafe-inline'`.
+  - `apps/web/components/terminal/attachment-panel.tsx` & `gallery.tsx`: portaled fullscreen `Screenshot viewer` dialogs to `document.body` via `createPortal` so `.surface` `backdrop-filter: blur(20px)` does not create a containing block that clips `position: fixed` overlays.
+  - `apps/web/lib/auth/session.ts`, `account.ts`, `(auth)/actions.ts`, `(app)/actions.ts`: preserved caller's `sessionId` on `changePassword`, wrapped `beginMfaAction` with error redirect, added `'Account'` label in `import-wizard.tsx`, and added `backdrop-blur-xl` to `ledger-table.tsx`'s Columns popover.
+- **Queue documentation saved:** `docs/QUEUE_STATUS.md`, `docs/queue/README.md`, `docs/queue/queues-00-09-baseline.md`, `docs/queue/queues-10-14-continuation.md`.
+- **Observed verification:**
+  - `npx playwright test`: **28 passed (6.3m)** in one uninterrupted run (`task-367`).
+  - `npm run typecheck`: **exit 0**.
+  - `npm test`: **17 test files, 151 tests passed** (including new CSP regression test in `tests/http-security.test.ts`).
+  - `npm run build`: **exit 0** (Next.js 15.5.29).
+  - `npm run db:migrate`: **7 migrations applied**.
+  - `npm run vds:preflight`: **29 passed, 0 failed**.

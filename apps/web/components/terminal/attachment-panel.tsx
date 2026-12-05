@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   ChevronDown,
@@ -591,16 +592,19 @@ export function AttachmentPanel({
         </div>
       )}
 
-      {viewer ? (
-        <div
-          ref={viewerDialogRef}
-          className="fixed inset-0 z-[60] flex flex-col bg-black/95"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Screenshot viewer"
-          aria-describedby={viewerTitleId}
-          onClick={closeViewer}
-        >
+      {viewer && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={viewerDialogRef}
+              className="fixed inset-0 z-[60] flex flex-col bg-black/95"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Screenshot viewer"
+              aria-describedby={viewerTitleId}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) closeViewer();
+              }}
+            >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
               <p id={viewerTitleId} className="truncate text-[12px] text-white">
@@ -847,8 +851,10 @@ export function AttachmentPanel({
               Zoom in
             </Button>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

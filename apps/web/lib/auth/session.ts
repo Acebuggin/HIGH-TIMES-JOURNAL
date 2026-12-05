@@ -11,6 +11,7 @@ const SESSION_DAYS = 30;
 
 export interface SessionUser {
   id: string;
+  sessionId?: string;
   email: string;
   displayName: string;
   role: 'customer' | 'admin';
@@ -153,6 +154,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const user = row.user;
   return {
     id: user.id,
+    sessionId: row.sessionId,
     email: user.email,
     displayName: user.displayName,
     role: user.role === 'admin' ? 'admin' : 'customer',
