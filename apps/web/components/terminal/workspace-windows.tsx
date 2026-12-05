@@ -90,27 +90,44 @@ function clampRect(rect: WindowRect, canvasWidth: number): WindowRect {
 }
 
 function defaultLayoutForWidth(canvasWidth: number): LayoutMap {
-  if (canvasWidth >= 980) {
+  const leftX = 112;
+  const gap = 14;
+  const available = Math.max(540, canvasWidth - leftX - MIN_X);
+  if (canvasWidth >= 1400) {
+    const col1W = Math.round(available * 0.38);
+    const col2W = Math.round(available * 0.32);
+    const col3W = Math.max(260, available - col1W - col2W - gap * 2);
+    const col2X = leftX + col1W + gap;
+    const col3X = col2X + col2W + gap;
     return {
-      calendar: { x: 108, y: 16, width: 472, height: 348, z: 3 },
-      equity: { x: 108, y: 380, width: 472, height: 312, z: 2 },
-      session: { x: 596, y: 16, width: 344, height: 248, z: 4 },
-      playbook: { x: 596, y: 280, width: 344, height: 248, z: 5 },
-      trades: { x: 596, y: 544, width: 360, height: 220, z: 1 },
+      calendar: { x: leftX, y: 12, width: col1W, height: 344, z: 3 },
+      equity: { x: leftX, y: 372, width: col1W, height: 292, z: 2 },
+      session: { x: col2X, y: 12, width: col2W, height: 244, z: 4 },
+      playbook: { x: col2X, y: 272, width: col2W, height: 244, z: 5 },
+      trades: { x: col3X, y: 12, width: col3W, height: 504, z: 1 },
     };
   }
-  const leftX = 104;
-  const gap = 12;
-  const available = Math.max(540, canvasWidth - leftX - MIN_X);
-  const leftW = Math.min(412, Math.max(280, Math.round(available * 0.58)));
+  if (canvasWidth >= 980) {
+    const leftW = Math.min(480, Math.round(available * 0.54));
+    const rightX = leftX + leftW + gap;
+    const rightW = Math.max(300, canvasWidth - rightX - MIN_X);
+    return {
+      calendar: { x: leftX, y: 12, width: leftW, height: 336, z: 3 },
+      equity: { x: leftX, y: 364, width: leftW, height: 288, z: 2 },
+      session: { x: rightX, y: 12, width: rightW, height: 216, z: 4 },
+      playbook: { x: rightX, y: 244, width: rightW, height: 196, z: 5 },
+      trades: { x: rightX, y: 456, width: rightW, height: 196, z: 1 },
+    };
+  }
+  const leftW = Math.min(404, Math.max(280, Math.round(available * 0.57)));
   const rightX = leftX + leftW + gap;
   const rightW = Math.max(240, canvasWidth - rightX - MIN_X);
   return {
-    calendar: { x: leftX, y: 16, width: leftW, height: 340, z: 3 },
-    equity: { x: leftX, y: 372, width: leftW, height: 304, z: 2 },
-    session: { x: rightX, y: 16, width: rightW, height: 248, z: 4 },
-    playbook: { x: rightX, y: 280, width: rightW, height: 248, z: 5 },
-    trades: { x: leftX, y: 512, width: Math.min(520, available), height: 224, z: 1 },
+    calendar: { x: leftX, y: 12, width: leftW, height: 328, z: 3 },
+    equity: { x: leftX, y: 356, width: leftW, height: 288, z: 2 },
+    session: { x: rightX, y: 12, width: rightW, height: 212, z: 4 },
+    playbook: { x: rightX, y: 240, width: rightW, height: 192, z: 5 },
+    trades: { x: rightX, y: 448, width: rightW, height: 196, z: 1 },
   };
 }
 
@@ -265,8 +282,8 @@ function SpatialCalendarWidget({
 
         <div className="flex flex-col justify-between rounded-xl border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)]/60 p-3">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[12px] font-semibold text-[color:var(--color-ink)]">{selectedDate}</p>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <p className="whitespace-nowrap text-[12px] font-semibold text-[color:var(--color-ink)]">{selectedDate}</p>
               <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">
                 {selectedData ? `${selectedData.trades} trade${selectedData.trades === 1 ? '' : 's'}` : '0 trades'}
               </span>
@@ -321,6 +338,7 @@ export function WorkspaceWindows({
   const [layout, setLayout] = useState<LayoutMap>(DEFAULT_LAYOUT);
   const [openWindows, setOpenWindows] = useState<OpenMap>(DEFAULT_OPEN);
   const [copilotOpen, setCopilotOpen] = useState<boolean>(true);
+  const [compactStage, setCompactStage] = useState<boolean>(false);
   const topZRef = useRef(6);
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
@@ -340,6 +358,7 @@ export function WorkspaceWindows({
 
       const savedLayout = window.localStorage.getItem(STORAGE_LAYOUT_KEY);
       const canvasWidth = canvasRef.current?.clientWidth ?? 790;
+      setCompactStage(canvasWidth > 0 && canvasWidth < 840);
       if (savedLayout) {
         const parsed = JSON.parse(savedLayout) as Partial<LayoutMap>;
         const fallback = defaultLayoutForWidth(canvasWidth);
@@ -365,7 +384,8 @@ export function WorkspaceWindows({
     if (!el || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width;
-      if (!width || width < 320) return;
+      if (!width || width < 280) return;
+      setCompactStage(width < 840);
       setLayout((prev) => {
         const hasSaved = Boolean(window.localStorage.getItem(STORAGE_LAYOUT_KEY));
         if (!hasSaved) return defaultLayoutForWidth(width);
@@ -666,17 +686,23 @@ export function WorkspaceWindows({
       {mode === 'standard' ? (
         standardView
       ) : (
-        <div className="space-y-3">
-          <div className={cn('grid gap-3', copilotOpen ? 'xl:grid-cols-[1fr_296px]' : 'grid-cols-1')}>
+        <div className="space-y-3 min-w-0">
+          <div className={cn('grid min-w-0 gap-3', copilotOpen ? 'xl:grid-cols-[minmax(0,1fr)_296px]' : 'grid-cols-1')}>
             {/* Main Spatial Glass Stage */}
             <div
               ref={canvasRef}
-              className="spatial-stage-backdrop isolate relative min-h-[760px] w-full overflow-x-auto overflow-y-hidden rounded-[24px] border border-white/45 p-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-white/10"
+              className={cn(
+                'spatial-stage-backdrop isolate relative min-w-0 w-full rounded-[24px] border border-white/45 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-white/10',
+                compactStage ? 'flex flex-col gap-3 pb-4' : 'min-h-[744px] overflow-x-auto overflow-y-hidden pb-24'
+              )}
             >
-              {/* Top-left open window pill stack */}
+              {/* Top-left unified open-window pill */}
               <div
                 aria-label="Open windows"
-                className="absolute top-4 left-3 z-20 hidden flex-col gap-1.5 sm:flex"
+                className={cn(
+                  'spatial-window absolute top-3 left-3 z-20 w-[90px] flex-col gap-0.5 rounded-2xl p-1.5',
+                  compactStage ? 'hidden' : 'hidden sm:flex'
+                )}
               >
                 {WINDOW_META.map((win) => {
                   const isOpen = openWindows[win.id];
@@ -691,10 +717,10 @@ export function WorkspaceWindows({
                         focusWindow(win.id);
                       }}
                       className={cn(
-                        'flex w-[86px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-medium backdrop-blur-xl transition-all',
+                        'flex w-full items-center gap-1.5 rounded-xl px-2 py-1 text-left text-[11px] font-medium transition-colors',
                         isOpen
-                          ? 'border-[color:var(--color-line-strong)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] shadow-sm'
-                          : 'border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
+                          ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-ink)]'
+                          : 'text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
                       )}
                     >
                       <span
@@ -709,22 +735,29 @@ export function WorkspaceWindows({
                 })}
               </div>
 
-              {/* Floating Spatial Windows */}
+              {/* Floating Spatial Windows (desktop) / Responsive Stack (mobile & tablet) */}
               {WINDOW_META.filter((w) => openWindows[w.id]).map((win) => {
                 const rect = layout[win.id];
                 return (
                   <section
                     key={win.id}
                     onPointerDown={() => focusWindow(win.id)}
-                    style={{
-                      left: rect.x,
-                      top: rect.y,
-                      width: rect.width,
-                      maxWidth: 'calc(100% - 24px)',
-                      height: rect.height,
-                      zIndex: rect.z,
-                    }}
-                    className="spatial-window absolute flex flex-col overflow-hidden"
+                    style={
+                      compactStage
+                        ? undefined
+                        : {
+                            left: rect.x,
+                            top: rect.y,
+                            width: rect.width,
+                            maxWidth: 'calc(100% - 24px)',
+                            height: rect.height,
+                            zIndex: rect.z,
+                          }
+                    }
+                    className={cn(
+                      'spatial-window flex min-w-0 flex-col overflow-hidden',
+                      compactStage ? 'relative w-full' : 'absolute'
+                    )}
                   >
                     <header
                       onPointerDown={(e) => startDrag(win.id, e)}
@@ -756,7 +789,7 @@ export function WorkspaceWindows({
                       </div>
                     </header>
 
-                    <div className="min-h-0 flex-1 overflow-auto p-3.5">{contentMap[win.id]}</div>
+                    <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3.5">{contentMap[win.id]}</div>
 
                     <div
                       role="separator"
@@ -773,7 +806,10 @@ export function WorkspaceWindows({
               {/* Centered Bottom Spatial Window Dock */}
               <div
                 aria-label="Workspace window dock"
-                className="spatial-window absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl px-2.5 py-1.5"
+                className={cn(
+                  'spatial-window z-20 flex items-center justify-center gap-1 rounded-2xl px-2.5 py-1.5',
+                  compactStage ? 'mx-auto mt-1 w-fit flex-wrap' : 'absolute bottom-3 left-1/2 -translate-x-1/2'
+                )}
               >
                 {WINDOW_META.map((win) => {
                   const active = openWindows[win.id];
@@ -804,7 +840,7 @@ export function WorkspaceWindows({
             {copilotOpen ? (
               <aside
                 aria-label="Session Assistant"
-                className="spatial-window flex flex-col justify-between p-4"
+                className="spatial-window flex min-w-0 flex-col justify-between p-4"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-3">

@@ -290,7 +290,7 @@ export function TerminalShell({
         id="contextual-sidebar"
         className={cn(
           'sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)] backdrop-blur-xl transition-[width] duration-150 lg:flex',
-          sidebarOpen ? 'w-[232px]' : 'w-0 overflow-hidden border-r-0'
+          sidebarOpen ? 'w-[232px] min-w-[232px]' : 'w-0 overflow-hidden border-r-0'
         )}
         aria-label={`${openSection.label} navigation`}
         aria-hidden={!sidebarOpen}
