@@ -471,7 +471,7 @@ describe.runIf(shouldRun)('PostgreSQL 16 restricted-role RLS enforcement (htt_ru
 
       const rlKey = `sys-role-test-${randomUUID()}`;
       await sysDb.execute(
-        sql`INSERT INTO rate_limits (key, count, reset_at) VALUES (${rlKey}, 1, ${Date.now() + 60_000})`
+        sql`INSERT INTO rate_limits (key, count) VALUES (${rlKey}, 1)`
       );
       const rlDel = await sysDb.execute<{ key: string }>(
         sql`DELETE FROM rate_limits WHERE key = ${rlKey} RETURNING key`
