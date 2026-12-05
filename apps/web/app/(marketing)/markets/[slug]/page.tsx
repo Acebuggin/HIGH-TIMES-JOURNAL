@@ -27,7 +27,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
     <div className="mx-auto max-w-[1040px] px-5 py-10 sm:py-12">
       <Link
         href="/markets"
-        className="inline-flex items-center gap-1.5 text-[11px] text-[color:var(--color-muted)] hover:text-white"
+        className="inline-flex items-center gap-1.5 text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
       >
         <ArrowLeft size={12} /> All markets
       </Link>
@@ -35,7 +35,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
       <div className="mt-4 flex flex-wrap items-end justify-between gap-5 border-b border-[color:var(--color-line-soft)] pb-6">
         <div>
           <Badge tone="info">{page.eyebrow}</Badge>
-          <h1 className="mt-3 text-[30px] font-semibold tracking-tight text-white sm:text-[36px]">{page.title}</h1>
+          <h1 className="mt-3 text-[30px] font-semibold tracking-tight text-[color:var(--color-ink)] sm:text-[36px]">{page.title}</h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">{page.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -51,7 +51,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
       <section className="mt-7 grid gap-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
         <div>
           <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-2">
-            <h2 className="text-[15px] font-semibold text-white">How the maths works</h2>
+            <h2 className="text-[15px] font-semibold text-[color:var(--color-ink)]">How the maths works</h2>
             <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
               basis stored per trade
             </span>
@@ -69,7 +69,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
                 key={example.symbol}
                 className="grid gap-1 border-b border-[color:var(--color-line-soft)] px-4 py-3 last:border-0 sm:grid-cols-[110px_1fr_1.4fr] sm:items-start sm:gap-4"
               >
-                <span className="font-mono text-[11.5px] font-semibold text-white">{example.symbol}</span>
+                <span className="font-mono text-[11.5px] font-semibold text-[color:var(--color-ink)]">{example.symbol}</span>
                 <span className="text-[11px] text-[color:var(--color-muted)]">{example.name}</span>
                 <span className="font-mono text-[10.5px] leading-relaxed text-[color:var(--color-blue-300)]">
                   {example.basis}
@@ -86,7 +86,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
 
         <div>
           <div className="border-b border-[color:var(--color-line-soft)] pb-2">
-            <h2 className="text-[15px] font-semibold text-white">What you can track</h2>
+            <h2 className="text-[15px] font-semibold text-[color:var(--color-ink)]">What you can track</h2>
           </div>
           <ul className="divide-y divide-[color:var(--color-line-soft)]">
             {page.capabilities.map((item) => (
@@ -103,7 +103,7 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
         <div className="flex items-start gap-2.5">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-300" />
           <div>
-            <h2 className="text-[14px] font-semibold text-white">Common mistakes it prevents</h2>
+            <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">Common mistakes it prevents</h2>
             <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
               {page.pitfalls.map((item) => (
                 <p key={item} className="border-t border-[color:var(--color-line)] pt-2 text-[11px] leading-relaxed text-[color:var(--color-muted)]">
@@ -118,10 +118,10 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
       <section className="mt-8">
         <div className="flex items-end justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-2">
           <div>
-            <h2 className="text-[15px] font-semibold text-white">Other markets</h2>
+            <h2 className="text-[15px] font-semibold text-[color:var(--color-ink)]">Other markets</h2>
             <p className="mt-0.5 text-[10.5px] text-[color:var(--color-muted)]">Same journal, different contract specs.</p>
           </div>
-          <Link href="/markets" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-white">
+          <Link href="/markets" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
             View all
           </Link>
         </div>
@@ -133,10 +133,10 @@ export default async function MarketDetailPage({ params }: { params: Promise<{ s
               className="group flex items-center justify-between py-3 sm:px-3 sm:first:pl-0 sm:last:pr-0"
             >
               <div>
-                <p className="text-[12px] font-medium text-white group-hover:text-[color:var(--color-blue-300)]">{item.nav}</p>
+                <p className="text-[12px] font-medium text-[color:var(--color-ink)] group-hover:text-[color:var(--color-blue-300)]">{item.nav}</p>
                 <p className="mt-0.5 text-[10px] text-[color:var(--color-muted-dim)]">{item.eyebrow}</p>
               </div>
-              <ArrowRight size={13} className="text-[color:var(--color-muted-dim)] group-hover:text-white" />
+              <ArrowRight size={13} className="text-[color:var(--color-muted-dim)] group-hover:text-[color:var(--color-ink)]" />
             </Link>
           ))}
         </div>

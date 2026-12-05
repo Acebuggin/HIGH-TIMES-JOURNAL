@@ -77,8 +77,8 @@ export default async function SettingsPage({
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex h-8 shrink-0 items-center rounded-md px-2.5 text-[12px] transition-colors lg:w-full ${
                     active
-                      ? 'bg-white/[0.055] text-white'
-                      : 'text-[color:var(--color-muted)] hover:bg-white/[0.035] hover:text-white'
+                      ? 'bg-[color:var(--color-line-soft)] text-[color:var(--color-ink)]'
+                      : 'text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
                   }`}
                 >
                   {active ? (
@@ -92,6 +92,18 @@ export default async function SettingsPage({
         </nav>
 
         <div className="min-w-0 space-y-4">
+          {mfaRequired ? (
+            <Notice tone="danger" title="Two-factor authentication is required">
+              Administrator access requires TOTP two-factor authentication to be enabled first.{' '}
+              {section === 'security' ? (
+                'Set it up below to continue.'
+              ) : (
+                <Link href="/settings?section=security&mfa=required" className="underline">
+                  Open Security settings
+                </Link>
+              )}
+            </Notice>
+          ) : null}
           {params.saved ? <Notice tone="success">Settings saved.</Notice> : null}
           {params.updated === 'password' ? <Notice tone="success">Password updated.</Notice> : null}
           {params.error === 'credentials_invalid' ? <Notice tone="danger">Current password is incorrect.</Notice> : null}
@@ -154,16 +166,16 @@ export default async function SettingsPage({
                 {entitlement.plan ? <Badge tone="info">{entitlement.plan}</Badge> : null}
               </div>
               <p className="mt-2 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{entitlement.summary}</p>
-              <Link href="/billing" className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
+              <Link href="/billing" className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                 Manage billing →
               </Link>
             </Panel>
 
             <Panel title="Storage" description="Private screenshot allowance.">
-              <p className="font-mono text-[13px] text-white">
+              <p className="font-mono text-[13px] text-[color:var(--color-ink)]">
                 {bytes(usage.usedBytes)} / {bytes(usage.allowanceBytes)}
               </p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-line-soft)]">
                 <div
                   className="h-full bg-[color:var(--color-blue-500)]"
                   style={{ width: `${Math.min(100, (usage.usedBytes / Math.max(1, usage.allowanceBytes)) * 100)}%` }}
@@ -211,7 +223,7 @@ export default async function SettingsPage({
                 <tbody>
                   {instruments.map((instrument) => (
                     <tr key={instrument.symbol} className="border-b border-[color:var(--color-line-soft)] last:border-0">
-                      <td className="py-1.5 pr-2 font-mono text-white">{instrument.symbol}</td>
+                      <td className="py-1.5 pr-2 font-mono text-[color:var(--color-ink)]">{instrument.symbol}</td>
                       <td className="py-1.5 pr-2 text-[color:var(--color-muted)]">{instrument.assetClass}</td>
                       <td className="py-1.5 pr-2 text-right font-mono text-[color:var(--color-muted)]">{instrument.tickSize}</td>
                       <td className="py-1.5 pr-2 text-right font-mono text-[color:var(--color-muted)]">
@@ -280,14 +292,6 @@ export default async function SettingsPage({
 
       {section === 'security' ? (
         <div className="space-y-4">
-          {mfaRequired ? (
-            <div className="xl:col-span-2">
-              <Notice tone="danger" title="Two-factor authentication is required">
-                The owner console only opens for accounts with an authenticator app enrolled. Set it up below to
-                continue.
-              </Notice>
-            </div>
-          ) : null}
           {params.mfa === 'reset' ? (
             <div className="xl:col-span-2">
               <Notice tone="warn" title="Recovery code used">
@@ -353,13 +357,13 @@ export default async function SettingsPage({
                       Add this secret to your authenticator app — manually or by the setup link — then confirm the
                       six-digit code it shows.
                     </p>
-                    <p className="mt-2 break-all rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-2 font-mono text-[11.5px] text-white">
+                    <p className="mt-2 break-all rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-2 font-mono text-[11.5px] text-[color:var(--color-ink)]">
                       {mfa.pendingSecret}
                     </p>
                     {mfa.otpauth ? (
                       <a
                         href={mfa.otpauth}
-                        className="mt-2 block break-all text-[10px] text-[color:var(--color-blue-300)] hover:text-white"
+                        className="mt-2 block break-all text-[10px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
                       >
                         {mfa.otpauth}
                       </a>
@@ -405,7 +409,7 @@ export default async function SettingsPage({
                   <p className="text-[11.5px] font-medium text-amber-200">
                     Save these recovery codes now. They are shown only once.
                   </p>
-                  <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-[11.5px] text-white sm:grid-cols-4">
+                  <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-[11.5px] text-[color:var(--color-ink)] sm:grid-cols-4">
                     {recoveryCodes.map((code) => (
                       <li key={code}>{code}</li>
                     ))}
@@ -502,7 +506,7 @@ export default async function SettingsPage({
               </Button>
             </form>
             <p className="mt-3 text-[10.5px] text-[color:var(--color-muted-dim)]">
-              Prefer a copy first? <Link href="/api/export?format=archive" className="underline hover:text-white">Export all data</Link>.
+              Prefer a copy first? <Link href="/api/export?format=archive" className="underline hover:text-[color:var(--color-ink)]">Export all data</Link>.
             </p>
           </Panel>
         </div>

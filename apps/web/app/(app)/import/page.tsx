@@ -52,7 +52,7 @@ export default async function ImportPage({
           <Card className="p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-3">
               <div>
-                <h2 className="text-[14px] font-semibold text-white">New import</h2>
+                <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">New import</h2>
                 <p className="mt-0.5 text-[11.5px] text-[color:var(--color-muted)]">
                   Completed trades or execution-level fills.
                 </p>
@@ -103,7 +103,7 @@ export default async function ImportPage({
                         key={batch.id}
                         className="border-b border-[color:var(--color-line-soft)] last:border-0"
                       >
-                        <td className="max-w-[200px] truncate py-2 pr-3 text-white">{batch.filename}</td>
+                        <td className="max-w-[200px] truncate py-2 pr-3 text-[color:var(--color-ink)]">{batch.filename}</td>
                         <td className="py-2 pr-3 text-[color:var(--color-muted)]">{batch.format}</td>
                         <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">
                           {batch.rowCount}
@@ -159,17 +159,17 @@ export default async function ImportPage({
         <div className="space-y-4">
           <Panel title="Supported formats" description="Detection is header-based, not filename-based.">
             <div className="mb-3 rounded border border-[color:var(--color-blue-500)]/25 bg-[color:var(--color-blue-500)]/[0.05] p-2.5">
-              <p className="text-[11px] text-white">Coming from the old desktop journal?</p>
+              <p className="text-[11px] text-[color:var(--color-ink)]">Coming from the old desktop journal?</p>
               <Link
                 href="/import/legacy"
-                className="mt-0.5 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+                className="mt-0.5 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
               >
                 Open the guided desktop migration →
               </Link>
             </div>
             <Link
               href="/import/guide"
-              className="mb-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+              className="mb-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
             >
               New to broker imports? Open the import guide →
             </Link>

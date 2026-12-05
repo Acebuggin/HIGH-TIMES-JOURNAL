@@ -49,7 +49,7 @@ export default async function StatusPage() {
         Status
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">System status</h1>
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">System status</h1>
         <Badge tone={health?.databaseOk ? 'gain' : 'loss'}>
           {health?.databaseOk ? 'Live checks responding' : 'Check unavailable'}
         </Badge>
@@ -72,7 +72,7 @@ export default async function StatusPage() {
                 <AlertTriangle size={15} className="text-[color:var(--color-loss)]" />
               )}
               <div>
-                <p className="text-[12.5px] font-medium text-white">{component.name}</p>
+                <p className="text-[12.5px] font-medium text-[color:var(--color-ink)]">{component.name}</p>
                 <p className="text-[11px] text-[color:var(--color-muted)]">{component.detail}</p>
               </div>
             </div>
@@ -83,7 +83,7 @@ export default async function StatusPage() {
 
       <section className="mt-7" aria-labelledby="runtime">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 id="runtime" className="text-[14px] font-semibold text-white">
+          <h2 id="runtime" className="text-[14px] font-semibold text-[color:var(--color-ink)]">
             Runtime
           </h2>
           <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">Live process</span>
@@ -102,7 +102,7 @@ export default async function StatusPage() {
               <dt className="text-[10px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
                 {item.label}
               </dt>
-              <dd className="mt-1 font-mono text-[13px] text-white">{item.value}</dd>
+              <dd className="mt-1 font-mono text-[13px] text-[color:var(--color-ink)]">{item.value}</dd>
             </div>
           ))}
         </dl>

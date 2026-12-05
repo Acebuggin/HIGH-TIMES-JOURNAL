@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
+import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_ORIGIN ?? 'http://127.0.0.1:3100'),
@@ -25,15 +26,23 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#09090b',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#e9edf4' },
+    { media: '(prefers-color-scheme: dark)', color: '#070a11' },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('htt.theme');if(t!=='glacier'&&t!=='midnight'){t='glacier';}document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t==='glacier'?'light':'dark';}catch(e){document.documentElement.setAttribute('data-theme','glacier');}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="en" data-theme="glacier" suppressHydrationWarning>
+      <body className="min-h-screen antialiased">
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

@@ -93,11 +93,11 @@ export async function verifyMfaAction(formData: FormData): Promise<void> {
   await clearRecoveryCodesCookie();
   await createSession(pendingUserId, meta);
   await audit({
-    actorId: pendingUserId,
-    actorRole: 'customer',
+    actorId: result.user.id,
+    actorRole: result.user.role,
     action: 'auth.mfa_verified',
     targetType: 'user',
-    targetId: pendingUserId,
+    targetId: result.user.id,
     ip: meta.ip,
     metadata: { recovery: result.usedRecovery },
   });

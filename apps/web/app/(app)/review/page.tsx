@@ -99,7 +99,7 @@ export default async function ReviewPage({
         </Button>
         <Link
           href="/review"
-          className="mb-1 inline-flex h-8 items-center px-2 text-[11.5px] text-[color:var(--color-muted)] hover:text-white"
+          className="mb-1 inline-flex h-8 items-center px-2 text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
         >
           Today
         </Link>
@@ -113,7 +113,7 @@ export default async function ReviewPage({
                 <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">
                   {scope === 'daily' ? 'Session' : `${scope} review period`}
                 </p>
-                <h2 className="mt-0.5 text-[13.5px] font-semibold text-white">{scopeLabel}</h2>
+                <h2 className="mt-0.5 text-[13.5px] font-semibold text-[color:var(--color-ink)]">{scopeLabel}</h2>
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={scopeSummary.count > 0 ? (scopeSummary.netPnl >= 0 ? 'gain' : 'loss') : 'neutral'}>
@@ -128,9 +128,9 @@ export default async function ReviewPage({
             <dl className="grid grid-cols-2 divide-x divide-[color:var(--color-line-soft)] border-b border-[color:var(--color-line-soft)] sm:grid-cols-4">
               {[
                 ['Net P&L', money(scopeSummary.netPnl, user.currency, true), pnlClass(scopeSummary.netPnl)],
-                ['Trades', String(scopeSummary.count), 'text-white'],
-                ['Win rate', pct(scopeSummary.winRate), 'text-white'],
-                ['Plan adherence', existing?.planAdherence ? `${existing.planAdherence}/10` : '—', 'text-white'],
+                ['Trades', String(scopeSummary.count), 'text-[color:var(--color-ink)]'],
+                ['Win rate', pct(scopeSummary.winRate), 'text-[color:var(--color-ink)]'],
+                ['Plan adherence', existing?.planAdherence ? `${existing.planAdherence}/10` : '—', 'text-[color:var(--color-ink)]'],
               ].map(([label, value, tone]) => (
                 <div key={label} className="px-4 py-2.5">
                   <dt className="text-[9.5px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">{label}</dt>
@@ -258,7 +258,7 @@ export default async function ReviewPage({
                   <li key={review.id}>
                     <Link
                       href={`/review?date=${review.date}&scope=${review.scope}`}
-                      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0 hover:text-white"
+                      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0 hover:text-[color:var(--color-ink)]"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-[11px] text-[color:var(--color-muted)]">
@@ -286,7 +286,7 @@ export default async function ReviewPage({
               ].map(([label, value]) => (
                 <div key={String(label)} className="flex justify-between">
                   <dt className="text-[color:var(--color-muted)]">{label}</dt>
-                  <dd className="font-mono text-white">{value}</dd>
+                  <dd className="font-mono text-[color:var(--color-ink)]">{value}</dd>
                 </div>
               ))}
             </dl>

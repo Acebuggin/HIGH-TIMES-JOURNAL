@@ -94,8 +94,17 @@ export async function getMfaState(userId: string, email: string): Promise<MfaSta
 }
 
 export async function beginMfaEnrolment(userId: string): Promise<void> {
+  const dbc = getDb();
+  const rows = await dbc
+    .select({ mfaEnabled: users.mfaEnabled })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (rows[0]?.mfaEnabled) {
+    throw new Error('Two-factor authentication is already enabled. Disable it first before re-enrolling.');
+  }
   const secret = generateTotpSecret();
-  await getDb()
+  await dbc
     .update(users)
     .set({ mfaSecret: secret, mfaEnabled: false, mfaRecoveryCodes: [], mfaLastCounter: 0, updatedAt: new Date() })
     .where(eq(users.id, userId));
@@ -159,7 +168,7 @@ export async function disableMfa(userId: string, password: string, code: string)
 /* -------------------------------------------------------------------------- */
 
 export type MfaLoginResult =
-  | { ok: true; usedRecovery: boolean }
+  | { ok: true; usedRecovery: boolean; user: { id: string; role: 'admin' | 'customer' } }
   | { ok: false; reason: 'not_enabled' | 'invalid' | 'replayed' };
 
 /**
@@ -170,6 +179,8 @@ export async function verifyMfaLogin(userId: string, input: string): Promise<Mfa
   const rows = await getDb().select().from(users).where(eq(users.id, userId)).limit(1);
   const row = rows[0];
   if (!row?.mfaEnabled || !row.mfaSecret) return { ok: false, reason: 'not_enabled' };
+
+  const user = { id: row.id, role: (row.role === 'admin' ? 'admin' : 'customer') as 'admin' | 'customer' };
 
   const recoveryIndex = matchesRecoveryCode(userId, input, row.mfaRecoveryCodes ?? []);
   if (recoveryIndex >= 0) {
@@ -186,7 +197,7 @@ export async function verifyMfaLogin(userId: string, input: string): Promise<Mfa
         updatedAt: new Date(),
       })
       .where(eq(users.id, userId));
-    return { ok: true, usedRecovery: true };
+    return { ok: true, usedRecovery: true, user };
   }
 
   const result = verifyTotp(row.mfaSecret, input, { lastCounter: row.mfaLastCounter });
@@ -197,7 +208,7 @@ export async function verifyMfaLogin(userId: string, input: string): Promise<Mfa
     .update(users)
     .set({ mfaLastCounter: result.counter ?? 0, updatedAt: new Date() })
     .where(eq(users.id, userId));
-  return { ok: true, usedRecovery: false };
+  return { ok: true, usedRecovery: false, user };
 }
 
 /* -------------------------------------------------------------------------- */

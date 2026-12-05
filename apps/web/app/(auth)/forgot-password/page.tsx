@@ -17,7 +17,7 @@ export default async function ForgotPasswordPage({
       <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
         Account recovery
       </p>
-      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Reset your password</h1>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Reset your password</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Enter the email on your account and we will send a reset link that expires in 60 minutes.
       </p>
@@ -52,7 +52,7 @@ export default async function ForgotPasswordPage({
       </form>
 
       <p className="mt-4 text-center text-[12px] text-[color:var(--color-muted)]">
-        <Link href="/login" className="text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/login" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Back to sign in
         </Link>
       </p>

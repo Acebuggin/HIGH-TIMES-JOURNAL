@@ -56,7 +56,7 @@ export default function MarketsPage() {
       <section className="py-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-white">Market coverage</h2>
+            <h2 className="text-[16px] font-semibold text-[color:var(--color-ink)]">Market coverage</h2>
             <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
               Seven market guides, one calculation engine, no separate product tiers.
             </p>
@@ -77,9 +77,9 @@ export default function MarketsPage() {
             </thead>
             <tbody>
               {MARKET_PAGES.map((page) => (
-                <tr key={page.slug} className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-white/[0.02]">
+                <tr key={page.slug} className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-[color:var(--color-line-soft)]">
                   <td className="px-4 py-3">
-                    <Link href={`/markets/${page.slug}`} className="text-[12.5px] font-medium text-white hover:text-[color:var(--color-blue-300)]">
+                    <Link href={`/markets/${page.slug}`} className="text-[12.5px] font-medium text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]">
                       {page.nav}
                     </Link>
                   </td>
@@ -91,7 +91,7 @@ export default function MarketsPage() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       href={`/markets/${page.slug}`}
-                      className="inline-flex items-center gap-1 text-[11px] text-[color:var(--color-blue-300)] hover:text-white"
+                      className="inline-flex items-center gap-1 text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
                     >
                       Open <ArrowRight size={11} />
                     </Link>
@@ -105,7 +105,7 @@ export default function MarketsPage() {
 
       <section className="grid gap-6 border-y border-[color:var(--color-line-soft)] py-8 lg:grid-cols-[1fr_1fr]">
         <div>
-          <h2 className="text-[16px] font-semibold text-white">Seeded instrument catalogue</h2>
+          <h2 className="text-[16px] font-semibold text-[color:var(--color-ink)]">Seeded instrument catalogue</h2>
           <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
             {INSTRUMENTS.length} instruments ship with specifications. Every field is editable, and every customer
             gets their own copy so one person’s overrides never affect anyone else.
@@ -117,7 +117,7 @@ export default function MarketsPage() {
                 className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] px-4 py-2.5 last:border-0"
               >
                 <span className="text-[11.5px] text-[color:var(--color-muted)]">{row.label}</span>
-                <span className="font-mono text-[11.5px] text-white">{row.count}</span>
+                <span className="font-mono text-[11.5px] text-[color:var(--color-ink)]">{row.count}</span>
               </div>
             ))}
           </div>
@@ -127,7 +127,7 @@ export default function MarketsPage() {
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[color:var(--color-blue-300)]">
             Beyond the list
           </p>
-          <h2 className="mt-2 text-[16px] font-semibold text-white">Custom instruments</h2>
+          <h2 className="mt-2 text-[16px] font-semibold text-[color:var(--color-ink)]">Custom instruments</h2>
           <p className="mt-1.5 text-[12px] leading-relaxed text-[color:var(--color-muted)]">
             Define your own symbol, tick size, tick value or point value, currency and default fees. Custom
             instruments behave identically to built-in ones in every calculation and report.
@@ -141,11 +141,11 @@ export default function MarketsPage() {
       </section>
 
       <section className="py-8">
-        <h2 className="text-[16px] font-semibold text-white">What every market shares</h2>
+        <h2 className="text-[16px] font-semibold text-[color:var(--color-ink)]">What every market shares</h2>
         <div className="mt-4 grid gap-0 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {PRINCIPLES.map((item) => (
             <div key={item.title} className="py-3.5 sm:px-4 sm:py-3.5 sm:first:pl-0 sm:last:pr-0">
-              <h3 className="text-[12px] font-medium text-white">{item.title}</h3>
+              <h3 className="text-[12px] font-medium text-[color:var(--color-ink)]">{item.title}</h3>
               <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
             </div>
           ))}

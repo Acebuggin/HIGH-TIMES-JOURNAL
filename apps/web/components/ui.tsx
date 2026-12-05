@@ -6,10 +6,10 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-[color:var(--color-blue-500)] text-white hover:bg-[#1d4ed8]',
+  primary: 'bg-[color:var(--color-blue-500)] text-white hover:bg-[#1d4ed8] shadow-sm',
   secondary:
-    'bg-[color:var(--color-panel)] text-white border border-[color:var(--color-line)] hover:bg-[color:var(--color-panel-hover)] hover:border-[color:var(--color-line-strong)]',
-  ghost: 'text-[color:var(--color-muted)] hover:text-white hover:bg-white/[0.05]',
+    'bg-[color:var(--color-panel)] text-[color:var(--color-ink)] border border-[color:var(--color-line)] backdrop-blur-md hover:bg-[color:var(--color-panel-hover)] hover:border-[color:var(--color-line-strong)]',
+  ghost: 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)] hover:bg-[color:var(--color-line-soft)]',
   danger: 'bg-[color:var(--color-loss)]/12 text-[color:var(--color-loss)] border border-[color:var(--color-loss)]/30 hover:bg-[color:var(--color-loss)]/20',
 };
 
@@ -90,7 +90,7 @@ export function CardHeader({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h3 className="text-[14px] font-semibold tracking-tight text-white">{title}</h3>
+        <h3 className="text-[14px] font-semibold tracking-tight text-[color:var(--color-ink)]">{title}</h3>
         {subtitle ? <p className="mt-1 text-[12px] leading-relaxed text-[color:var(--color-muted)]">{subtitle}</p> : null}
       </div>
       {action}
@@ -108,11 +108,11 @@ export function Badge({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-white/[0.045] text-[color:var(--color-muted)] border-[color:var(--color-line)]',
-    gain: 'bg-[color:var(--color-gain)]/10 text-[color:var(--color-gain)] border-[color:var(--color-gain)]/25',
-    loss: 'bg-[color:var(--color-loss)]/10 text-[color:var(--color-loss)] border-[color:var(--color-loss)]/25',
+    neutral: 'bg-[color:var(--color-line-soft)] text-[color:var(--color-muted)] border-[color:var(--color-line)]',
+    gain: 'bg-[color:var(--color-gain)]/12 text-[color:var(--color-gain)] border-[color:var(--color-gain)]/25',
+    loss: 'bg-[color:var(--color-loss)]/12 text-[color:var(--color-loss)] border-[color:var(--color-loss)]/25',
     info: 'bg-[color:var(--color-blue-500)]/12 text-[color:var(--color-blue-300)] border-[color:var(--color-blue-500)]/25',
-    warn: 'bg-amber-400/10 text-amber-300 border-amber-400/25',
+    warn: 'bg-amber-500/12 text-amber-600 dark:text-amber-300 border-amber-500/25',
   } as const;
   return (
     <span
@@ -131,7 +131,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        'h-9 w-full rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-2.5 text-[13px] text-white placeholder:text-[color:var(--color-muted-dim)]',
+        'h-9 w-full rounded-md border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-2.5 text-[13px] text-[color:var(--color-ink)] placeholder:text-[color:var(--color-muted-dim)]',
         'focus:border-[color:var(--color-blue-400)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-blue-400)]/20',
         className
       )}
@@ -144,7 +144,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return (
     <textarea
       className={cn(
-        'w-full rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-2.5 py-2 text-[13px] text-white placeholder:text-[color:var(--color-muted-dim)]',
+        'w-full rounded-md border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-2.5 py-2 text-[13px] text-[color:var(--color-ink)] placeholder:text-[color:var(--color-muted-dim)]',
         'focus:border-[color:var(--color-blue-400)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-blue-400)]/20',
         className
       )}
@@ -157,7 +157,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   return (
     <select
       className={cn(
-        'h-9 w-full appearance-none rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-2.5 text-[13px] text-white',
+        'h-9 w-full appearance-none rounded-md border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-2.5 text-[13px] text-[color:var(--color-ink)]',
         'focus:border-[color:var(--color-blue-400)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-blue-400)]/20',
         className
       )}
@@ -219,7 +219,7 @@ export function Metric({
           'mt-1.5 text-[22px] font-semibold tracking-tight tnum',
           tone === 'gain' && 'text-[color:var(--color-gain)]',
           tone === 'loss' && 'text-[color:var(--color-loss)]',
-          (!tone || tone === 'neutral') && 'text-white'
+          (!tone || tone === 'neutral') && 'text-[color:var(--color-ink)]'
         )}
       >
         {value}
@@ -243,7 +243,7 @@ export function EmptyState({
   return (
     <div className="surface flex flex-col items-center justify-center px-6 py-12 text-center">
       {icon ? <div className="mb-3 text-[color:var(--color-blue-400)]">{icon}</div> : null}
-      <h3 className="text-[15px] font-semibold text-white">{title}</h3>
+      <h3 className="text-[15px] font-semibold text-[color:var(--color-ink)]">{title}</h3>
       <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -261,7 +261,7 @@ export function Notice({
 }) {
   const tones = {
     info: 'border-[color:var(--color-blue-500)]/30 bg-[color:var(--color-blue-500)]/[0.06] text-[color:var(--color-blue-300)]',
-    warn: 'border-amber-400/30 bg-amber-400/[0.06] text-amber-200',
+    warn: 'border-amber-500/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-200',
     danger: 'border-[color:var(--color-loss)]/30 bg-[color:var(--color-loss)]/[0.06] text-[color:var(--color-loss)]',
     success: 'border-[color:var(--color-gain)]/30 bg-[color:var(--color-gain)]/[0.06] text-[color:var(--color-gain)]',
   } as const;
@@ -291,7 +291,7 @@ export function SectionHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h2 className="text-[26px] font-semibold tracking-tight text-white sm:text-[30px]">{title}</h2>
+      <h2 className="text-[26px] font-semibold tracking-tight text-[color:var(--color-ink)] sm:text-[30px]">{title}</h2>
       {description ? (
         <p className="mt-2.5 text-[13.5px] leading-relaxed text-[color:var(--color-muted)]">{description}</p>
       ) : null}

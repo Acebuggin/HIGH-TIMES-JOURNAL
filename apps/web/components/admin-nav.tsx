@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Activity, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
 import { BrandMark } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-provider';
 import { cn } from '@/lib/utils';
 
 const NAV = [
@@ -24,7 +25,7 @@ export function AdminNav() {
     <>
       <aside
         aria-label="Administration navigation"
-        className="sticky top-0 hidden h-screen w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] lg:flex"
+        className="sticky top-0 hidden h-screen w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line)] bg-[color:var(--color-rail)] backdrop-blur-xl lg:flex"
       >
         <Link
           href="/admin"
@@ -47,8 +48,8 @@ export function AdminNav() {
                 className={cn(
                   'relative grid h-9 w-9 place-items-center rounded-md transition-colors',
                   active
-                    ? 'bg-white/[0.07] text-white'
-                    : 'text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white'
+                    ? 'bg-[color:var(--color-line-soft)] text-[color:var(--color-ink)]'
+                    : 'text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
                 )}
               >
                 {active ? (
@@ -59,11 +60,15 @@ export function AdminNav() {
             );
           })}
         </nav>
+
+        <div className="mt-auto pb-3">
+          <ThemeToggle compact />
+        </div>
       </aside>
 
       <nav
         aria-label="Administration navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[color:var(--color-line)] bg-[color:var(--color-rail)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[color:var(--color-line)] bg-[color:var(--color-rail)] backdrop-blur-xl lg:hidden"
       >
         {NAV.map((item) => {
           const active = isActive(pathname, item.href, item.exact);
@@ -75,7 +80,7 @@ export function AdminNav() {
               className={cn(
                 'flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[10px]',
                 active
-                  ? 'border-t-2 border-[color:var(--color-blue-400)] text-white'
+                  ? 'border-t-2 border-[color:var(--color-blue-400)] text-[color:var(--color-ink)]'
                   : 'text-[color:var(--color-muted-dim)]'
               )}
             >

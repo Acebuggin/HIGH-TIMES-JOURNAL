@@ -1,42 +1,109 @@
 @import 'tailwindcss';
 
 @theme {
-  /* OBSIDIAN terminal palette. Existing names stay as aliases so every route
-     inherits the new surface language without a risky mass rewrite. */
-  --color-canvas: #09090b;
-  --color-rail: #0b0d12;
-  --color-sidebar: #0e1118;
-  --color-panel: #131722;
-  --color-panel-hover: #1a2130;
-  --color-ink-950: #09090b;
-  --color-ink-900: #0b0d12;
-  --color-ink-850: #0e1118;
-  --color-ink-800: #131722;
-  --color-navy-900: #0e1118;
-  --color-navy-850: #111620;
-  --color-navy-800: #131722;
-  --color-navy-700: #1a2130;
-  --color-line: #242c3a;
-  --color-line-soft: #1b2230;
-  --color-line-strong: #2e394b;
-  --color-blue-500: #2563eb;
-  --color-blue-400: #60a5fa;
-  --color-blue-300: #93c5fd;
-  --color-accent-soft: #172554;
-  --color-gain: #72c784;
-  --color-loss: #f87171;
-  --color-gain-soft: #143223;
-  --color-muted: #a1a1aa;
-  --color-muted-dim: #8b95a7;
-  --color-focus: #60a5fa;
-  --color-chart-grid: #242c3a;
-  --color-chart-axis: #8b95a7;
+  --color-canvas: var(--htt-canvas);
+  --color-rail: var(--htt-rail);
+  --color-sidebar: var(--htt-sidebar);
+  --color-panel: var(--htt-panel);
+  --color-panel-hover: var(--htt-panel-hover);
+  --color-ink-950: var(--htt-canvas);
+  --color-ink-900: var(--htt-rail);
+  --color-ink-850: var(--htt-sidebar);
+  --color-ink-800: var(--htt-panel);
+  --color-navy-900: var(--htt-sidebar);
+  --color-navy-850: var(--htt-panel);
+  --color-navy-800: var(--htt-panel);
+  --color-navy-700: var(--htt-panel-hover);
+  --color-ink: var(--htt-ink);
+  --color-ink-inverse: var(--htt-ink-inverse);
+  --color-line: var(--htt-line);
+  --color-line-soft: var(--htt-line-soft);
+  --color-line-strong: var(--htt-line-strong);
+  --color-blue-500: var(--htt-blue-500);
+  --color-blue-400: var(--htt-blue-400);
+  --color-blue-300: var(--htt-blue-300);
+  --color-accent-soft: var(--htt-accent-soft);
+  --color-gain: var(--htt-gain);
+  --color-loss: var(--htt-loss);
+  --color-gain-soft: var(--htt-gain-soft);
+  --color-muted: var(--htt-muted);
+  --color-muted-dim: var(--htt-muted-dim);
+  --color-focus: var(--htt-focus);
+  --color-chart-grid: var(--htt-chart-grid);
+  --color-chart-axis: var(--htt-chart-axis);
 
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
-  --radius-xl: 0.75rem;
-  --radius-2xl: 0.875rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+}
+
+/* GLACIER light frosted glass (default) */
+:root,
+html[data-theme='glacier'] {
+  --htt-canvas: #e8edf5;
+  --htt-rail: rgba(255, 255, 255, 0.68);
+  --htt-sidebar: rgba(255, 255, 255, 0.56);
+  --htt-panel: rgba(255, 255, 255, 0.74);
+  --htt-panel-hover: rgba(255, 255, 255, 0.92);
+  --htt-ink: #0f172a;
+  --htt-ink-inverse: #ffffff;
+  --htt-line: rgba(15, 23, 42, 0.11);
+  --htt-line-soft: rgba(15, 23, 42, 0.07);
+  --htt-line-strong: rgba(15, 23, 42, 0.22);
+  --htt-blue-500: #2563eb;
+  --htt-blue-400: #2563eb;
+  --htt-blue-300: #1d4ed8;
+  --htt-accent-soft: rgba(37, 99, 235, 0.12);
+  --htt-gain: #15803d;
+  --htt-loss: #dc2626;
+  --htt-gain-soft: rgba(22, 163, 74, 0.12);
+  --htt-muted: #475569;
+  --htt-muted-dim: #64748b;
+  --htt-focus: #2563eb;
+  --htt-chart-grid: rgba(15, 23, 42, 0.09);
+  --htt-chart-axis: #64748b;
+  --htt-input-bg: rgba(255, 255, 255, 0.85);
+  --htt-surface-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --htt-backdrop:
+    radial-gradient(900px 560px at 12% 8%, rgba(255, 255, 255, 0.92), transparent 65%),
+    radial-gradient(760px 520px at 86% 14%, rgba(191, 219, 254, 0.42), transparent 62%),
+    linear-gradient(125deg, #dfe6f2 0%, #eef2f8 46%, #dde4f0 100%);
+  color-scheme: light;
+}
+
+/* MIDNIGHT dark frosted glass */
+html[data-theme='midnight'] {
+  --htt-canvas: #070a11;
+  --htt-rail: rgba(11, 15, 25, 0.8);
+  --htt-sidebar: rgba(14, 19, 31, 0.72);
+  --htt-panel: rgba(19, 25, 39, 0.74);
+  --htt-panel-hover: rgba(28, 37, 56, 0.88);
+  --htt-ink: #f8fafc;
+  --htt-ink-inverse: #0f172a;
+  --htt-line: rgba(148, 163, 184, 0.16);
+  --htt-line-soft: rgba(148, 163, 184, 0.1);
+  --htt-line-strong: rgba(148, 163, 184, 0.28);
+  --htt-blue-500: #2563eb;
+  --htt-blue-400: #60a5fa;
+  --htt-blue-300: #93c5fd;
+  --htt-accent-soft: #172554;
+  --htt-gain: #72c784;
+  --htt-loss: #f87171;
+  --htt-gain-soft: #143223;
+  --htt-muted: #a1a1aa;
+  --htt-muted-dim: #8b95a7;
+  --htt-focus: #60a5fa;
+  --htt-chart-grid: rgba(148, 163, 184, 0.14);
+  --htt-chart-axis: #8b95a7;
+  --htt-input-bg: rgba(9, 13, 22, 0.82);
+  --htt-surface-shadow: 0 16px 38px -16px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --htt-backdrop:
+    radial-gradient(880px 520px at 14% 8%, rgba(37, 99, 235, 0.14), transparent 62%),
+    radial-gradient(720px 500px at 88% 18%, rgba(56, 189, 248, 0.08), transparent 60%),
+    linear-gradient(140deg, #060910 0%, #0b101b 52%, #070b13 100%);
+  color-scheme: dark;
 }
 
 @layer base {
@@ -45,13 +112,14 @@
   }
 
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--color-canvas);
-    color: #f8fafc;
+    background-image: var(--htt-backdrop);
+    background-attachment: fixed;
+    color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: 'ss01' on, 'cv01' on;
     font-size: 14px;
@@ -61,18 +129,12 @@
   }
 
   ::selection {
-    background: rgba(37, 99, 235, 0.4);
+    background: rgba(37, 99, 235, 0.28);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
-  }
-
-  input,
-  textarea,
-  select {
-    color-scheme: dark;
   }
 
   h1,
@@ -89,13 +151,18 @@
 @utility surface {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: 0.625rem;
+  border-radius: 0.875rem;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--htt-surface-shadow);
 }
 
 @utility surface-soft {
   background: var(--color-rail);
   border: 1px solid var(--color-line-soft);
-  border-radius: 0.625rem;
+  border-radius: 0.875rem;
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
 }
 
 @utility focus-ring {

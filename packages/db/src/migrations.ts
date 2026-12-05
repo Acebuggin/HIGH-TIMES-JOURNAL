@@ -407,6 +407,19 @@ export const MIGRATIONS: Migration[] = [
       `CREATE POLICY import_mapping_templates_tenant ON import_mapping_templates USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid)`,
     ],
   },
+  {
+    id: '0007_htt_app_grants',
+    statements: [
+      `DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'htt_app') THEN
+          GRANT USAGE ON SCHEMA public TO htt_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO htt_app;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO htt_app;
+        END IF;
+      END $$`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

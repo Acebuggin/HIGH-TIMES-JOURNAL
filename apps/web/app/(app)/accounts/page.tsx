@@ -43,13 +43,17 @@ export default async function AccountsPage({
         account.maxLoss && account.maxLoss > 0
           ? Math.max(0, Math.min(1, summary.maxDrawdown / account.maxLoss))
           : null;
+      const worstDayPnl = summary.worstDay?.pnl ?? null;
+      const bestDayPnl = summary.bestDay?.pnl ?? null;
 
-      return [account.id, { summary, equity, targetProgress, lossUsed }] as const;
+      return [account.id, { summary, equity, targetProgress, lossUsed, worstDayPnl, bestDayPnl }] as const;
     })
   );
 
   const activeCount = accounts.filter((account) => account.status === 'active').length;
-  const limitCount = accounts.filter((account) => account.profitTarget || account.maxLoss).length;
+  const limitCount = accounts.filter(
+    (account) => account.profitTarget || account.maxLoss || account.dailyLossLimit || account.consistencyPct
+  ).length;
 
   return (
     <div>
@@ -82,7 +86,7 @@ export default async function AccountsPage({
         ].map(([label, value, note]) => (
           <div key={label} className="bg-[color:var(--color-panel)] p-3">
             <p className="text-[10.5px] uppercase tracking-[0.09em] text-[color:var(--color-muted-dim)]">{label}</p>
-            <p className="mt-1 font-mono text-[18px] font-semibold text-white">{value}</p>
+            <p className="mt-1 font-mono text-[18px] font-semibold text-[color:var(--color-ink)]">{value}</p>
             <p className="mt-0.5 hidden text-[10.5px] text-[color:var(--color-muted-dim)] sm:block">{note}</p>
           </div>
         ))}
@@ -138,12 +142,12 @@ export default async function AccountsPage({
                       <tr
                         key={account.id}
                         className={cn(
-                          'border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-white/[0.018]',
+                          'border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-[color:var(--color-line-soft)]',
                           editing?.id === account.id && 'bg-[color:var(--color-blue-500)]/[0.045]'
                         )}
                       >
                         <td className="max-w-[210px] py-2.5 pr-3">
-                          <p className="truncate font-medium text-white">{account.name}</p>
+                          <p className="truncate font-medium text-[color:var(--color-ink)]">{account.name}</p>
                           <p className="mt-0.5 truncate text-[10.5px] text-[color:var(--color-muted-dim)]">
                             {account.firm || 'Personal'} · {account.currency} · starting{' '}
                             {money(account.startingBalance, account.currency)}
@@ -180,21 +184,26 @@ export default async function AccountsPage({
                             currency={account.currency}
                             profitTarget={account.profitTarget}
                             maxLoss={account.maxLoss}
+                            dailyLossLimit={account.dailyLossLimit}
+                            consistencyPct={account.consistencyPct}
                             targetProgress={stats.targetProgress}
                             lossUsed={stats.lossUsed}
+                            worstDayPnl={stats.worstDayPnl}
+                            bestDayPnl={stats.bestDayPnl}
+                            netPnl={stats.summary.netPnl}
                           />
                         </td>
                         <td className="py-2.5 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <Link
                               href={`/accounts?edit=${account.id}`}
-                              className="text-[11px] text-[color:var(--color-blue-300)] hover:text-white"
+                              className="text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
                             >
                               Edit
                             </Link>
                             <Link
                               href={`/ledger?account=${account.id}`}
-                              className="text-[11px] text-[color:var(--color-muted)] hover:text-white"
+                              className="text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
                             >
                               Ledger
                             </Link>
@@ -243,18 +252,41 @@ function AccountProgress({
   currency,
   profitTarget,
   maxLoss,
+  dailyLossLimit,
+  consistencyPct,
   targetProgress,
   lossUsed,
+  worstDayPnl,
+  bestDayPnl,
+  netPnl,
 }: {
   currency: string;
   profitTarget: number | null;
   maxLoss: number | null;
+  dailyLossLimit: number | null;
+  consistencyPct: number | null;
   targetProgress: number | null;
   lossUsed: number | null;
+  worstDayPnl: number | null;
+  bestDayPnl: number | null;
+  netPnl: number;
 }) {
-  if (targetProgress == null && lossUsed == null) {
+  const hasDailyLimit = dailyLossLimit != null && dailyLossLimit > 0;
+  const hasConsistency = consistencyPct != null && consistencyPct > 0;
+
+  if (targetProgress == null && lossUsed == null && !hasDailyLimit && !hasConsistency) {
     return <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">No limits set</span>;
   }
+
+  const worstDayLoss = worstDayPnl != null && worstDayPnl < 0 ? Math.abs(worstDayPnl) : 0;
+  const dailyLossRatio = hasDailyLimit ? Math.max(0, Math.min(1, worstDayLoss / dailyLossLimit)) : null;
+  const dailyLossBreached = hasDailyLimit && worstDayLoss > dailyLossLimit;
+
+  const bestDaySharePct =
+    hasConsistency && netPnl > 0 && bestDayPnl != null ? Math.max(0, (bestDayPnl / netPnl) * 100) : null;
+  const consistencyBreached = bestDaySharePct != null && consistencyPct != null && bestDaySharePct > consistencyPct;
+  const consistencyRatio =
+    bestDaySharePct != null && consistencyPct != null ? Math.max(0, Math.min(1, bestDaySharePct / consistencyPct)) : null;
 
   return (
     <div className="space-y-1.5">
@@ -265,7 +297,7 @@ function AccountProgress({
             <span className="font-mono">{pct(targetProgress, 1)}</span>
           </div>
           <div
-            className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"
+            className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-line-soft)]"
             role="progressbar"
             aria-label="Profit target progress"
             aria-valuemin={0}
@@ -284,7 +316,7 @@ function AccountProgress({
             <span className="font-mono">{pct(lossUsed, 1)}</span>
           </div>
           <div
-            className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"
+            className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-line-soft)]"
             role="progressbar"
             aria-label="Drawdown budget used"
             aria-valuemin={0}
@@ -294,6 +326,56 @@ function AccountProgress({
           >
             <div className="h-full bg-[color:var(--color-loss)]" style={{ width: `${lossUsed * 100}%` }} />
           </div>
+        </div>
+      ) : null}
+      {hasDailyLimit && dailyLossRatio != null ? (
+        <div>
+          <div className="flex justify-between gap-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
+            <span>Daily loss</span>
+            <span className={cn('font-mono', dailyLossBreached && 'text-[color:var(--color-loss)]')}>
+              {money(worstDayLoss, currency)} / {money(dailyLossLimit, currency)}
+            </span>
+          </div>
+          <div
+            className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-line-soft)]"
+            role="progressbar"
+            aria-label="Worst daily loss vs daily loss limit"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(dailyLossRatio * 100)}
+            title={`Worst day loss ${money(worstDayLoss, currency)} of ${money(dailyLossLimit, currency)}`}
+          >
+            <div className="h-full bg-[color:var(--color-loss)]" style={{ width: `${dailyLossRatio * 100}%` }} />
+          </div>
+        </div>
+      ) : null}
+      {hasConsistency ? (
+        <div>
+          <div className="flex justify-between gap-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
+            <span>Consistency</span>
+            <span className={cn('font-mono', consistencyBreached && 'text-[color:var(--color-loss)]')}>
+              {bestDaySharePct != null ? `${bestDaySharePct.toFixed(1)}%` : '—'} / {consistencyPct}%
+            </span>
+          </div>
+          {consistencyRatio != null ? (
+            <div
+              className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-line-soft)]"
+              role="progressbar"
+              aria-label="Best day share vs consistency target"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(consistencyRatio * 100)}
+              title={`Best day is ${bestDaySharePct!.toFixed(1)}% of net P&L (limit ${consistencyPct}%)`}
+            >
+              <div
+                className={cn(
+                  'h-full',
+                  consistencyBreached ? 'bg-[color:var(--color-loss)]' : 'bg-[color:var(--color-blue-400)]'
+                )}
+                style={{ width: `${consistencyRatio * 100}%` }}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -394,7 +476,7 @@ function AccountForm({ account, readOnly }: { account?: Account; readOnly: boole
         {account ? (
           <Link
             href="/accounts"
-            className="inline-flex h-9 items-center rounded border border-[color:var(--color-line)] px-3 text-[11.5px] text-[color:var(--color-muted)] hover:text-white"
+            className="inline-flex h-9 items-center rounded border border-[color:var(--color-line)] px-3 text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
           >
             Cancel
           </Link>

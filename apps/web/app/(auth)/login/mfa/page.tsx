@@ -36,7 +36,7 @@ export default async function MfaPage({
         <ShieldCheck size={16} />
         <span className="text-[10.5px] uppercase tracking-[0.14em]">Two-factor authentication</span>
       </div>
-      <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-white">Enter your code</h1>
+      <h1 className="mt-2 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Enter your code</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Open your authenticator app and enter the current six-digit code, or use one of your recovery codes.
       </p>
@@ -69,7 +69,7 @@ export default async function MfaPage({
 
       <p className="mt-4 text-center text-[11px] text-[color:var(--color-muted-dim)]">
         Lost your device? Enter a recovery code above. Each code works once.{' '}
-        <Link href="/login" className="text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/login" className="text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
           Start over
         </Link>
       </p>

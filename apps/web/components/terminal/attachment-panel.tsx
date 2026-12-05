@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Eraser,
   ImagePlus,
   Loader2,
@@ -25,6 +27,7 @@ export interface Attachment {
   caption: string;
   category: string;
   byteSize: number;
+  sortOrder?: number;
 }
 
 type Stroke = { color: string; points: { x: number; y: number }[] };
@@ -108,7 +111,12 @@ export function AttachmentPanel({
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const viewer = viewerIndex === null ? null : (images[viewerIndex] ?? null);
+  const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
+  const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [editingCaption, setEditingCaption] = useState(false);
+  const [captionDraft, setCaptionDraft] = useState('');
+  const [savingCaption, setSavingCaption] = useState(false);
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [annotating, setAnnotating] = useState(false);
   const [brush, setBrush] = useState(BRUSHES[0]!.value);
@@ -117,6 +125,24 @@ export function AttachmentPanel({
   const [saving, setSaving] = useState(false);
   const [viewerNote, setViewerNote] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    setOrderedIds(null);
+  }, [images]);
+
+  const orderedImages =
+    orderedIds && orderedIds.length === images.length
+      ? orderedIds
+          .map((id) => images.find((item) => item.id === id))
+          .filter((item): item is Attachment => Boolean(item))
+      : images;
+
+  const viewer = viewerIndex === null ? null : (orderedImages[viewerIndex] ?? null);
+
+  const captionFor = useCallback(
+    (image: Attachment) => captions[image.id] ?? image.caption,
+    [captions]
+  );
 
   const redraw = useCallback((list: Stroke[]) => {
     const canvas = canvasRef.current;
@@ -199,37 +225,45 @@ export function AttachmentPanel({
   }
 
   const openViewer = useCallback(
-    (image: Attachment) => {
-      const index = images.findIndex((item) => item.id === image.id);
+    (image: Attachment, startCaptionEdit = false) => {
+      const index = orderedImages.findIndex((item) => item.id === image.id);
       if (index < 0) return;
       viewerTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setViewerIndex(index);
       setZoom(1);
       setStrokes([]);
       setAnnotating(false);
+      setEditingCaption(startCaptionEdit);
+      setCaptionDraft(captions[image.id] ?? image.caption);
       setViewerNote(null);
     },
-    [images]
+    [captions, orderedImages]
   );
 
   const closeViewer = useCallback(() => {
     setViewerIndex(null);
+    setEditingCaption(false);
+    setSavingCaption(false);
     requestAnimationFrame(() => viewerTriggerRef.current?.focus());
   }, []);
 
   const moveViewer = useCallback(
     (delta: number) => {
-      if (images.length < 2) return;
+      if (orderedImages.length < 2) return;
       setViewerIndex((index) => {
         if (index === null) return index;
-        return (index + delta + images.length) % images.length;
+        const nextIndex = (index + delta + orderedImages.length) % orderedImages.length;
+        const nextImage = orderedImages[nextIndex];
+        if (nextImage) setCaptionDraft(captions[nextImage.id] ?? nextImage.caption);
+        return nextIndex;
       });
       setZoom(1);
       setStrokes([]);
       setAnnotating(false);
+      setEditingCaption(false);
       setViewerNote(null);
     },
-    [images.length]
+    [captions, orderedImages]
   );
 
   useEffect(() => {
@@ -244,12 +278,12 @@ export function AttachmentPanel({
         closeViewer();
         return;
       }
-      if (!annotating && event.key === 'ArrowLeft') {
+      if (!annotating && !editingCaption && event.key === 'ArrowLeft') {
         event.preventDefault();
         moveViewer(-1);
         return;
       }
-      if (!annotating && event.key === 'ArrowRight') {
+      if (!annotating && !editingCaption && event.key === 'ArrowRight') {
         event.preventDefault();
         moveViewer(1);
         return;
@@ -257,7 +291,7 @@ export function AttachmentPanel({
       if (event.key !== 'Tab' || !viewerDialogRef.current) return;
       const focusable = Array.from(
         viewerDialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
       ).filter((element) => element.offsetParent !== null);
       if (focusable.length === 0) return;
@@ -277,7 +311,7 @@ export function AttachmentPanel({
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [annotating, closeViewer, moveViewer, viewerIndex]);
+  }, [annotating, closeViewer, editingCaption, moveViewer, viewerIndex]);
 
   function handlePaste(event: React.ClipboardEvent<HTMLDivElement>) {
     if (readOnly) return;
@@ -334,6 +368,83 @@ export function AttachmentPanel({
       setViewerNote(cause instanceof Error ? cause.message : 'The annotation could not be saved.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveCaption(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (readOnly || !viewer) return;
+    const caption = captionDraft.trim().slice(0, 280);
+    setSavingCaption(true);
+    setViewerNote(null);
+    try {
+      const response = await fetch(`/api/uploads/${viewer.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caption }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error ?? 'The caption could not be saved.');
+      }
+      setCaptions((current) => ({ ...current, [viewer.id]: caption }));
+      setEditingCaption(false);
+      setViewerNote('Caption saved.');
+      startTransition(() => router.refresh());
+    } catch (cause) {
+      setViewerNote(cause instanceof Error ? cause.message : 'The caption could not be saved.');
+    } finally {
+      setSavingCaption(false);
+    }
+  }
+
+  async function reorder(index: number, direction: -1 | 1) {
+    if (readOnly || reorderingId) return;
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= orderedImages.length) return;
+
+    const current = orderedImages[index]!;
+    const next = orderedImages.slice();
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved!);
+
+    const updates = next
+      .map((entry, position) => ({ id: entry.id, sortOrder: position }))
+      .filter(({ id, sortOrder }) => {
+        const existing = orderedImages.find((entry) => entry.id === id);
+        return (existing?.sortOrder ?? -1) !== sortOrder;
+      });
+
+    if (updates.length === 0) return;
+
+    setReorderingId(current.id);
+    setError(null);
+    setViewerNote(null);
+    try {
+      const responses = await Promise.all(
+        updates.map(({ id, sortOrder }) =>
+          fetch(`/api/uploads/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sortOrder }),
+          })
+        )
+      );
+      if (responses.some((response) => !response.ok)) {
+        throw new Error('The screenshot order could not be saved.');
+      }
+      setOrderedIds(next.map((item) => item.id));
+      if (viewerIndex !== null) {
+        if (viewerIndex === index) setViewerIndex(targetIndex);
+        else if (viewerIndex === targetIndex) setViewerIndex(index);
+      }
+      startTransition(() => router.refresh());
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'The screenshot order could not be saved.';
+      setError(message);
+      setViewerNote(message);
+    } finally {
+      setReorderingId(null);
     }
   }
 
@@ -407,7 +518,7 @@ export function AttachmentPanel({
 
       {error ? <p className="mt-2 text-[11.5px] text-[color:var(--color-loss)]">{error}</p> : null}
 
-      {images.length === 0 ? (
+      {orderedImages.length === 0 ? (
         <div className="mt-3 rounded-md border border-dashed border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-4 py-8 text-center">
           <p className="text-[12px] text-[color:var(--color-muted)]">
             Drop a chart here, paste from the clipboard, or use Add screenshots.
@@ -415,35 +526,68 @@ export function AttachmentPanel({
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {images.map((image) => (
-            <div key={image.id} className="group relative overflow-hidden rounded-lg border border-[color:var(--color-line-soft)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image.thumbUrl} alt={image.caption || 'Trade screenshot'} className="h-28 w-full object-cover" />
-              <div className="pointer-events-none absolute inset-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-1.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
-                <span className="truncate text-[9.5px] text-white">{image.category}</span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openViewer(image)}
-                    className="rounded bg-black/60 p-1 text-white"
-                    aria-label="View full size"
-                  >
-                    <Maximize2 size={11} />
-                  </button>
-                  {!readOnly ? (
+          {orderedImages.map((image, index) => {
+            const caption = captionFor(image);
+            const canMoveEarlier = index > 0;
+            const canMoveLater = index < orderedImages.length - 1;
+            return (
+              <div key={image.id} className="group relative overflow-hidden rounded-lg border border-[color:var(--color-line-soft)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image.thumbUrl} alt={caption || 'Trade screenshot'} className="h-28 w-full object-cover" />
+                <div className="pointer-events-none absolute inset-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-1.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                  <span className="min-w-0 truncate text-[9.5px] text-white">{caption || image.category}</span>
+                  <div className="flex shrink-0 gap-1">
                     <button
                       type="button"
-                      onClick={() => void remove(image.id)}
-                      className="rounded bg-black/60 p-1 text-[color:var(--color-loss)]"
-                      aria-label="Delete screenshot"
+                      onClick={() => openViewer(image)}
+                      className="rounded bg-black/60 p-1 text-white"
+                      aria-label="View full size"
                     >
-                      <Trash2 size={11} />
+                      <Maximize2 size={11} />
                     </button>
-                  ) : null}
+                    {!readOnly ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openViewer(image, true)}
+                          className="rounded bg-black/60 p-1 text-white"
+                          aria-label="Edit caption"
+                        >
+                          <Pencil size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void reorder(index, -1)}
+                          disabled={!canMoveEarlier || reorderingId !== null}
+                          className="rounded bg-black/60 p-1 text-white disabled:opacity-30"
+                          aria-label="Move screenshot earlier"
+                        >
+                          {reorderingId === image.id ? <Loader2 size={11} className="animate-spin" /> : <ChevronUp size={11} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void reorder(index, 1)}
+                          disabled={!canMoveLater || reorderingId !== null}
+                          className="rounded bg-black/60 p-1 text-white disabled:opacity-30"
+                          aria-label="Move screenshot later"
+                        >
+                          <ChevronDown size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void remove(image.id)}
+                          className="rounded bg-black/60 p-1 text-[color:var(--color-loss)]"
+                          aria-label="Delete screenshot"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -460,10 +604,10 @@ export function AttachmentPanel({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
               <p id={viewerTitleId} className="truncate text-[12px] text-white">
-                {viewer.caption || viewer.category}
+                {captionFor(viewer) || viewer.category}
               </p>
               <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">
-                {images.length > 1 ? `${(viewerIndex ?? 0) + 1} of ${images.length} · ` : null}
+                {orderedImages.length > 1 ? `${(viewerIndex ?? 0) + 1} of ${orderedImages.length} · ` : null}
                 Arrow keys navigate · Escape closes
               </p>
             </div>
@@ -477,7 +621,7 @@ export function AttachmentPanel({
                   event.stopPropagation();
                   moveViewer(-1);
                 }}
-                disabled={images.length < 2}
+                disabled={orderedImages.length < 2}
                 className="grid h-8 w-8 place-items-center rounded border border-white/15 text-white disabled:opacity-30 hover:bg-white/10"
                 aria-label="Previous screenshot"
               >
@@ -489,7 +633,7 @@ export function AttachmentPanel({
                   event.stopPropagation();
                   moveViewer(1);
                 }}
-                disabled={images.length < 2}
+                disabled={orderedImages.length < 2}
                 className="grid h-8 w-8 place-items-center rounded border border-white/15 text-white disabled:opacity-30 hover:bg-white/10"
                 aria-label="Next screenshot"
               >
@@ -516,7 +660,7 @@ export function AttachmentPanel({
               <img
                 ref={imageRef}
                 src={viewer.url}
-                alt={viewer.caption || 'Trade screenshot'}
+                alt={captionFor(viewer) || 'Trade screenshot'}
                 className="block max-h-[calc(100vh-13rem)] max-w-[calc(100vw-2rem)] object-contain"
                 onLoad={(event) => {
                   const image = event.currentTarget;
@@ -562,6 +706,81 @@ export function AttachmentPanel({
           <div className="px-4 pb-2 text-center text-[11px] text-[color:var(--color-muted)]" onClick={(event) => event.stopPropagation()}>
             {viewerNote ? <span className="text-amber-200">{viewerNote}</span> : annotating ? 'Draw directly on the chart, then save.' : null}
           </div>
+
+          {!readOnly ? (
+            <div className="border-t border-white/10 px-4 py-2" onClick={(event) => event.stopPropagation()}>
+              {editingCaption ? (
+                <form onSubmit={saveCaption} className="mx-auto flex max-w-2xl flex-wrap items-center gap-2">
+                  <label htmlFor={`${viewerTitleId}-caption`} className="sr-only">
+                    Screenshot caption
+                  </label>
+                  <input
+                    id={`${viewerTitleId}-caption`}
+                    value={captionDraft}
+                    onChange={(event) => setCaptionDraft(event.target.value)}
+                    maxLength={280}
+                    placeholder="Describe this screenshot"
+                    className="h-8 min-w-[180px] flex-1 rounded border border-white/20 bg-black/60 px-2 text-[12px] text-white placeholder:text-[color:var(--color-muted-dim)] focus:border-white/50 focus:outline-none"
+                    autoFocus
+                  />
+                  <Button type="submit" size="sm" disabled={savingCaption}>
+                    {savingCaption ? <Loader2 size={13} className="animate-spin" /> : null}
+                    Save caption
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setEditingCaption(false);
+                      setCaptionDraft(captionFor(viewer));
+                      setViewerNote(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </form>
+              ) : (
+                <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">
+                  <p className="truncate text-[11.5px] text-[color:var(--color-muted)]">
+                    {captionFor(viewer) || 'No caption'}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => viewerIndex !== null && void reorder(viewerIndex, -1)}
+                      disabled={viewerIndex === null || viewerIndex <= 0 || reorderingId !== null}
+                    >
+                      <ChevronUp size={13} /> Move earlier
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => viewerIndex !== null && void reorder(viewerIndex, 1)}
+                      disabled={viewerIndex === null || viewerIndex >= orderedImages.length - 1 || reorderingId !== null}
+                    >
+                      <ChevronDown size={13} /> Move later
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setCaptionDraft(captionFor(viewer));
+                        setEditingCaption(true);
+                        setViewerNote(null);
+                      }}
+                    >
+                      <Pencil size={13} /> Edit caption
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
 
           <div
             className="flex flex-wrap items-center justify-center gap-3 pb-5"

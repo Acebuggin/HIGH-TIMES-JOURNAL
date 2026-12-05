@@ -112,7 +112,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <h1 className="text-[38px] font-semibold leading-[1.07] tracking-[-0.035em] text-white sm:text-[46px]">
+            <h1 className="text-[38px] font-semibold leading-[1.07] tracking-[-0.035em] text-[color:var(--color-ink)] sm:text-[46px]">
               Track your trades.
               <br />
               <span className="text-[color:var(--color-blue-300)]">Master your edge.</span>
@@ -186,7 +186,7 @@ export default function HomePage() {
                   <feature.icon size={14} />
                 </span>
                 <div>
-                  <h3 className="text-[13px] font-medium text-white">
+                  <h3 className="text-[13px] font-medium text-[color:var(--color-ink)]">
                     <span className="mr-1.5 font-mono text-[10px] text-[color:var(--color-muted-dim)]">
                       0{index + 1}
                     </span>
@@ -210,7 +210,7 @@ export default function HomePage() {
             />
             <Link
               href="/markets"
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
             >
               Browse supported markets <ArrowRight size={13} />
             </Link>
@@ -222,7 +222,7 @@ export default function HomePage() {
                 <p className="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-blue-300)]">
                   {item.label}
                 </p>
-                <h3 className="mt-2 text-[12.5px] font-medium text-white">{item.title}</h3>
+                <h3 className="mt-2 text-[12.5px] font-medium text-[color:var(--color-ink)]">{item.title}</h3>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
               </div>
             ))}
@@ -258,7 +258,7 @@ export default function HomePage() {
                 <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-muted-dim)]">
                   Membership
                 </p>
-                <p className="mt-1 text-[12px] text-white">Every feature. Two billing intervals.</p>
+                <p className="mt-1 text-[12px] text-[color:var(--color-ink)]">Every feature. Two billing intervals.</p>
               </div>
               <Badge tone="info">14-day trial</Badge>
             </div>
@@ -274,10 +274,10 @@ export default function HomePage() {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] font-medium text-white">{plan.name}</span>
+                    <span className="text-[11.5px] font-medium text-[color:var(--color-ink)]">{plan.name}</span>
                     {plan.badge ? <Badge tone="info">{plan.badge}</Badge> : null}
                   </div>
-                  <p className="mt-1.5 text-[24px] font-semibold tracking-tight text-white">
+                  <p className="mt-1.5 text-[24px] font-semibold tracking-tight text-[color:var(--color-ink)]">
                     {plan.priceLabel}
                     <span className="ml-1 text-[10px] font-normal text-[color:var(--color-muted)]">
                       /{plan.interval}
@@ -310,14 +310,14 @@ export default function HomePage() {
           <div className="mt-6 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
             {FAQ.map((item) => (
               <div key={item.q} className="grid gap-1 py-4 sm:grid-cols-[0.8fr_1.2fr] sm:gap-8">
-                <h3 className="text-[12.5px] font-medium text-white">{item.q}</h3>
+                <h3 className="text-[12.5px] font-medium text-[color:var(--color-ink)]">{item.q}</h3>
                 <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.a}</p>
               </div>
             ))}
           </div>
           <Link
             href="/faq"
-            className="mt-4 inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white"
+            className="mt-4 inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
           >
             Read the full FAQ <ArrowRight size={13} />
           </Link>
@@ -327,7 +327,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-[1200px] px-5 py-12">
         <div className="flex flex-col justify-between gap-5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-5 py-6 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-tight text-white">Start with one trade.</h2>
+            <h2 className="text-[18px] font-semibold tracking-tight text-[color:var(--color-ink)]">Start with one trade.</h2>
             <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-[color:var(--color-muted)]">
               Free for 14 days. Log a trade or import a broker CSV and see the whole workspace before you pay.
             </p>

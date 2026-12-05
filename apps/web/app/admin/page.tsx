@@ -54,7 +54,7 @@ export default async function AdminOverviewPage() {
             <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
               {metric.label}
             </p>
-            <p className="mt-1 font-mono text-[21px] font-semibold tracking-tight text-white tnum">{metric.value}</p>
+            <p className="mt-1 font-mono text-[21px] font-semibold tracking-tight text-[color:var(--color-ink)] tnum">{metric.value}</p>
             <p className="mt-0.5 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">{metric.note}</p>
           </div>
         ))}
@@ -65,19 +65,19 @@ export default async function AdminOverviewPage() {
           <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Monthly plan</dt>
-              <dd className="font-mono text-white">{overview.monthlyCount} × $5</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{overview.monthlyCount} × $5</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Annual plan</dt>
-              <dd className="font-mono text-white">{overview.annualCount} × $35</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{overview.annualCount} × $35</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Normalised MRR</dt>
-              <dd className="font-mono text-white">{money(overview.mrrCents / 100)}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{money(overview.mrrCents / 100)}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Paid conversion</dt>
-              <dd className="font-mono text-white">{pct(conversion)}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{pct(conversion)}</dd>
             </div>
           </dl>
           <p className="mt-3 text-[10.5px] leading-relaxed text-[color:var(--color-muted-dim)]">
@@ -89,19 +89,19 @@ export default async function AdminOverviewPage() {
           <dl className="divide-y divide-[color:var(--color-line-soft)] text-[12px]">
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Trades stored</dt>
-              <dd className="font-mono text-white">{num(overview.tradeCount, 0)}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{num(overview.tradeCount, 0)}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Screenshots</dt>
-              <dd className="font-mono text-white">{num(overview.screenshotCount, 0)}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{num(overview.screenshotCount, 0)}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Attachment storage</dt>
-              <dd className="font-mono text-white">{bytes(overview.storageBytes)}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{bytes(overview.storageBytes)}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Verified emails</dt>
-              <dd className="font-mono text-white">
+              <dd className="font-mono text-[color:var(--color-ink)]">
                 {overview.verifiedUsers}/{overview.totalUsers}
               </dd>
             </div>
@@ -115,7 +115,7 @@ export default async function AdminOverviewPage() {
               <dd>
                 <Link
                   href="/admin/support"
-                  className="font-mono text-white hover:text-[color:var(--color-blue-300)]"
+                  className="font-mono text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]"
                 >
                   {overview.openSupport}
                 </Link>
@@ -123,20 +123,20 @@ export default async function AdminOverviewPage() {
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Past-due subscriptions</dt>
-              <dd className="font-mono text-white">{overview.pastDue}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{overview.pastDue}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Failed payments</dt>
-              <dd className="font-mono text-white">{overview.failedPayments}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{overview.failedPayments}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Cancellations</dt>
-              <dd className="font-mono text-white">{overview.canceled}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{overview.canceled}</dd>
             </div>
           </dl>
           <Link
             href="/admin/customers"
-            className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+            className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
           >
             Manage customers →
           </Link>

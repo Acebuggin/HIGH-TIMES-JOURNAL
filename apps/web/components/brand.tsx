@@ -30,7 +30,7 @@ export function BrandWordmark({
     <span className={cn('flex items-center gap-2.5', className)}>
       <BrandMark size={compact ? 26 : 30} />
       <span className="flex flex-col leading-none">
-        <span className="text-[12px] font-semibold tracking-[0.12em] text-white">HIGH TIMES</span>
+        <span className="text-[12px] font-semibold tracking-[0.12em] text-[color:var(--color-ink)]">HIGH TIMES</span>
         <span className="mt-1 text-[8.5px] font-medium tracking-[0.24em] text-[color:var(--color-muted-dim)]">
           TRADINGS
         </span>

@@ -49,7 +49,7 @@ export default async function SessionsPage({
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-white">
+                      <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-[color:var(--color-ink)]">
                         <span className="truncate">{session.deviceLabel || 'Unknown device'}</span>
                         {isCurrent ? <Badge tone="info">This device</Badge> : null}
                       </p>

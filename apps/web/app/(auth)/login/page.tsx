@@ -32,7 +32,7 @@ export default async function LoginPage({
       <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
         Member access
       </p>
-      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Sign in</h1>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Sign in</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Your journal, accounts and screenshots are waiting.
       </p>
@@ -62,10 +62,10 @@ export default async function LoginPage({
       </form>
 
       <div className="mt-4 flex items-center justify-between text-[12px]">
-        <Link href="/forgot-password" className="text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/forgot-password" className="text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
           Forgot your password?
         </Link>
-        <Link href="/register" className="text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/register" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Create an account
         </Link>
       </div>

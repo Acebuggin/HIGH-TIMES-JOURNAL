@@ -102,7 +102,7 @@ function aliasScore(header: string, field: string): number {
 export function guessMapping(headers: string[], kind: ImportKind): ImportMapping {
   const mapping: ImportMapping = {};
   const used = new Set<string>();
-  const fields = kind === 'executions' ? ['symbol', 'side', 'quantity', 'price', 'time', 'fees'] : FIELD_ORDER;
+  const fields = kind === 'executions' ? ['symbol', 'account', 'side', 'quantity', 'price', 'time', 'fees'] : FIELD_ORDER;
 
   for (const field of fields) {
     let bestHeader: string | null = null;
@@ -417,6 +417,7 @@ function inferSymbolFromRow(row: Record<string, string>, headers: string[]): str
 /* ------------------------------------------------------------------ */
 
 interface Execution {
+  accountId?: string;
   symbol: string;
   instrument: Instrument;
   side: Direction;
@@ -429,6 +430,7 @@ interface Execution {
 }
 
 interface Lot {
+  symbol: string;
   side: Direction;
   quantity: number;
   price: number;
@@ -465,7 +467,8 @@ export function matchExecutions(
       skipped++;
       continue;
     }
-    const key = execution.symbol;
+    const accountId = execution.accountId ?? options.accountId;
+    const key = `${accountId ?? ''}\0${execution.symbol}`;
     const symbolLots = lots.get(key) ?? [];
     let remaining = execution.quantity;
     const closeSide = execution.side === 'long' ? 'short' : 'long';
@@ -477,7 +480,7 @@ export function matchExecutions(
       if (matched <= 0) break;
       const fees = roundMoney(lot.feePerUnit * matched + (execution.fees / execution.quantity) * matched);
       trades.push({
-        accountId: options.accountId,
+        accountId,
         symbol: execution.instrument.symbol,
         direction: lot.side,
         quantity: matched,
@@ -500,6 +503,7 @@ export function matchExecutions(
 
     if (remaining > 0) {
       symbolLots.push({
+        symbol: execution.symbol,
         side: execution.side,
         quantity: remaining,
         price: execution.price,
@@ -513,7 +517,7 @@ export function matchExecutions(
   }
 
   const open: OpenPosition[] = [];
-  for (const [symbol, symbolLots] of lots) {
+  for (const [key, symbolLots] of lots) {
     const bySide = new Map<Direction, Lot[]>();
     for (const lot of symbolLots) {
       const list = bySide.get(lot.side) ?? [];
@@ -525,7 +529,7 @@ export function matchExecutions(
       if (quantity <= 0) continue;
       const weighted = list.reduce((s, l) => s + l.quantity * l.price, 0);
       open.push({
-        symbol,
+        symbol: list[0]?.symbol ?? key,
         direction: side,
         quantity,
         avgPrice: roundMoney(weighted / quantity),
@@ -612,7 +616,9 @@ export function buildImportPreview(
           skipped++;
           return;
         }
-        executions.push({ symbol: instrument.symbol, instrument, side, quantity, price, time, fees, row: rowNumber, file: file.name });
+        const sourceAccount = cell(row, mapping.account);
+        const accountId = (sourceAccount && options.accountIdsByName?.[sourceAccount]) || options.accountId;
+        executions.push({ accountId, symbol: instrument.symbol, instrument, side, quantity, price, time, fees, row: rowNumber, file: file.name });
       });
 
       const matched = matchExecutions(executions, options);

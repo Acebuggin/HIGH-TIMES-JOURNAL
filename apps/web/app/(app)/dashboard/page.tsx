@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarDays, Camera, ClipboardList, Target } from 'lucid
 import { Badge, ButtonLink, Card, EmptyState, Notice } from '@/components/ui';
 import { EquityChart } from '@/components/charts';
 import { PageHeader, Panel, StatGrid, TradeTable } from '@/components/terminal/widgets';
+import { WorkspaceWindows } from '@/components/terminal/workspace-windows';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
 import { listAccounts } from '@/lib/services/accounts';
@@ -53,39 +54,101 @@ export default async function DashboardPage({
   );
   const unreviewed = trades.filter((trade) => !trade.reviewed).length;
 
-  return (
+  const recentTradeRows = trades.slice(0, 8).map((trade) => ({
+    id: trade.id,
+    symbol: trade.symbol,
+    direction: trade.direction,
+    quantity: trade.quantity,
+    entryPrice: trade.entryPrice,
+    exitPrice: trade.exitPrice,
+    exitTime: trade.exitTime,
+    netPnl: trade.pnlOverride ?? trade.netPnl,
+    rMultiple: trade.rMultiple,
+    grade: trade.grade,
+    reviewed: trade.reviewed,
+    imageCount: trade.imageCount ?? 0,
+    assetClass: trade.assetClass,
+  }));
+
+  const equityPulseContent = (
+    <>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-[color:var(--color-muted)]">Realised P&amp;L in exit order, fees included.</span>
+        <Badge tone={summary.netPnl >= 0 ? 'gain' : 'loss'}>{money(summary.netPnl, user.currency, true)}</Badge>
+      </div>
+      <EquityChart data={chart} height={260} />
+      <dl className="mt-3 grid grid-cols-3 divide-x divide-[color:var(--color-line-soft)] border-t border-[color:var(--color-line-soft)] pt-3">
+        {[
+          ['Best day', bestDay ? bestDay.date : '—', bestDay?.pnl ?? 0],
+          ['Worst day', worstDay ? worstDay.date : '—', worstDay?.pnl ?? 0],
+          ['Trading days', String(summary.tradingDays), null],
+        ].map(([label, date, value]) => (
+          <div key={String(label)} className="px-3 first:pl-0 last:pr-0">
+            <dt className="text-[10px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">{label}</dt>
+            <dd className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">{date}</dd>
+            {value != null ? (
+              <dd className={`font-mono text-[12px] ${pnlClass(Number(value))}`}>
+                {money(Number(value), user.currency, true)}
+              </dd>
+            ) : null}
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+
+  const todaysSessionContent = (
+    <div className="space-y-4">
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[11px] text-[color:var(--color-muted)]">{formatDate(new Date(), user.timezone)}</span>
+          <Badge tone={todayReview ? 'gain' : 'warn'}>{todayReview ? 'Reviewed' : 'No review'}</Badge>
+        </div>
+        <div className="flex items-center justify-between rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-3 py-2">
+          <span className="text-[11.5px] text-[color:var(--color-muted)]">Today&apos;s realised</span>
+          <span className={`font-mono text-[12.5px] ${pnlClass(todayPnl)}`}>{money(todayPnl, user.currency, true)}</span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Link href="/review" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
+            Write review
+          </Link>
+          <Link href="/calendar" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
+            Open calendar
+          </Link>
+        </div>
+      </div>
+      <div className="border-t border-[color:var(--color-line-soft)] pt-3">
+        <dl className="space-y-2 text-[12px]">
+          {[
+            ['Unreviewed trades', String(unreviewed), unreviewed > 0 ? 'text-amber-500' : 'text-[color:var(--color-ink)]'],
+            ['Reviews this month', String(reviewsThisMonth), 'text-[color:var(--color-ink)]'],
+            ['Storage used', `${bytes(usage.usedBytes)} / ${bytes(usage.allowanceBytes)}`, 'text-[color:var(--color-ink)]'],
+            ['Current streak', summary.streak.type === 'none' ? '—' : `${summary.streak.count} ${summary.streak.type}s`, 'text-[color:var(--color-ink)]'],
+          ].map(([label, value, tone]) => (
+            <div key={label} className="flex items-center justify-between">
+              <dt className="text-[color:var(--color-muted)]">{label}</dt>
+              <dd className={`font-mono ${tone}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+
+  const recentTradesContent = (
     <div>
-      <PageHeader
-        title={`Good ${greeting(user.timezone)}${user.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
-        description={`${summary.count} closed trades in the last 120 days · ${accounts.length} account${accounts.length === 1 ? '' : 's'} · ${user.timezone}`}
-        actions={
-          <ButtonLink href="/import" size="sm" variant="secondary">
-            Import CSV
-          </ButtonLink>
-        }
-      />
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[11px] text-[color:var(--color-muted)]">The last eight closed positions.</span>
+        <Link href="/ledger" className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
+          Full ledger
+        </Link>
+      </div>
+      <TradeTable currency={user.currency} rows={recentTradeRows} />
+    </div>
+  );
 
-      {params.welcome ? (
-        <div className="mb-4">
-          <Notice tone="success" title="Account created">
-            Your journal is ready. A verification email is on its way — until you confirm the address you can keep
-            using the terminal normally.
-          </Notice>
-        </div>
-      ) : null}
-      {params.verified ? (
-        <div className="mb-4">
-          <Notice tone="success">Email verified. Thank you.</Notice>
-        </div>
-      ) : null}
-      {!entitlement.active ? (
-        <div className="mb-4">
-          <Notice tone="warn" title="Read-only mode">
-            {entitlement.summary} Everything you have recorded stays visible and exportable from Settings.
-          </Notice>
-        </div>
-      ) : null}
-
+  const standardView = (
+    <>
       <StatGrid
         items={[
           {
@@ -152,10 +215,10 @@ export default async function DashboardPage({
               <span className={`font-mono text-[12.5px] ${pnlClass(todayPnl)}`}>{money(todayPnl, user.currency, true)}</span>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <Link href="/review" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
+              <Link href="/review" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
                 Write review
               </Link>
-              <Link href="/calendar" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
+              <Link href="/calendar" className="flex h-8 items-center justify-center rounded border border-[color:var(--color-line)] text-center text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
                 Open calendar
               </Link>
             </div>
@@ -164,10 +227,10 @@ export default async function DashboardPage({
           <Panel title="Process" description="Review and storage health.">
             <dl className="space-y-2.5 text-[12px]">
               {[
-                ['Unreviewed trades', String(unreviewed), unreviewed > 0 ? 'text-amber-300' : 'text-white'],
-                ['Reviews this month', String(reviewsThisMonth), 'text-white'],
-                ['Storage used', `${bytes(usage.usedBytes)} / ${bytes(usage.allowanceBytes)}`, 'text-white'],
-                ['Current streak', summary.streak.type === 'none' ? '—' : `${summary.streak.count} ${summary.streak.type}s`, 'text-white'],
+                ['Unreviewed trades', String(unreviewed), unreviewed > 0 ? 'text-amber-500' : 'text-[color:var(--color-ink)]'],
+                ['Reviews this month', String(reviewsThisMonth), 'text-[color:var(--color-ink)]'],
+                ['Storage used', `${bytes(usage.usedBytes)} / ${bytes(usage.allowanceBytes)}`, 'text-[color:var(--color-ink)]'],
+                ['Current streak', summary.streak.type === 'none' ? '—' : `${summary.streak.count} ${summary.streak.type}s`, 'text-[color:var(--color-ink)]'],
               ].map(([label, value, tone]) => (
                 <div key={label} className="flex items-center justify-between">
                   <dt className="text-[color:var(--color-muted)]">{label}</dt>
@@ -175,7 +238,7 @@ export default async function DashboardPage({
                 </div>
               ))}
             </dl>
-            <Link href="/settings" className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/settings" className="mt-3 inline-flex items-center gap-1 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Manage storage <ArrowUpRight size={12} />
             </Link>
           </Panel>
@@ -187,29 +250,12 @@ export default async function DashboardPage({
           title="Recent trades"
           description="The last eight closed positions."
           actions={
-            <Link href="/ledger" className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/ledger" className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Full ledger
             </Link>
           }
         >
-          <TradeTable
-            currency={user.currency}
-            rows={trades.slice(0, 8).map((trade) => ({
-                id: trade.id,
-                symbol: trade.symbol,
-                direction: trade.direction,
-                quantity: trade.quantity,
-                entryPrice: trade.entryPrice,
-                exitPrice: trade.exitPrice,
-                exitTime: trade.exitTime,
-                netPnl: trade.pnlOverride ?? trade.netPnl,
-                rMultiple: trade.rMultiple,
-                grade: trade.grade,
-                reviewed: trade.reviewed,
-              imageCount: trade.imageCount ?? 0,
-              assetClass: trade.assetClass,
-            }))}
-          />
+          <TradeTable currency={user.currency} rows={recentTradeRows} />
         </Panel>
 
         <Panel title="Last sessions" description="Realised P&L per trading day.">
@@ -271,11 +317,53 @@ export default async function DashboardPage({
             className="group bg-[color:var(--color-panel)] p-3.5 transition-colors hover:bg-[color:var(--color-panel-hover)]"
           >
             <item.icon size={14} className="text-[color:var(--color-blue-400)]" />
-            <p className="mt-2 text-[12px] font-medium text-white">{item.label}</p>
+            <p className="mt-2 text-[12px] font-medium text-[color:var(--color-ink)]">{item.label}</p>
             <p className="mt-0.5 text-[10.5px] leading-relaxed text-[color:var(--color-muted)]">{item.note}</p>
           </Link>
         ))}
       </div>
+    </>
+  );
+
+  return (
+    <div>
+      <PageHeader
+        title={`Good ${greeting(user.timezone)}${user.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}`}
+        description={`${summary.count} closed trades in the last 120 days · ${accounts.length} account${accounts.length === 1 ? '' : 's'} · ${user.timezone}`}
+        actions={
+          <ButtonLink href="/import" size="sm" variant="secondary">
+            Import CSV
+          </ButtonLink>
+        }
+      />
+
+      {params.welcome ? (
+        <div className="mb-4">
+          <Notice tone="success" title="Account created">
+            Your journal is ready. A verification email is on its way — until you confirm the address you can keep
+            using the terminal normally.
+          </Notice>
+        </div>
+      ) : null}
+      {params.verified ? (
+        <div className="mb-4">
+          <Notice tone="success">Email verified. Thank you.</Notice>
+        </div>
+      ) : null}
+      {!entitlement.active ? (
+        <div className="mb-4">
+          <Notice tone="warn" title="Read-only mode">
+            {entitlement.summary} Everything you have recorded stays visible and exportable from Settings.
+          </Notice>
+        </div>
+      ) : null}
+
+      <WorkspaceWindows
+        standardView={standardView}
+        equityPulse={equityPulseContent}
+        todaysSession={todaysSessionContent}
+        recentTrades={recentTradesContent}
+      />
     </div>
   );
 }

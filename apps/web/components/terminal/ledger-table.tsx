@@ -166,7 +166,7 @@ export function LedgerTable({
         return (
           <Link
             href={`/ledger/${row.id}`}
-            className="font-mono text-white hover:text-[color:var(--color-blue-300)]"
+            className="font-mono text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]"
             data-col="symbol"
           >
             {row.symbol}
@@ -233,7 +233,7 @@ export function LedgerTable({
                   <label
                     key={column.key}
                     className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11.5px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white',
+                      'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11.5px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]',
                       column.locked && 'cursor-default opacity-60'
                     )}
                   >
@@ -253,7 +253,7 @@ export function LedgerTable({
               <button
                 type="button"
                 onClick={resetColumns}
-                className="mt-1.5 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white"
+                className="mt-1.5 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
               >
                 <RotateCcw size={11} /> Reset columns
               </button>
@@ -272,7 +272,7 @@ export function LedgerTable({
           aria-label="Bulk actions"
           className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-[color:var(--color-blue-500)]/30 bg-[color:var(--color-blue-500)]/[0.06] px-2.5 py-2"
         >
-          <p role="status" className="text-[11.5px] font-medium text-white">
+          <p role="status" className="text-[11.5px] font-medium text-[color:var(--color-ink)]">
             {selectedIds.length} selected
           </p>
           <span className="hidden text-[10.5px] text-[color:var(--color-muted-dim)] sm:inline">on this page</span>
@@ -318,7 +318,7 @@ export function LedgerTable({
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="inline-flex h-8 items-center rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:text-white"
+              className="inline-flex h-8 items-center rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
             >
               Clear
             </button>
@@ -328,15 +328,15 @@ export function LedgerTable({
 
       {rows.length === 0 ? (
         <div className="rounded-md border border-dashed border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-5 py-9 text-center">
-          <p className="text-[13px] text-white">No trades match these filters</p>
+          <p className="text-[13px] text-[color:var(--color-ink)]">No trades match these filters</p>
           <p className="mt-1 text-[12px] text-[color:var(--color-muted)]">
             Broaden the search, clear a filter, or log a new trade.
           </p>
           <div className="mt-4 flex justify-center gap-3 text-[12px]">
-            <Link href="/ledger" className="text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/ledger" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Reset filters
             </Link>
-            <Link href="/ledger?new=1" className="text-[color:var(--color-muted)] hover:text-white">
+            <Link href="/ledger?new=1" className="text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
               New trade
             </Link>
           </div>
@@ -373,7 +373,7 @@ export function LedgerTable({
                         <Link
                           href={sortHrefs[column.sort]}
                           className={cn(
-                            'inline-flex items-center gap-1 hover:text-white',
+                            'inline-flex items-center gap-1 hover:text-[color:var(--color-ink)]',
                             active && 'text-[color:var(--color-blue-300)]'
                           )}
                           title={`Sort by ${column.label}`}
@@ -402,7 +402,7 @@ export function LedgerTable({
                   data-row-id={row.id}
                   data-symbol={row.symbol}
                   className={cn(
-                    'border-b border-[color:var(--color-line-soft)] transition-colors last:border-0 hover:bg-white/[0.025]',
+                    'border-b border-[color:var(--color-line-soft)] transition-colors last:border-0 hover:bg-[color:var(--color-line-soft)]',
                     selected.has(row.id) && 'bg-[color:var(--color-blue-500)]/[0.05]'
                   )}
                 >

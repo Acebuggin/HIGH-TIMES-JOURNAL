@@ -72,7 +72,7 @@ export default async function TradeDetailPage({
           <>
             <Link
               href="/ledger"
-              className="inline-flex h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+              className="inline-flex h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
             >
               Back to ledger
             </Link>
@@ -171,7 +171,7 @@ export default async function TradeDetailPage({
                   className="border-b border-r border-[color:var(--color-line-soft)] px-4 py-2.5 last:border-r-0"
                 >
                   <dt className="text-[9.5px] uppercase tracking-[0.09em] text-[color:var(--color-muted-dim)]">{label}</dt>
-                  <dd className="mt-0.5 truncate font-mono text-[12px] text-white">{value}</dd>
+                  <dd className="mt-0.5 truncate font-mono text-[12px] text-[color:var(--color-ink)]">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -189,7 +189,7 @@ export default async function TradeDetailPage({
           {editing ? (
             <section className="surface overflow-hidden">
               <div className="border-b border-[color:var(--color-line-soft)] px-4 py-3">
-                <h2 className="text-[13px] font-semibold text-white">Edit trade</h2>
+                <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">Edit trade</h2>
                 <p className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">
                   Saving recalculates the stored metrics from the instrument specification.
                 </p>
@@ -273,7 +273,7 @@ export default async function TradeDetailPage({
                 ].map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                     <dt className="text-[color:var(--color-muted)]">{label}</dt>
-                    <dd className="text-right font-mono text-white">{value}</dd>
+                    <dd className="text-right font-mono text-[color:var(--color-ink)]">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -311,11 +311,11 @@ export default async function TradeDetailPage({
             <dl className="divide-y divide-[color:var(--color-line-soft)] text-[11.5px]">
               <div className="flex justify-between gap-3 py-2 first:pt-0">
                 <dt className="text-[color:var(--color-muted)]">Created</dt>
-                <dd className="font-mono text-white">{formatDateTime(trade.createdAt, user.timezone)}</dd>
+                <dd className="font-mono text-[color:var(--color-ink)]">{formatDateTime(trade.createdAt, user.timezone)}</dd>
               </div>
               <div className="flex justify-between gap-3 py-2">
                 <dt className="text-[color:var(--color-muted)]">Updated</dt>
-                <dd className="font-mono text-white">{formatDateTime(trade.updatedAt, user.timezone)}</dd>
+                <dd className="font-mono text-[color:var(--color-ink)]">{formatDateTime(trade.updatedAt, user.timezone)}</dd>
               </div>
               <div className="flex justify-between gap-3 py-2 last:pb-0">
                 <dt className="shrink-0 text-[color:var(--color-muted)]">Dedupe key</dt>

@@ -103,7 +103,7 @@ export default function HelpPage() {
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
         Help center
       </p>
-      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">
         How the journal actually behaves
       </h1>
       <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -116,12 +116,12 @@ export default function HelpPage() {
           <section key={topic.title} className="border-b border-[color:var(--color-line-soft)] py-6">
             <div className="flex items-center gap-2">
               <topic.icon size={14} className="text-[color:var(--color-blue-300)]" />
-              <h2 className="text-[13px] font-semibold text-white">{topic.title}</h2>
+              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">{topic.title}</h2>
             </div>
             <div className="mt-2 divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
               {topic.items.map((item) => (
                 <div key={item.q} className="py-3">
-                  <h3 className="text-[12px] font-medium text-white">{item.q}</h3>
+                  <h3 className="text-[12px] font-medium text-[color:var(--color-ink)]">{item.q}</h3>
                   <p className="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                     {item.a}
                   </p>
@@ -134,22 +134,22 @@ export default function HelpPage() {
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-5">
         <div>
-          <p className="text-[12.5px] font-medium text-white">Still stuck?</p>
+          <p className="text-[12.5px] font-medium text-[color:var(--color-ink)]">Still stuck?</p>
           <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
             Send a message and it lands in the support queue with your account attached.
           </p>
         </div>
-        <Link href="/contact" className="text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/contact" className="text-[12px] font-medium text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Contact support →
         </Link>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Badge>Version 2.0.0</Badge>
-        <Link href="/changelog" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/changelog" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
           Changelog
         </Link>
-        <Link href="/status" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-white">
+        <Link href="/status" className="text-[10.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
           System status
         </Link>
       </div>

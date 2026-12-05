@@ -55,7 +55,7 @@ export default async function ImportGuidePage() {
                     {index + 1}
                   </span>
                   <div>
-                    <p className="text-[12.5px] font-medium text-white">{step.title}</p>
+                    <p className="text-[12.5px] font-medium text-[color:var(--color-ink)]">{step.title}</p>
                     <p className="mt-0.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{step.body}</p>
                   </div>
                 </li>
@@ -64,13 +64,13 @@ export default async function ImportGuidePage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <Link
                 href="/import"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-[12px] text-white hover:bg-white/[0.05]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-[12px] text-[color:var(--color-ink)] hover:bg-[color:var(--color-line-soft)]"
               >
                 Start an import <ArrowRight size={13} />
               </Link>
               <Link
                 href="/import/legacy"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-blue-500)]/30 bg-[color:var(--color-blue-500)]/[0.06] px-3 py-2 text-[12px] text-white hover:bg-[color:var(--color-blue-500)]/[0.12]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--color-blue-500)]/30 bg-[color:var(--color-blue-500)]/[0.06] px-3 py-2 text-[12px] text-[color:var(--color-ink)] hover:bg-[color:var(--color-blue-500)]/[0.12]"
               >
                 Migrating the old desktop journal <ArrowRight size={13} />
               </Link>
@@ -90,7 +90,7 @@ export default async function ImportGuidePage() {
                 <tbody>
                   {PLATFORMS.map((platform) => (
                     <tr key={platform.name} className="border-b border-white/[0.04] last:border-0">
-                      <td className="py-2 pr-3 text-white">{platform.name}</td>
+                      <td className="py-2 pr-3 text-[color:var(--color-ink)]">{platform.name}</td>
                       <td className="py-2 pr-3 text-[color:var(--color-muted)]">{platform.area}</td>
                       <td className="py-2 text-[color:var(--color-muted)]">{platform.kind}</td>
                     </tr>
@@ -108,7 +108,7 @@ export default async function ImportGuidePage() {
         <div className="space-y-4">
           <Card className="p-5">
             <FileSpreadsheet size={16} className="text-[color:var(--color-blue-400)]" />
-            <h2 className="mt-2 text-[13px] font-semibold text-white">What to export</h2>
+            <h2 className="mt-2 text-[13px] font-semibold text-[color:var(--color-ink)]">What to export</h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               A CSV with a header row. Completed trades (one row per round trip) are the simplest. Individual fills
               work too: the importer matches them FIFO into round trips and leaves unmatched fills as open positions
@@ -117,7 +117,7 @@ export default async function ImportGuidePage() {
           </Card>
           <Card className="p-5">
             <ScanSearch size={16} className="text-[color:var(--color-blue-400)]" />
-            <h2 className="mt-2 text-[13px] font-semibold text-white">When columns are not recognised</h2>
+            <h2 className="mt-2 text-[13px] font-semibold text-[color:var(--color-ink)]">When columns are not recognised</h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               Correct the field next to each detected column and re-run the preview. Once the mapping is right, save
               it by name so the next export from the same platform applies it in one selection.
@@ -125,7 +125,7 @@ export default async function ImportGuidePage() {
           </Card>
           <Card className="p-5">
             <ListChecks size={16} className="text-[color:var(--color-blue-400)]" />
-            <h2 className="mt-2 text-[13px] font-semibold text-white">Duplicates</h2>
+            <h2 className="mt-2 text-[13px] font-semibold text-[color:var(--color-ink)]">Duplicates</h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               Every trade carries a deterministic key. Re-importing an overlapping file reports the duplicates
               rather than creating a second copy.
@@ -133,7 +133,7 @@ export default async function ImportGuidePage() {
           </Card>
           <Card className="p-5">
             <ShieldCheck size={16} className="text-[color:var(--color-blue-400)]" />
-            <h2 className="mt-2 text-[13px] font-semibold text-white">Before you delete the old journal</h2>
+            <h2 className="mt-2 text-[13px] font-semibold text-[color:var(--color-ink)]">Before you delete the old journal</h2>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               Export your data from Settings as JSON and keep it until the imported history is verified. Reversing a
               batch is available at any time.

@@ -92,21 +92,21 @@ export default async function CalendarPage({
             <Link
               href={`/calendar?month=${prev}&date=${dayInMonth(selectedDate, prev)}`}
               aria-label={`Previous month, ${monthName(prev)}`}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
             >
               <ChevronLeft size={13} />
               <span className="hidden sm:inline">{monthName(prev)}</span>
             </Link>
             <Link
               href={`/calendar?month=${todayKey.slice(0, 7)}&date=${todayKey}`}
-              className="inline-flex h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+              className="inline-flex h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
             >
               Today
             </Link>
             <Link
               href={`/calendar?month=${next}&date=${dayInMonth(selectedDate, next)}`}
               aria-label={`Next month, ${monthName(next)}`}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
             >
               <span className="hidden sm:inline">{monthName(next)}</span>
               <ChevronRight size={13} />
@@ -120,7 +120,7 @@ export default async function CalendarPage({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] px-4 py-3">
             <div className="flex items-center gap-2">
               <CalendarDays size={14} className="text-[color:var(--color-blue-300)]" />
-              <h2 className="text-[13px] font-semibold text-white">{monthLabel}</h2>
+              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">{monthLabel}</h2>
             </div>
             <Badge tone={monthNet >= 0 ? 'gain' : 'loss'}>{money(monthNet, user.currency, true)}</Badge>
           </div>
@@ -140,7 +140,7 @@ export default async function CalendarPage({
                       ? 'text-[color:var(--color-gain)]'
                       : tone === 'loss'
                         ? 'text-[color:var(--color-loss)]'
-                        : 'text-white'
+                        : 'text-[color:var(--color-ink)]'
                   }`}
                 >
                   {value}
@@ -194,7 +194,7 @@ export default async function CalendarPage({
                           isToday
                             ? 'inline-flex h-4 min-w-4 items-center justify-center rounded bg-white px-1 font-semibold text-black'
                             : isSelected
-                              ? 'font-semibold text-white'
+                              ? 'font-semibold text-[color:var(--color-ink)]'
                               : 'text-[color:var(--color-muted)]'
                         }`}
                       >
@@ -271,11 +271,11 @@ export default async function CalendarPage({
                   <li key={trade.id}>
                     <Link
                       href={`/ledger/${trade.id}`}
-                      className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-white/[0.02]"
+                      className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-[color:var(--color-line-soft)]"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[12px] text-white">{trade.symbol}</span>
+                          <span className="font-mono text-[12px] text-[color:var(--color-ink)]">{trade.symbol}</span>
                           <span
                             className={`text-[9.5px] font-medium ${
                               trade.direction === 'long'
@@ -321,7 +321,7 @@ export default async function CalendarPage({
                 </p>
                 <Link
                   href={`/review?date=${selectedDate}`}
-                  className="mt-1.5 inline-block text-[11px] text-[color:var(--color-blue-300)] hover:text-white"
+                  className="mt-1.5 inline-block text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
                 >
                   Open in Review Room →
                 </Link>
@@ -329,7 +329,7 @@ export default async function CalendarPage({
             ) : (
               <Link
                 href={`/review?date=${selectedDate}`}
-                className="mt-3 block rounded border border-dashed border-[color:var(--color-line)] px-3 py-2 text-center text-[11px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+                className="mt-3 block rounded border border-dashed border-[color:var(--color-line)] px-3 py-2 text-center text-[11px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
               >
                 No review for this day — write one
               </Link>
@@ -340,7 +340,7 @@ export default async function CalendarPage({
             title="Screenshots"
             description={`${selectedScreenshots} attached to this day's trades.`}
             actions={
-              <Link href="/vault" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-white">
+              <Link href="/vault" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                 Trade Vault
               </Link>
             }
@@ -353,9 +353,9 @@ export default async function CalendarPage({
                   <li key={trade.id}>
                     <Link
                       href={`/ledger/${trade.id}`}
-                      className="flex items-center justify-between gap-3 py-2 text-[11px] text-[color:var(--color-muted)] hover:text-white"
+                      className="flex items-center justify-between gap-3 py-2 text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
                     >
-                      <span className="font-mono text-[11.5px] text-white">{trade.symbol}</span>
+                      <span className="font-mono text-[11.5px] text-[color:var(--color-ink)]">{trade.symbol}</span>
                       <span className="text-[10.5px] text-[color:var(--color-muted-dim)]">
                         {trade.imageCount ? `${trade.imageCount} image${trade.imageCount === 1 ? '' : 's'}` : 'No images'} ·
                         view gallery

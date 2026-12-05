@@ -57,23 +57,23 @@ export default async function AdminOpsPage({
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">DB latency</dt>
-              <dd className="font-mono text-white">{health.latencyMs} ms</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{health.latencyMs} ms</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Uptime</dt>
-              <dd className="font-mono text-white">{Math.floor(health.uptimeSeconds / 60)}m</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{Math.floor(health.uptimeSeconds / 60)}m</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Memory</dt>
-              <dd className="font-mono text-white">{health.memoryMb} MB</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{health.memoryMb} MB</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Version</dt>
-              <dd className="font-mono text-white">{health.version}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{health.version}</dd>
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Node</dt>
-              <dd className="font-mono text-white">{health.nodeVersion}</dd>
+              <dd className="font-mono text-[color:var(--color-ink)]">{health.nodeVersion}</dd>
             </div>
           </dl>
         </Panel>
@@ -100,7 +100,7 @@ export default async function AdminOpsPage({
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Application health</dt>
               <dd>
-                <a href="/api/health" className="text-[color:var(--color-blue-300)] hover:text-white">
+                <a href="/api/health" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                   /api/health
                 </a>
               </dd>
@@ -112,7 +112,7 @@ export default async function AdminOpsPage({
             <div className="flex items-center justify-between py-2">
               <dt className="text-[color:var(--color-muted)]">Own journal export</dt>
               <dd>
-                <a href="/api/export" className="text-[color:var(--color-blue-300)] hover:text-white">
+                <a href="/api/export" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                   /api/export
                 </a>
               </dd>
@@ -136,7 +136,7 @@ export default async function AdminOpsPage({
               security.slice(0, 12).map((event) => (
                 <li key={event.id} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <p className="truncate text-[11.5px] text-white">{event.kind}</p>
+                    <p className="truncate text-[11.5px] text-[color:var(--color-ink)]">{event.kind}</p>
                     <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
                       {event.detail} · {event.ipAddress || 'ip unknown'}
                     </p>
@@ -160,7 +160,7 @@ export default async function AdminOpsPage({
               audit.slice(0, 12).map((entry) => (
                 <li key={entry.id} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <p className="truncate text-[11.5px] text-white">{entry.action}</p>
+                    <p className="truncate text-[11.5px] text-[color:var(--color-ink)]">{entry.action}</p>
                     <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
                       {entry.actorRole} · {entry.targetType} {entry.targetId?.slice(0, 8)}
                     </p>
@@ -185,7 +185,7 @@ export default async function AdminOpsPage({
             ) : (
               billing.slice(0, 10).map((event) => (
                 <li key={event.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="text-[11.5px] text-white">{event.eventType}</span>
+                  <span className="text-[11.5px] text-[color:var(--color-ink)]">{event.eventType}</span>
                   <span className="flex items-center gap-2">
                     <Badge tone={event.result === 'duplicate_ignored' ? 'neutral' : 'info'}>
                       {event.result ?? 'pending'}

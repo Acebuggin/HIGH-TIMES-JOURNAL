@@ -39,7 +39,7 @@ export default async function AdminCustomersPage({
             {params.q ? (
               <Link
                 href="/admin/customers"
-                className="flex h-8 items-center px-1 text-[11px] text-[color:var(--color-muted)] hover:text-white"
+                className="flex h-8 items-center px-1 text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
               >
                 Clear
               </Link>
@@ -76,10 +76,10 @@ export default async function AdminCustomersPage({
             {customers.map((customer) => (
               <tr
                 key={customer.id}
-                className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-white/[0.02]"
+                className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-[color:var(--color-line-soft)]"
               >
                 <td className="px-3.5 py-2.5">
-                  <p className="text-white">{customer.displayName || '—'}</p>
+                  <p className="text-[color:var(--color-ink)]">{customer.displayName || '—'}</p>
                   <p className="text-[10.5px] text-[color:var(--color-muted-dim)]">{customer.email}</p>
                   <div className="mt-1 flex gap-1">
                     {customer.emailVerified ? (
@@ -88,6 +88,7 @@ export default async function AdminCustomersPage({
                       <Badge tone="warn">unverified</Badge>
                     )}
                     {customer.suspended ? <Badge tone="loss">suspended</Badge> : null}
+                    {customer.betaFeatures ? <Badge tone="gain">beta</Badge> : null}
                   </div>
                 </td>
                 <td className="px-3 py-2.5 text-[color:var(--color-muted)]">{customer.role}</td>
@@ -125,9 +126,9 @@ export default async function AdminCustomersPage({
                     <form action={toggleFeatureFlagAction} className="flex items-center">
                       <input type="hidden" name="userId" value={customer.id} />
                       <input type="hidden" name="flag" value="beta_features" />
-                      <input type="hidden" name="value" value="on" />
+                      <input type="hidden" name="value" value={customer.betaFeatures ? 'off' : 'on'} />
                       <Button type="submit" size="sm" variant="ghost">
-                        Enable beta
+                        {customer.betaFeatures ? 'Disable beta' : 'Enable beta'}
                       </Button>
                     </form>
                   </div>

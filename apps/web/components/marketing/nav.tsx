@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { BrandLink } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-provider';
 import { buttonClass } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +35,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)]">
+    <header className="sticky top-0 z-50 border-b border-[color:var(--color-line)] bg-[color:var(--color-rail)] backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-5">
         <BrandLink />
 
@@ -49,8 +50,8 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
                 className={cn(
                   'relative flex h-8 items-center rounded-md px-3 text-[12.5px] transition-colors',
                   active
-                    ? 'bg-white/[0.045] text-white'
-                    : 'text-[color:var(--color-muted)] hover:bg-white/[0.03] hover:text-white'
+                    ? 'bg-[color:var(--color-panel)] text-[color:var(--color-ink)]'
+                    : 'text-[color:var(--color-muted)] hover:bg-[color:var(--color-panel)]/60 hover:text-[color:var(--color-ink)]'
                 )}
               >
                 {link.label}
@@ -63,6 +64,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           {signedIn ? (
             <Link href="/dashboard" className={buttonClass('primary', 'sm')}>
               Open terminal
@@ -82,7 +84,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="grid h-9 w-9 place-items-center rounded-md border border-[color:var(--color-line)] text-white md:hidden"
+          className="grid h-9 w-9 place-items-center rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] md:hidden"
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           aria-controls="mobile-public-nav"
@@ -94,7 +96,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
       {open ? (
         <div
           id="mobile-public-nav"
-          className="border-t border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] md:hidden"
+          className="border-t border-[color:var(--color-line)] bg-[color:var(--color-sidebar)] backdrop-blur-xl md:hidden"
         >
           <nav aria-label="Mobile public navigation" className="space-y-1 px-5 py-4">
             {LINKS.map((link) => (
@@ -102,11 +104,15 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="flex h-10 items-center rounded-md px-3 text-[13px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white"
+                className="flex h-10 items-center rounded-md px-3 text-[13px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-panel)] hover:text-[color:var(--color-ink)]"
               >
                 {link.label}
               </Link>
             ))}
+            <div className="flex items-center justify-between border-t border-[color:var(--color-line-soft)] px-1 pt-3">
+              <span className="text-[12px] text-[color:var(--color-muted)]">Appearance</span>
+              <ThemeToggle />
+            </div>
             <div className="grid grid-cols-2 gap-2 pt-3">
               <Link href={signedIn ? '/dashboard' : '/login'} className={buttonClass('secondary', 'md')}>
                 {signedIn ? 'Terminal' : 'Log in'}

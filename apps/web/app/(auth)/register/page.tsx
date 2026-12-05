@@ -31,7 +31,7 @@ export default async function RegisterPage({
       <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
         14-day trial
       </p>
-      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Create your account</h1>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Create your account</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         Start with 14 days of full access — no card required. After that it is $5/month or $35/year.
       </p>
@@ -64,11 +64,11 @@ export default async function RegisterPage({
 
       <p className="mt-4 text-[11px] leading-relaxed text-[color:var(--color-muted-dim)]">
         By creating an account you agree to the{' '}
-        <Link href="/legal/terms" className="text-[color:var(--color-muted)] underline hover:text-white">
+        <Link href="/legal/terms" className="text-[color:var(--color-muted)] underline hover:text-[color:var(--color-ink)]">
           terms of service
         </Link>{' '}
         and{' '}
-        <Link href="/legal/privacy" className="text-[color:var(--color-muted)] underline hover:text-white">
+        <Link href="/legal/privacy" className="text-[color:var(--color-muted)] underline hover:text-[color:var(--color-ink)]">
           privacy policy
         </Link>
         . A verification email is sent to the address you enter.
@@ -76,7 +76,7 @@ export default async function RegisterPage({
 
       <p className="mt-4 text-center text-[12px] text-[color:var(--color-muted)]">
         Already have an account?{' '}
-        <Link href="/login" className="text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/login" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Sign in
         </Link>
       </p>

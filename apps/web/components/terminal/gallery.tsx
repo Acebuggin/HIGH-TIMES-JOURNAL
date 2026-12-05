@@ -11,7 +11,10 @@ import {
   Loader2,
   Maximize2,
   Pencil,
+  Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -57,12 +60,17 @@ export function Gallery({
   const [editingCaption, setEditingCaption] = useState(false);
   const [savingCaption, setSavingCaption] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<1 | 2>(1);
   const [actionError, setActionError] = useState<string | null>(null);
   const [viewerNote, setViewerNote] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  const viewerIndex = activeId === null ? -1 : items.findIndex((item) => item.id === activeId);
-  const viewer = viewerIndex >= 0 ? (items[viewerIndex] ?? null) : null;
+  const visibleItems = items.filter((item) => !deletedIds.has(item.id));
+  const viewerIndex = activeId === null ? -1 : visibleItems.findIndex((item) => item.id === activeId);
+  const viewer = viewerIndex >= 0 ? (visibleItems[viewerIndex] ?? null) : null;
 
   const captionFor = useCallback(
     (item: GalleryItem) => captions[item.id] ?? item.caption,
@@ -70,8 +78,8 @@ export function Gallery({
   );
 
   const sameTrade = useCallback(
-    (item: GalleryItem) => items.filter((entry) => entry.tradeId === item.tradeId),
-    [items]
+    (item: GalleryItem) => visibleItems.filter((entry) => entry.tradeId === item.tradeId),
+    [visibleItems]
   );
 
   const openViewer = useCallback(
@@ -80,6 +88,8 @@ export function Gallery({
       setActiveId(image.id);
       setCaptionDraft(captions[image.id] ?? image.caption);
       setEditingCaption(editCaption);
+      setConfirmDeleteId(null);
+      setZoom(1);
       setViewerNote(null);
     },
     [captions]
@@ -89,20 +99,24 @@ export function Gallery({
     setActiveId(null);
     setEditingCaption(false);
     setSavingCaption(false);
+    setConfirmDeleteId(null);
+    setZoom(1);
     requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
 
   const moveViewer = useCallback(
     (delta: number) => {
-      const index = items.findIndex((item) => item.id === activeId);
-      if (index < 0 || items.length < 2) return;
-      const next = items[(index + delta + items.length) % items.length]!;
+      const index = visibleItems.findIndex((item) => item.id === activeId);
+      if (index < 0 || visibleItems.length < 2) return;
+      const next = visibleItems[(index + delta + visibleItems.length) % visibleItems.length]!;
       setActiveId(next.id);
       setCaptionDraft(captions[next.id] ?? next.caption);
       setEditingCaption(false);
+      setConfirmDeleteId(null);
+      setZoom(1);
       setViewerNote(null);
     },
-    [activeId, captions, items]
+    [activeId, captions, visibleItems]
   );
 
   useEffect(() => {
@@ -220,7 +234,42 @@ export function Gallery({
     }
   }
 
-  if (items.length === 0) {
+  async function deleteViewerImage(id: string) {
+    if (!canEdit || deletingId) return;
+    setDeletingId(id);
+    setViewerNote(null);
+    try {
+      const response = await fetch(`/api/uploads/${id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error ?? 'The screenshot could not be deleted.');
+      }
+      const remaining = visibleItems.filter((item) => item.id !== id);
+      const currentIndex = visibleItems.findIndex((item) => item.id === id);
+      setDeletedIds((current) => {
+        const next = new Set(current);
+        next.add(id);
+        return next;
+      });
+      setConfirmDeleteId(null);
+      setEditingCaption(false);
+      setZoom(1);
+      if (remaining.length === 0) {
+        closeViewer();
+      } else {
+        const nextItem = remaining[Math.min(currentIndex, remaining.length - 1)]!;
+        setActiveId(nextItem.id);
+        setCaptionDraft(captions[nextItem.id] ?? nextItem.caption);
+      }
+      startTransition(() => router.refresh());
+    } catch (cause) {
+      setViewerNote(cause instanceof Error ? cause.message : 'The screenshot could not be deleted.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  if (visibleItems.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-[color:var(--color-line)] bg-[color:var(--color-canvas)] px-5 py-12 text-center">
         <p className="text-[13px] text-white">No screenshots yet</p>
@@ -248,7 +297,7 @@ export function Gallery({
       ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           const group = sameTrade(item);
           const position = group.findIndex((entry) => entry.id === item.id);
           const hasEarlier = position > 0;
@@ -347,10 +396,21 @@ export function Gallery({
                   year: 'numeric',
                   timeZone: timezone,
                 })}
-                {items.length > 1 ? ` · ${viewerIndex + 1} of ${items.length}` : null}
+                {visibleItems.length > 1 ? ` · ${viewerIndex + 1} of ${visibleItems.length}` : null}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setZoom((current) => (current === 1 ? 2 : 1))}
+                aria-pressed={zoom === 2}
+                aria-label={zoom === 2 ? 'Zoom out to 1x' : 'Zoom in to 2x'}
+              >
+                {zoom === 2 ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
+                {zoom}x
+              </Button>
               <Link
                 href={`/ledger/${viewer.tradeId}`}
                 className="hidden h-8 items-center rounded border border-white/15 px-2.5 text-[11px] text-[color:var(--color-blue-300)] hover:border-white/30 hover:text-white sm:inline-flex"
@@ -369,8 +429,8 @@ export function Gallery({
             </div>
           </div>
 
-          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
-            {items.length > 1 ? (
+          <div className="relative flex min-h-0 flex-1">
+            {visibleItems.length > 1 ? (
               <>
                 <button
                   type="button"
@@ -390,12 +450,19 @@ export function Gallery({
                 </button>
               </>
             ) : null}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={viewer.url}
-              alt={captionFor(viewer) || `${viewer.symbol} trade screenshot`}
-              className="max-h-full max-w-full object-contain"
-            />
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={viewer.url}
+                alt={captionFor(viewer) || `${viewer.symbol} trade screenshot`}
+                onClick={() => setZoom((current) => (current === 1 ? 2 : 1))}
+                style={{ transform: `scale(${zoom})` }}
+                className={cn(
+                  'max-h-full max-w-full object-contain transition-transform duration-150',
+                  zoom === 1 ? 'cursor-zoom-in' : 'cursor-zoom-out'
+                )}
+              />
+            </div>
           </div>
 
           <div className="border-t border-white/10 px-4 py-2" onMouseDown={(event) => event.stopPropagation()}>
@@ -462,11 +529,45 @@ export function Gallery({
                       onClick={() => {
                         setCaptionDraft(captionFor(viewer));
                         setEditingCaption(true);
+                        setConfirmDeleteId(null);
                         setViewerNote(null);
                       }}
                     >
                       <Pencil size={13} /> Edit caption
                     </Button>
+                    {confirmDeleteId === viewer.id ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          disabled={deletingId !== null}
+                          onClick={() => void deleteViewerImage(viewer.id)}
+                        >
+                          {deletingId === viewer.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                          Confirm delete
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={deletingId !== null}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setConfirmDeleteId(viewer.id)}
+                        aria-label="Delete screenshot"
+                      >
+                        <Trash2 size={13} /> Delete
+                      </Button>
+                    )}
                   </div>
                 </div>
               )

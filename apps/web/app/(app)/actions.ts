@@ -479,6 +479,17 @@ export async function expireFixtureSubscriptionAction(): Promise<void> {
 
 export async function resumeSubscriptionAction(): Promise<void> {
   const user = await currentUser();
+  const headerList = await headers();
+  const sub = await import('@/lib/billing/service').then((module) => module.getSubscription(user.id));
+  if (sub?.provider === 'stripe') {
+    let url = '/billing?error=billing';
+    try {
+      url = await openBillingPortal(user.id, requestOrigin(headerList));
+    } catch {
+      // Keep the user on Billing with an actionable error instead of a 500.
+    }
+    redirect(url);
+  }
   await resumeSubscription(user.id);
   revalidatePath('/billing');
   redirect('/billing?resumed=1');

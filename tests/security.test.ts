@@ -1,5 +1,8 @@
-import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { checkPasswordStrength, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { verifyStripeSignature } from '@/lib/billing/stripe';
 import { detectImageType, signedFileUrl, verifyFileSignature } from '@/lib/storage';
@@ -263,5 +266,91 @@ describe('calculation guardrails', () => {
     );
     expect(result.basis.fxRate).toBe(1);
     expect(result.grossPnl).toBe(20);
+  });
+});
+
+describe('auth and MFA security hardening', () => {
+  let dbModule: typeof import('@htt/db');
+  let account: typeof import('@/lib/auth/account');
+  let mfa: typeof import('@/lib/auth/mfa');
+  let session: typeof import('@/lib/auth/session');
+
+  beforeAll(async () => {
+    process.env.PGLITE_DATA_DIR ??= path.join(tmpdir(), `htt-security-test-${randomUUID()}`);
+    process.env.NODE_ENV = 'test';
+    dbModule = await import('@htt/db');
+    account = await import('@/lib/auth/account');
+    mfa = await import('@/lib/auth/mfa');
+    session = await import('@/lib/auth/session');
+    await dbModule.ensureSchema();
+  });
+
+  it('revokes all active sessions when resetPassword succeeds', async () => {
+    const db = dbModule.getDb();
+    const [user] = await db
+      .insert(dbModule.schema.users)
+      .values({
+        email: `reset-revoke-${randomUUID().slice(0, 8)}@example.test`,
+        passwordHash: await hashPassword('InitialPass99'),
+        emailVerifiedAt: new Date(),
+      })
+      .returning({ id: dbModule.schema.users.id });
+
+    const future = new Date(Date.now() + 3_600_000);
+    await db.insert(dbModule.schema.sessions).values([
+      {
+        userId: user!.id,
+        tokenHash: session.hashToken(`sess-a-${randomUUID()}`),
+        expiresAt: future,
+      },
+      {
+        userId: user!.id,
+        tokenHash: session.hashToken(`sess-b-${randomUUID()}`),
+        expiresAt: future,
+      },
+    ]);
+
+    const rawToken = randomBytes(32).toString('base64url');
+    await db.insert(dbModule.schema.authTokens).values({
+      userId: user!.id,
+      kind: 'reset',
+      tokenHash: session.hashToken(rawToken),
+      expiresAt: future,
+    });
+
+    await account.resetPassword(rawToken, 'UpdatedStrong99', { ip: '127.0.0.1', userAgent: 'vitest' });
+
+    const rows = await db
+      .select({ revokedAt: dbModule.schema.sessions.revokedAt })
+      .from(dbModule.schema.sessions)
+      .where(eq(dbModule.schema.sessions.userId, user!.id));
+
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.revokedAt instanceof Date)).toBe(true);
+  });
+
+  it('rejects beginMfaEnrolment when MFA is already enabled', async () => {
+    const db = dbModule.getDb();
+    const originalSecret = 'JBSWY3DPEHPK3PXP';
+    const [user] = await db
+      .insert(dbModule.schema.users)
+      .values({
+        email: `mfa-guard-${randomUUID().slice(0, 8)}@example.test`,
+        passwordHash: await hashPassword('InitialPass99'),
+        mfaEnabled: true,
+        mfaSecret: originalSecret,
+      })
+      .returning({ id: dbModule.schema.users.id });
+
+    await expect(mfa.beginMfaEnrolment(user!.id)).rejects.toThrow(/already enabled/i);
+
+    const [after] = await db
+      .select({ mfaEnabled: dbModule.schema.users.mfaEnabled, mfaSecret: dbModule.schema.users.mfaSecret })
+      .from(dbModule.schema.users)
+      .where(eq(dbModule.schema.users.id, user!.id))
+      .limit(1);
+
+    expect(after?.mfaEnabled).toBe(true);
+    expect(after?.mfaSecret).toBe(originalSecret);
   });
 });

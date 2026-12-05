@@ -43,7 +43,7 @@ export default function ChangelogPage() {
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
         Changelog
       </p>
-      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">
         What changed, and when
       </h1>
       <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -62,7 +62,7 @@ export default function ChangelogPage() {
             className="grid gap-3 border-b border-[color:var(--color-line-soft)] py-6 sm:grid-cols-[128px_1fr] sm:gap-8"
           >
             <div>
-              <p className="font-mono text-[13px] font-semibold text-white">v{release.version}</p>
+              <p className="font-mono text-[13px] font-semibold text-[color:var(--color-ink)]">v{release.version}</p>
               <p className="mt-1 text-[10.5px] text-[color:var(--color-muted-dim)]">{release.date}</p>
               <div className="mt-2">
                 <Badge>{release.title}</Badge>

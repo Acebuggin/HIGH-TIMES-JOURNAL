@@ -99,7 +99,7 @@ export async function adminOverview(): Promise<AdminOverview> {
         monthlyCount += 1;
         mrrCents += 500;
       }
-    } else if (row.status === 'trialing') {
+    } else if (row.status === 'trialing' && periodValid) {
       trialing += 1;
     } else if (row.status === 'past_due') {
       pastDue += 1;
@@ -139,6 +139,7 @@ export interface AdminCustomer {
   createdAt: string;
   emailVerified: boolean;
   suspended: boolean;
+  betaFeatures: boolean;
   plan: string | null;
   status: string | null;
   currentPeriodEnd: string | null;
@@ -157,6 +158,7 @@ export async function listCustomers(search?: string, limit = 100): Promise<Admin
       createdAt: users.createdAt,
       emailVerifiedAt: users.emailVerifiedAt,
       suspendedAt: users.suspendedAt,
+      featureFlags: users.featureFlags,
       plan: subscriptions.plan,
       status: subscriptions.status,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
@@ -183,6 +185,7 @@ export async function listCustomers(search?: string, limit = 100): Promise<Admin
     createdAt: row.createdAt.toISOString(),
     emailVerified: Boolean(row.emailVerifiedAt),
     suspended: Boolean(row.suspendedAt),
+    betaFeatures: Boolean(row.featureFlags?.beta_features),
     plan: row.plan,
     status: row.status,
     currentPeriodEnd: row.currentPeriodEnd ? row.currentPeriodEnd.toISOString() : null,

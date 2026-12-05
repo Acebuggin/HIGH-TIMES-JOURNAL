@@ -91,7 +91,7 @@ export default async function BillingPage({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[12.5px] font-medium text-white">
+              <p className="text-[12.5px] font-medium text-[color:var(--color-ink)]">
                 {trialActive
                   ? '14-day free trial'
                   : plan
@@ -117,7 +117,7 @@ export default async function BillingPage({
           <p className="text-[9.5px] uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">
             {currentPeriodLabel}
           </p>
-          <p className="mt-0.5 font-mono text-[12px] text-white">
+          <p className="mt-0.5 font-mono text-[12px] text-[color:var(--color-ink)]">
             {entitlement.currentPeriodEnd ? formatDate(entitlement.currentPeriodEnd, user.timezone) : '—'}
           </p>
         </div>
@@ -152,7 +152,7 @@ export default async function BillingPage({
               ].map(([label, value]) => (
                 <div key={label} className="grid gap-1 py-2.5 sm:grid-cols-[190px_minmax(0,1fr)] sm:items-center">
                   <dt className="text-[11.5px] text-[color:var(--color-muted)]">{label}</dt>
-                  <dd className="font-mono text-[12px] text-white sm:text-right">{value}</dd>
+                  <dd className="font-mono text-[12px] text-[color:var(--color-ink)] sm:text-right">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -248,7 +248,7 @@ export default async function BillingPage({
             </p>
             <Link
               href="/legal/subscription-policy"
-              className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+              className="mt-3 inline-block text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
             >
               Subscription policy →
             </Link>

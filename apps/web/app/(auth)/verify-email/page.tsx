@@ -17,7 +17,7 @@ export default async function VerifyEmailPage({
       <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
         Account security
       </p>
-      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Verify your email</h1>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Verify your email</h1>
 
       {params.error ? (
         <div className="mt-4">
@@ -45,7 +45,7 @@ export default async function VerifyEmailPage({
             Settings.
           </p>
           <div className="mt-5">
-            <Link href="/login" className="text-[13px] text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/login" className="text-[13px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Go to sign in
             </Link>
           </div>

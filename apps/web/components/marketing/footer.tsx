@@ -33,7 +33,7 @@ const COLUMNS = [
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)]">
+    <footer className="border-t border-[color:var(--color-line)] bg-[color:var(--color-rail)] backdrop-blur-xl">
       <div className="mx-auto max-w-[1200px] px-5 py-10">
         <div className="grid gap-8 md:grid-cols-[1.35fr_repeat(3,1fr)]">
           <div>
@@ -48,7 +48,7 @@ export function MarketingFooter() {
           </div>
           {COLUMNS.map((column) => (
             <div key={column.title}>
-              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-white/75">
+              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--color-ink)]/80">
                 {column.title}
               </p>
               <ul className="space-y-1.5">
@@ -56,7 +56,7 @@ export function MarketingFooter() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-white"
+                      className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-[color:var(--color-ink)]"
                     >
                       {link.label}
                     </Link>

@@ -99,7 +99,7 @@ export default function FaqPage() {
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
         FAQ
       </p>
-      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">
         Questions, answered directly
       </h1>
       <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -121,7 +121,7 @@ export default function FaqPage() {
               <div className="divide-y divide-[color:var(--color-line-soft)] border-y border-[color:var(--color-line-soft)]">
                 {group.items.map((item) => (
                   <details key={item.q} className="group py-3">
-                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[12.5px] font-medium text-white marker:hidden">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[12.5px] font-medium text-[color:var(--color-ink)] marker:hidden">
                       {item.q}
                       <span className="mt-0.5 text-[color:var(--color-muted-dim)] transition-transform group-open:rotate-45">
                         +
@@ -140,7 +140,7 @@ export default function FaqPage() {
 
       <p className="mt-5 text-[11.5px] text-[color:var(--color-muted)]">
         Something missing?{' '}
-        <Link href="/contact" className="text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/contact" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Ask support
         </Link>
         .

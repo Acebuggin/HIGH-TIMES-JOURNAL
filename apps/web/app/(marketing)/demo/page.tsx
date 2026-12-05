@@ -26,7 +26,7 @@ export default function DemoPage() {
               <Badge tone="warn">Synthetic data</Badge>
               <Badge>Read-only</Badge>
             </div>
-            <h1 className="mt-3 text-[28px] font-semibold tracking-[-0.03em] text-white sm:text-[34px]">
+            <h1 className="mt-3 text-[28px] font-semibold tracking-[-0.03em] text-[color:var(--color-ink)] sm:text-[34px]">
               Explore the terminal before you sign up.
             </h1>
             <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -68,13 +68,13 @@ export default function DemoPage() {
       </section>
 
       <section className="mx-auto max-w-[900px] px-5 pb-12">
-        <div className="rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-4 py-4">
-          <h2 className="text-[13px] font-semibold text-white">What this demo does not do</h2>
+        <div className="surface rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-4 py-4">
+          <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">What this demo does not do</h2>
           <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
             It does not connect to a journal, subscription, broker or customer record. It does not calculate from
             live market data, place orders or promise performance. The figures are illustrative synthetic fixtures
             used only to demonstrate layout and interaction. To use the real journal,{' '}
-            <Link href="/register" className="text-[color:var(--color-blue-300)] underline hover:text-white">
+            <Link href="/register" className="text-[color:var(--color-blue-300)] underline hover:text-[color:var(--color-ink)]">
               start the 14-day free trial
             </Link>
             .

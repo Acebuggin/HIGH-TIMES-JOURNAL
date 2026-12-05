@@ -44,7 +44,7 @@ async function PricingContent({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[color:var(--color-line-soft)] pb-6">
         <div>
           <Badge tone="info">Pricing</Badge>
-          <h1 className="mt-3 text-[30px] font-semibold tracking-tight text-white sm:text-[36px]">
+          <h1 className="mt-3 text-[30px] font-semibold tracking-tight text-[color:var(--color-ink)] sm:text-[36px]">
             Two weeks free. Two plans.
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -93,11 +93,11 @@ async function PricingContent({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[12px] font-medium text-white">{plan.name}</p>
+                <p className="text-[12px] font-medium text-[color:var(--color-ink)]">{plan.name}</p>
                 {plan.badge ? <Badge tone="info">{plan.badge}</Badge> : null}
               </div>
               <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-[30px] font-semibold tracking-tight text-white">{plan.priceLabel}</span>
+                <span className="text-[30px] font-semibold tracking-tight text-[color:var(--color-ink)]">{plan.priceLabel}</span>
                 <span className="text-[11px] text-[color:var(--color-muted)]">{plan.cadenceLabel}</span>
               </div>
               <p className="mt-1 text-[10.5px] text-[color:var(--color-muted-dim)]">
@@ -131,12 +131,12 @@ async function PricingContent({
       <section className="mt-7">
         <div className="flex items-end justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-white">Everything included in both plans</h2>
+            <h2 className="text-[16px] font-semibold text-[color:var(--color-ink)]">Everything included in both plans</h2>
             <p className="mt-0.5 text-[10.5px] text-[color:var(--color-muted)]">
               {MEMBERSHIP_FEATURES.length} inclusions, no paid feature tiers.
             </p>
           </div>
-          <Link href="/features" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-white">
+          <Link href="/features" className="text-[11px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
             See all features
           </Link>
         </div>
@@ -192,7 +192,7 @@ async function PricingContent({
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--color-muted-dim)]">
             Prices are in US dollars. Applicable taxes may be added by the payment provider.{' '}
-            <Link href="/legal/subscription-policy" className="text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/legal/subscription-policy" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Read the subscription policy
             </Link>
             .

@@ -55,7 +55,7 @@ export default async function PlaybookPage({
         <section className="mb-4 overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--color-line-soft)] px-4 py-3">
             <div>
-              <h2 className="text-[14px] font-semibold text-white">Performance comparison</h2>
+              <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">Performance comparison</h2>
               <p className="mt-0.5 text-[11.5px] text-[color:var(--color-muted)]">
                 Sorted by net P&amp;L. Every ratio shows the number of tagged trades behind it.
               </p>
@@ -79,11 +79,11 @@ export default async function PlaybookPage({
               </thead>
               <tbody>
                 {performance.map(({ strategy, summary }) => (
-                  <tr key={strategy.id} className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-white/[0.02]">
+                  <tr key={strategy.id} className="border-b border-[color:var(--color-line-soft)] last:border-0 hover:bg-[color:var(--color-line-soft)]">
                     <td className="px-4 py-3">
                       <Link
                         href={`/playbook?edit=${strategy.id}`}
-                        className="font-medium text-white hover:text-[color:var(--color-blue-300)]"
+                        className="font-medium text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]"
                       >
                         {strategy.name}
                       </Link>
@@ -123,7 +123,7 @@ export default async function PlaybookPage({
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[color:var(--color-line-soft)] px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[13.5px] font-semibold text-white">{strategy.name}</h2>
+                    <h2 className="text-[13.5px] font-semibold text-[color:var(--color-ink)]">{strategy.name}</h2>
                     {strategy.sessions.map((session) => <Badge key={session}>{session}</Badge>)}
                   </div>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-[color:var(--color-muted)]">
@@ -172,7 +172,7 @@ export default async function PlaybookPage({
                   <Badge key={symbol} tone="info">{symbol}</Badge>
                 ))}
                 <div className="ml-auto flex items-center gap-3 text-[11.5px]">
-                  <Link href={`/playbook?edit=${strategy.id}`} className="text-[color:var(--color-blue-300)] hover:text-white">
+                  <Link href={`/playbook?edit=${strategy.id}`} className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                     Edit rules
                   </Link>
                   <form action={deleteStrategyAction}>
@@ -243,6 +243,9 @@ function StrategyForm({
       </div>
       <Field label="Checklist" htmlFor="checklist" hint="one item per line">
         <Textarea id="checklist" name="checklist" rows={4} defaultValue={(strategy?.checklist ?? []).join('\n')} />
+      </Field>
+      <Field label="Notes" htmlFor="notes">
+        <Textarea id="notes" name="notes" rows={3} defaultValue={strategy?.notes ?? ''} />
       </Field>
       <Button type="submit" className="w-full" disabled={readOnly}>
         {strategy ? 'Save playbook' : 'Create playbook'}

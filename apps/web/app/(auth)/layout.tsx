@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <BrandLink />
         <Link
           href="/"
-          className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-white"
+          className="text-[12px] text-[color:var(--color-muted)] transition-colors hover:text-[color:var(--color-ink)]"
         >
           Back to site
         </Link>

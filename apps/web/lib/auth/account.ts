@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { authTokens, securityEvents, tradingAccounts, users } from '@htt/db/schema';
+import { authTokens, securityEvents, sessions, tradingAccounts, users } from '@htt/db/schema';
 import { getDb } from '@/lib/db';
 import { db } from '@/lib/db';
 import { checkPasswordStrength, hashPassword, verifyPassword } from '@/lib/auth/password';
@@ -217,14 +217,25 @@ export async function resendVerification(userId: string, meta: SessionMeta): Pro
   await logSecurity('verification_email_sent', 'Verification email re-sent from settings', meta, userId);
 }
 
+async function revokeUserSessions(userId: string): Promise<void> {
+  await getDb()
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
 export async function requestPasswordReset(email: string, meta: SessionMeta): Promise<void> {
   await db();
   const normalized = normalizeEmail(email);
   const dbc = getDb();
-  const rows = await dbc.select({ id: users.id, email: users.email }).from(users).where(eq(users.email, normalized)).limit(1);
+  const rows = await dbc
+    .select({ id: users.id, email: users.email, emailVerifiedAt: users.emailVerifiedAt })
+    .from(users)
+    .where(eq(users.email, normalized))
+    .limit(1);
   const user = rows[0];
-  // Never reveal whether an address exists.
-  if (!user) return;
+  // Never reveal whether an address exists or is verified.
+  if (!user || !user.emailVerifiedAt) return;
   const token = await issueToken(user.id, 'reset', 60 * 60 * 1000);
   await sendEmail({ ...resetEmail(token), to: user.email });
   await logSecurity('password_reset_requested', `Reset requested for ${normalized}`, meta, user.id);
@@ -237,6 +248,7 @@ export async function resetPassword(token: string, password: string, meta: Sessi
   const userId = await consumeToken(token, 'reset');
   const passwordHash = await hashPassword(password);
   await getDb().update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
+  await revokeUserSessions(userId);
   await logSecurity('password_reset_completed', 'Password reset completed', meta, userId);
 }
 
@@ -259,6 +271,7 @@ export async function changePassword(
     .update(users)
     .set({ passwordHash: await hashPassword(nextPassword), updatedAt: new Date() })
     .where(eq(users.id, userId));
+  await revokeUserSessions(userId);
   await logSecurity('password_changed', 'Password changed from account settings', meta, userId);
 }
 

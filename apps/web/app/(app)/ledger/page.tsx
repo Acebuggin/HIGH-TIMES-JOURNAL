@@ -131,12 +131,12 @@ export default async function LedgerPage({
         <div className="surface mb-4 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] px-4 py-3">
             <div>
-              <h2 className="text-[13px] font-semibold text-white">New trade</h2>
+              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">New trade</h2>
               <p className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">
                 Only the essential fields are required. Advanced journal fields are optional.
               </p>
             </div>
-            <Link href="/ledger" className="text-[11px] text-[color:var(--color-muted)] hover:text-white">
+            <Link href="/ledger" className="text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
               Close
             </Link>
           </div>
@@ -250,7 +250,7 @@ export default async function LedgerPage({
           </Button>
           <Link
             href="/ledger"
-            className="inline-flex h-8 items-center rounded-md px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:text-white"
+            className="inline-flex h-8 items-center rounded-md px-2.5 text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
           >
             Reset
           </Link>
@@ -265,7 +265,7 @@ export default async function LedgerPage({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--color-line-soft)] px-4 py-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[13px] font-semibold text-white">Trades</h2>
+              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">Trades</h2>
               {filterCount > 0 ? <Badge tone="info">{filterCount} filter{filterCount === 1 ? '' : 's'}</Badge> : null}
             </div>
             <p className="mt-0.5 text-[10.5px] text-[color:var(--color-muted-dim)]">
@@ -319,7 +319,7 @@ export default async function LedgerPage({
               className={`text-[11.5px] ${
                 page === 1
                   ? 'pointer-events-none opacity-35'
-                  : 'text-[color:var(--color-muted)] hover:text-white'
+                  : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
               }`}
             >
               ← Previous
@@ -333,7 +333,7 @@ export default async function LedgerPage({
               className={`text-[11.5px] ${
                 page === pages
                   ? 'pointer-events-none opacity-35'
-                  : 'text-[color:var(--color-muted)] hover:text-white'
+                  : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
               }`}
             >
               Next →

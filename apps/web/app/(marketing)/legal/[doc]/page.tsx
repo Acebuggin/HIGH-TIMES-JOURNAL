@@ -26,7 +26,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
         <Badge tone="warn">Draft — pending legal review</Badge>
         <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">Updated {entry.updated}</span>
       </div>
-      <h1 className="mt-4 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">{entry.title}</h1>
+      <h1 className="mt-4 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">{entry.title}</h1>
       <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">{entry.summary}</p>
 
       <div className="mt-5">
@@ -46,7 +46,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
               {String(index + 1).padStart(2, '0')}
             </span>
             <div>
-              <h2 className="text-[13px] font-semibold leading-snug text-white">{section.heading}</h2>
+              <h2 className="text-[13px] font-semibold leading-snug text-[color:var(--color-ink)]">{section.heading}</h2>
               {section.paragraphs.map((paragraph) => (
                 <p key={paragraph} className="mt-2 text-[12px] leading-relaxed text-[color:var(--color-muted)]">
                   {paragraph}
@@ -78,7 +78,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
           <Link
             key={item.slug}
             href={`/legal/${item.slug}`}
-            className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+            className="text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
           >
             {item.title}
           </Link>

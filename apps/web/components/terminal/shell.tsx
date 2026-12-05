@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrandMark } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme-provider';
 import { cn, initials } from '@/lib/utils';
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -121,8 +122,8 @@ function NavItems({
               className={cn(
                 'group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors',
                 active
-                  ? 'bg-white/[0.055] text-white'
-                  : 'text-[color:var(--color-muted)] hover:bg-white/[0.035] hover:text-white'
+                  ? 'bg-[color:var(--color-line-soft)] text-[color:var(--color-ink)]'
+                  : 'text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
               )}
             >
               {active ? (
@@ -224,7 +225,7 @@ export function TerminalShell({
       {/* Primary icon rail */}
       <nav
         aria-label="Primary navigation"
-        className="sticky top-0 z-30 hidden h-screen w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] lg:flex"
+        className="sticky top-0 z-30 hidden h-screen w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line)] bg-[color:var(--color-rail)] backdrop-blur-xl lg:flex"
       >
         <Link href="/dashboard" aria-label="HIGH TIMES TRADINGS dashboard" className="grid h-14 w-full place-items-center">
           <BrandMark size={27} />
@@ -249,8 +250,8 @@ export function TerminalShell({
                 className={cn(
                   'relative grid h-9 w-9 place-items-center rounded-md transition-colors',
                   selected
-                    ? 'bg-white/[0.07] text-white'
-                    : 'text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white'
+                    ? 'bg-[color:var(--color-line-soft)] text-[color:var(--color-ink)]'
+                    : 'text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
                 )}
               >
                 {selected ? (
@@ -270,14 +271,14 @@ export function TerminalShell({
               href="/admin"
               aria-label="Owner administration"
               title="Owner administration"
-              className="grid h-8 w-8 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white"
+              className="grid h-8 w-8 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
             >
               <ShieldCheck size={15} />
             </Link>
           ) : null}
           <span
             title={user.displayName || user.email}
-            className="grid h-7 w-7 place-items-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[9.5px] font-semibold text-white"
+            className="grid h-7 w-7 place-items-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[9.5px] font-semibold text-[color:var(--color-ink)]"
           >
             {initials(user.displayName, user.email)}
           </span>
@@ -288,23 +289,23 @@ export function TerminalShell({
       <aside
         id="contextual-sidebar"
         className={cn(
-          'sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] transition-[width] duration-150 lg:flex',
+          'sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)] backdrop-blur-xl transition-[width] duration-150 lg:flex',
           sidebarOpen ? 'w-[232px]' : 'w-0 overflow-hidden border-r-0'
         )}
         aria-label={`${openSection.label} navigation`}
         aria-hidden={!sidebarOpen}
-        inert={!sidebarOpen}
+        inert={!sidebarOpen || undefined}
       >
         <div className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] px-3">
           <div className="min-w-0">
-            <p className="truncate text-[12.5px] font-semibold text-white">{openSection.label}</p>
+            <p className="truncate text-[12.5px] font-semibold text-[color:var(--color-ink)]">{openSection.label}</p>
             <p className="mt-0.5 text-[10px] text-[color:var(--color-muted-dim)]">Trading workspace</p>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Collapse contextual sidebar"
-            className="grid h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.05] hover:text-white"
+            className="grid h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
           >
             <ChevronLeft size={14} />
           </button>
@@ -316,11 +317,11 @@ export function TerminalShell({
 
         <div className="border-t border-[color:var(--color-line-soft)] p-2.5">
           <div className="mb-2 flex items-center gap-2 rounded-md px-1 py-1">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.06] text-[9.5px] font-semibold text-white">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--color-line-soft)] text-[9.5px] font-semibold text-[color:var(--color-ink)]">
               {initials(user.displayName, user.email)}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11.5px] font-medium text-white">{user.displayName || user.email}</p>
+              <p className="truncate text-[11.5px] font-medium text-[color:var(--color-ink)]">{user.displayName || user.email}</p>
               <p className="truncate text-[10px] text-[color:var(--color-muted-dim)]">
                 {user.role === 'admin' ? 'Administrator' : 'Member'}
               </p>
@@ -329,7 +330,7 @@ export function TerminalShell({
           <form action={logout}>
             <button
               type="submit"
-              className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:bg-white/[0.04] hover:text-white"
+              className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
             >
               <LogOut size={13} /> Sign out
             </button>
@@ -345,10 +346,10 @@ export function TerminalShell({
           aria-modal="true"
           aria-label="Navigation"
         >
-          <div className="absolute inset-0 bg-black/75" onClick={() => setMobileOpen(false)} aria-hidden />
-          <div className="relative flex h-full w-[280px] flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)]">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden />
+          <div className="relative flex h-full w-[280px] flex-col border-r border-[color:var(--color-line)] bg-[color:var(--color-sidebar)] backdrop-blur-xl">
             <div className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] px-4">
-              <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-white">
+              <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-[color:var(--color-ink)]">
                 <BrandMark size={24} /> HIGH TIMES
               </span>
               <button
@@ -371,19 +372,23 @@ export function TerminalShell({
                 </div>
               ))}
             </nav>
-            <div className="border-t border-[color:var(--color-line-soft)] p-3">
+            <div className="flex items-center justify-between gap-2 border-t border-[color:var(--color-line-soft)] p-3">
               <form action={logout}>
-                <button type="submit" className="flex items-center gap-2 text-[12px] text-[color:var(--color-muted)]">
+                <button
+                  type="submit"
+                  className="flex items-center gap-2 text-[12px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
+                >
                   <LogOut size={14} /> Sign out
                 </button>
               </form>
+              <ThemeToggle />
             </div>
           </div>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-4 sm:px-5">
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[color:var(--color-line)] bg-[color:var(--color-rail)] px-4 backdrop-blur-xl sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               ref={mobileTriggerRef}
@@ -399,7 +404,7 @@ export function TerminalShell({
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Expand contextual sidebar"
-                className="hidden h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-white/[0.05] hover:text-white lg:grid"
+                className="hidden h-7 w-7 place-items-center rounded-md text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)] lg:grid"
               >
                 <Menu size={15} />
               </button>
@@ -407,7 +412,7 @@ export function TerminalShell({
             <div className="flex min-w-0 items-center gap-2 text-[11px] text-[color:var(--color-muted-dim)]">
               <span className="hidden sm:inline">{openSection.label}</span>
               <span className="hidden sm:inline">/</span>
-              <span className="truncate text-white">
+              <span className="truncate font-medium text-[color:var(--color-ink)]">
                 {[...SECTIONS.flatMap((section) => section.items)]
                   .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
                   .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Command Center'}
@@ -416,16 +421,17 @@ export function TerminalShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {user.role === 'admin' ? (
               <Link
                 href="/admin"
-                className="hidden h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white sm:inline-flex"
+                className="hidden h-8 items-center rounded-md border border-[color:var(--color-line)] px-2.5 text-[11px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)] sm:inline-flex"
               >
                 Admin
               </Link>
             ) : null}
             {!user.emailVerified ? (
-              <span className="hidden h-8 items-center rounded-md border border-amber-400/25 bg-amber-400/[0.07] px-2.5 text-[10.5px] text-amber-200 sm:inline-flex">
+              <span className="hidden h-8 items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 text-[10.5px] text-amber-600 sm:inline-flex">
                 Email unverified
               </span>
             ) : null}
@@ -439,20 +445,64 @@ export function TerminalShell({
         </header>
 
         {readOnly ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-400/[0.06] px-4 py-2">
-            <p className="text-[11.5px] text-amber-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2">
+            <p className="text-[11.5px] text-[color:var(--color-ink)]">
               {readOnlyMessage ?? 'Your journal is read-only. Existing records and exports remain available.'}
             </p>
-            <Link href="/pricing" className="text-[11.5px] font-medium text-amber-100 underline hover:text-white">
+            <Link href="/pricing" className="text-[11.5px] font-medium text-[color:var(--color-blue-400)] underline hover:text-[color:var(--color-ink)]">
               View membership
             </Link>
           </div>
         ) : null}
 
-        <main id="main-content" className="flex-1 px-4 py-5 sm:px-5 lg:px-6">
+        <main id="main-content" className="flex-1 px-4 py-5 sm:px-5 md:pb-24 lg:px-6">
           <div className="mx-auto w-full max-w-[1480px]">{children}</div>
         </main>
       </div>
+
+      {/* Floating Application Dock */}
+      <nav
+        aria-label="Application dock"
+        className="surface fixed bottom-4 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-1.5 md:flex"
+      >
+        {[
+          { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
+          { href: '/calendar', label: 'Calendar', icon: CalendarDays },
+          { href: '/ledger', label: 'Ledger', icon: ClipboardList },
+          { href: '/analytics', label: 'Analytics', icon: Gauge },
+          { href: '/vault', label: 'Vault', icon: Camera },
+          { href: '/accounts', label: 'Accounts', icon: Wallet },
+          { href: '/playbook', label: 'Playbook', icon: BookOpen },
+          { href: '/review', label: 'Review', icon: Target },
+          { href: '/import', label: 'Import', icon: Upload },
+          { href: '/settings', label: 'Settings', icon: Settings },
+        ].map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              title={item.label}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'group relative grid h-9 w-9 place-items-center rounded-full transition-all duration-150 focus-ring',
+                active
+                  ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-blue-400)]'
+                  : 'text-[color:var(--color-muted)] hover:-translate-y-0.5 hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
+              )}
+            >
+              <item.icon size={17} />
+              {active ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[color:var(--color-blue-400)]"
+                />
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

@@ -393,6 +393,8 @@ const ASSET_CLASS_LABELS: Record<string, string> = {
   equity: 'Equities',
   option: 'Options',
   crypto: 'Crypto',
+  'crypto-spot': 'Crypto Spot',
+  'crypto-perp': 'Crypto Derivatives',
   custom: 'Custom',
 };
 

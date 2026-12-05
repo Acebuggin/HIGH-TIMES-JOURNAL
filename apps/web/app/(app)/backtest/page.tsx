@@ -80,10 +80,10 @@ export default async function BacktestPage() {
                     <li key={account.id}>
                       <Link
                         href={`/ledger?account=${account.id}`}
-                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-white"
+                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:text-[color:var(--color-ink)]"
                       >
                         <span className="min-w-0">
-                          <span className="block truncate text-[12px] text-white">{account.name}</span>
+                          <span className="block truncate text-[12px] text-[color:var(--color-ink)]">{account.name}</span>
                           <span className="text-[10px] text-[color:var(--color-muted-dim)]">
                             {account.type} · {accountSummary.count} trades
                           </span>
@@ -104,7 +104,7 @@ export default async function BacktestPage() {
 
           <section className="mt-4 grid gap-6 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-4 py-4 sm:grid-cols-[1.2fr_0.8fr]">
             <div>
-              <h2 className="text-[13px] font-semibold text-white">Why keep them separate?</h2>
+              <h2 className="text-[13px] font-semibold text-[color:var(--color-ink)]">Why keep them separate?</h2>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                 A backtest has no slippage, no partial fills and perfect hindsight. Mixing simulated trades into a live
                 equity curve produces a number that cannot be traded. This page reports backtest and simulated accounts
@@ -114,19 +114,19 @@ export default async function BacktestPage() {
             <dl className="grid grid-cols-2 gap-3 border-t border-[color:var(--color-line-soft)] pt-3 text-[11px] sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
               <div>
                 <dt className="text-[color:var(--color-muted-dim)]">Included</dt>
-                <dd className="mt-0.5 text-white">Backtest + simulated</dd>
+                <dd className="mt-0.5 text-[color:var(--color-ink)]">Backtest + simulated</dd>
               </div>
               <div>
                 <dt className="text-[color:var(--color-muted-dim)]">Excluded</dt>
-                <dd className="mt-0.5 text-white">Every live account</dd>
+                <dd className="mt-0.5 text-[color:var(--color-ink)]">Every live account</dd>
               </div>
               <div>
                 <dt className="text-[color:var(--color-muted-dim)]">Record model</dt>
-                <dd className="mt-0.5 text-white">Account-filtered trades</dd>
+                <dd className="mt-0.5 text-[color:var(--color-ink)]">Account-filtered trades</dd>
               </div>
               <div>
                 <dt className="text-[color:var(--color-muted-dim)]">Drill-down</dt>
-                <dd className="mt-0.5 text-white">Open book in ledger</dd>
+                <dd className="mt-0.5 text-[color:var(--color-ink)]">Open book in ledger</dd>
               </div>
             </dl>
           </section>

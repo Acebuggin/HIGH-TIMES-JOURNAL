@@ -40,8 +40,8 @@ export default async function AdminSupportPage({
                 aria-current={status === item.value ? 'page' : undefined}
                 className={`flex h-8 items-center rounded-md border px-2.5 text-[11.5px] ${
                   status === item.value
-                    ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-blue-500)]/10 text-white'
-                    : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-white'
+                    ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-blue-500)]/10 text-[color:var(--color-ink)]'
+                    : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
                 }`}
               >
                 {item.label}
@@ -72,7 +72,7 @@ export default async function AdminSupportPage({
 
       {messages.length === 0 ? (
         <div className="surface px-6 py-10 text-center">
-          <p className="text-[13px] font-medium text-white">Nothing here</p>
+          <p className="text-[13px] font-medium text-[color:var(--color-ink)]">Nothing here</p>
           <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
             {status === 'open' ? 'No open messages. The queue is clear.' : 'No messages match this filter.'}
           </p>
@@ -86,7 +86,7 @@ export default async function AdminSupportPage({
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[12.5px] font-medium text-white">
+                  <p className="truncate text-[12.5px] font-medium text-[color:var(--color-ink)]">
                     {message.subject || 'No subject'}{' '}
                     <span className="font-normal text-[color:var(--color-muted)]">
                       from {message.name || 'unnamed'}
@@ -109,7 +109,7 @@ export default async function AdminSupportPage({
                   <p className="text-[9.5px] uppercase tracking-[0.1em] text-[color:var(--color-blue-300)]">
                     Replied {message.repliedAt ? formatDateTime(message.repliedAt) : ''}
                   </p>
-                  <p className="mt-1 whitespace-pre-wrap text-[11.5px] leading-relaxed text-white">
+                  <p className="mt-1 whitespace-pre-wrap text-[11.5px] leading-relaxed text-[color:var(--color-ink)]">
                     {message.adminReply}
                   </p>
                 </div>
@@ -131,7 +131,7 @@ export default async function AdminSupportPage({
                   </Button>
                   <Link
                     href={`mailto:${encodeURIComponent(message.email)}?subject=${encodeURIComponent(`Re: ${message.subject || 'Support request'}`)}`}
-                    className="text-[10.5px] text-[color:var(--color-blue-300)] hover:text-white"
+                    className="text-[10.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
                   >
                     Open in mail client
                   </Link>

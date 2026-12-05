@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   BarChart3,
@@ -10,6 +10,8 @@ import {
   Gauge,
   LayoutDashboard,
   Lock,
+  Maximize2,
+  Minimize2,
   Settings,
   Wallet,
 } from 'lucide-react';
@@ -466,8 +468,8 @@ function EquityPreview({ trades }: { trades: DemoTrade[] }) {
       <svg viewBox="0 0 520 92" className="h-full w-full" role="img" aria-label="Synthetic equity curve">
         <defs>
           <linearGradient id="demo-equity-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.26" />
-            <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--color-blue-500)" stopOpacity="0.26" />
+            <stop offset="100%" stopColor="var(--color-blue-500)" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[24, 50, 76].map((y) => (
@@ -477,14 +479,14 @@ function EquityPreview({ trades }: { trades: DemoTrade[] }) {
             y1={y}
             x2="520"
             y2={y}
-            stroke="#242c3a"
+            stroke="var(--color-chart-grid)"
             strokeWidth="1"
             strokeDasharray="2 5"
           />
         ))}
         <path d={area} fill="url(#demo-equity-fill)" />
-        <path d={line} fill="none" stroke="#60a5fa" strokeWidth="1.8" strokeLinejoin="round" />
-        <line x1="0" y1="86" x2="520" y2="86" stroke="#242c3a" />
+        <path d={line} fill="none" stroke="var(--color-blue-400)" strokeWidth="1.8" strokeLinejoin="round" />
+        <line x1="0" y1="86" x2="520" y2="86" stroke="var(--color-chart-grid)" />
       </svg>
     </div>
   );
@@ -496,14 +498,14 @@ function Ring({ value }: { value: number | null }) {
     <div
       className="relative grid h-[108px] w-[108px] place-items-center rounded-full"
       style={{
-        background: `conic-gradient(#72c784 0 ${percent}%, #242c3a ${percent}% 100%)`,
+        background: `conic-gradient(var(--color-gain) 0 ${percent}%, var(--color-line) ${percent}% 100%)`,
       }}
       role="img"
       aria-label={value == null ? 'Win rate unavailable' : `Win rate ${percent} percent`}
     >
-      <div className="grid h-[84px] w-[84px] place-items-center rounded-full bg-[color:var(--color-panel)] text-center">
+      <div className="grid h-[84px] w-[84px] place-items-center rounded-full bg-[color:var(--color-panel)] text-center backdrop-blur-md">
         <div>
-          <p className="font-mono text-[22px] font-semibold tracking-tight text-white">
+          <p className="font-mono text-[22px] font-semibold tracking-tight text-[color:var(--color-ink)]">
             {value == null ? '—' : `${percent}%`}
           </p>
           <p className="mt-0.5 text-[9px] uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
@@ -521,6 +523,20 @@ export function DemoTerminal() {
   const [selectedDay, setSelectedDay] = useState(DEFAULT_DAY);
   const [selectedTradeId, setSelectedTradeId] = useState('d14');
   const [section, setSection] = useState<SectionId>('overview');
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [fullscreen]);
 
   const filtered = useMemo(
     () =>
@@ -591,11 +607,18 @@ export function DemoTerminal() {
   ];
 
   return (
-    <div className="overflow-hidden rounded-[10px] border border-[color:var(--color-line)] bg-[color:var(--color-canvas)] shadow-[0_30px_100px_-50px_rgba(0,0,0,0.95)]">
-      <div className="flex min-h-[640px]">
+    <div
+      className={cn(
+        'overflow-hidden',
+        fullscreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-[color:var(--color-canvas)] backdrop-blur-2xl'
+          : 'surface rounded-[10px] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]'
+      )}
+    >
+      <div className={cn('flex', fullscreen ? 'min-h-0 flex-1' : 'min-h-[640px]')}>
         <nav
           aria-label="Demo sections"
-          className="hidden w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] py-2 sm:flex"
+          className="hidden w-[52px] shrink-0 flex-col items-center border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] py-2 backdrop-blur-xl sm:flex"
         >
           <BrandMark size={26} />
           <div className="mt-4 flex flex-col items-center gap-1.5">
@@ -611,8 +634,8 @@ export function DemoTerminal() {
                   className={cn(
                     'relative grid h-9 w-9 place-items-center rounded-md transition-colors',
                     active
-                      ? 'bg-white/[0.07] text-white'
-                      : 'text-[color:var(--color-muted-dim)] hover:bg-white/[0.04] hover:text-white'
+                      ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-ink)]'
+                      : 'text-[color:var(--color-muted-dim)] hover:bg-[color:var(--color-panel)] hover:text-[color:var(--color-ink)]'
                   )}
                 >
                   {active ? (
@@ -636,10 +659,10 @@ export function DemoTerminal() {
           </div>
         </nav>
 
-        <aside className="hidden w-[216px] shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] md:flex">
+        <aside className="hidden w-[216px] shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] backdrop-blur-xl md:flex">
           <div className="flex h-14 items-center border-b border-[color:var(--color-line-soft)] px-3">
             <div>
-              <p className="text-[12px] font-semibold text-white">Command</p>
+              <p className="text-[12px] font-semibold text-[color:var(--color-ink)]">Command</p>
               <p className="mt-0.5 text-[9.5px] text-[color:var(--color-muted-dim)]">Synthetic workspace</p>
             </div>
           </div>
@@ -655,8 +678,8 @@ export function DemoTerminal() {
                   className={cn(
                     'relative flex h-8 items-center gap-2 rounded-md px-2.5 text-[12px] transition-colors',
                     active
-                      ? 'bg-white/[0.055] text-white'
-                      : 'text-[color:var(--color-muted)] hover:bg-white/[0.035] hover:text-white'
+                      ? 'bg-[color:var(--color-accent-soft)]/60 text-[color:var(--color-ink)]'
+                      : 'text-[color:var(--color-muted)] hover:bg-[color:var(--color-panel)]/60 hover:text-[color:var(--color-ink)]'
                   )}
                 >
                   {active ? (
@@ -685,8 +708,8 @@ export function DemoTerminal() {
                   className={cn(
                     'flex h-7 w-full items-center justify-between rounded px-2.5 text-left text-[10.5px]',
                     account === item.id
-                      ? 'bg-white/[0.045] text-white'
-                      : 'text-[color:var(--color-muted)] hover:text-white'
+                      ? 'bg-[color:var(--color-accent-soft)]/50 text-[color:var(--color-ink)]'
+                      : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
                   )}
                 >
                   <span className="truncate">{item.label}</span>
@@ -696,21 +719,31 @@ export function DemoTerminal() {
             </div>
           </div>
           <div className="mt-auto border-t border-[color:var(--color-line-soft)] p-3">
-            <Link href="/register" className="text-[11px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
+            <Link href="/register" className="text-[11px] font-medium text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
               Start a real journal →
             </Link>
           </div>
         </aside>
 
-        <div className="min-w-0 flex-1">
-          <header className="flex h-14 items-center justify-between border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] px-4 backdrop-blur-xl">
             <div className="flex min-w-0 items-center gap-2 text-[10.5px] text-[color:var(--color-muted-dim)]">
               <span className="hidden sm:inline">Demo</span>
               <span className="hidden sm:inline">/</span>
-              <span className="truncate text-white">Command Center</span>
+              <span className="truncate text-[color:var(--color-ink)]">Command Center</span>
             </div>
             <div className="flex items-center gap-2">
               <Badge tone="warn">Synthetic · read-only</Badge>
+              <button
+                type="button"
+                onClick={() => setFullscreen((value) => !value)}
+                aria-label={fullscreen ? 'Exit fullscreen demo' : 'Enter fullscreen demo'}
+                title={fullscreen ? 'Exit fullscreen (Esc)' : 'Immersive fullscreen'}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[11px] font-medium text-[color:var(--color-ink)] transition-colors hover:bg-[color:var(--color-panel-hover)]"
+              >
+                {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                <span className="hidden sm:inline">{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
+              </button>
               <Link
                 href="/register"
                 className="hidden h-8 items-center rounded-md bg-[color:var(--color-blue-500)] px-3 text-[11px] font-medium text-white hover:bg-[#1d4ed8] sm:inline-flex"
@@ -720,12 +753,12 @@ export function DemoTerminal() {
             </div>
           </header>
 
-          <div className="max-h-[760px] overflow-y-auto p-3 sm:p-4">
+          <div className={cn('overflow-y-auto p-3 sm:p-4', fullscreen ? 'flex-1' : 'max-h-[760px]')}>
             <div id="demo-overview" className="scroll-mt-4">
               <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-[20px] font-semibold tracking-tight text-white">Command Center</h2>
+                    <h2 className="text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Command Center</h2>
                     <Badge tone="info">Demo</Badge>
                   </div>
                   <p className="mt-0.5 text-[11px] text-[color:var(--color-muted)]">
@@ -742,8 +775,8 @@ export function DemoTerminal() {
                       className={cn(
                         'h-7 rounded border px-2 text-[10px] transition-colors',
                         account === item.id
-                          ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-accent-soft)]/40 text-white'
-                          : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-white'
+                          ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-accent-soft)]/50 text-[color:var(--color-ink)]'
+                          : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
                       )}
                     >
                       {item.id === 'all' ? 'All' : item.label.replace(' 150K', '').replace(' 50K', '')}
@@ -759,8 +792,8 @@ export function DemoTerminal() {
                       className={cn(
                         'h-7 rounded border px-2 font-mono text-[10px] transition-colors',
                         range === item.id
-                          ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-accent-soft)]/40 text-white'
-                          : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-white'
+                          ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-accent-soft)]/50 text-[color:var(--color-ink)]'
+                          : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
                       )}
                     >
                       {item.label}
@@ -777,14 +810,18 @@ export function DemoTerminal() {
                   { label: 'Expectancy', value: summary.expectancy == null ? '—' : money(summary.expectancy, 'USD', true), tone: 'pnl' },
                   { label: 'Max drawdown', value: money(-summary.maxDrawdown, 'USD'), tone: 'loss' },
                 ].map((item) => (
-                  <div key={item.label} className="rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-panel)] p-2.5">
+                  <div key={item.label} className="surface rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-panel)] p-2.5">
                     <p className="text-[9px] font-medium uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
                       {item.label}
                     </p>
                     <p
                       className={cn(
                         'mt-1 font-mono text-[16px] font-semibold tracking-tight',
-                        item.tone === 'pnl' ? pnlClass(summary.net) : item.tone === 'loss' ? 'text-[color:var(--color-loss)]' : 'text-white'
+                        item.tone === 'pnl'
+                          ? pnlClass(summary.net)
+                          : item.tone === 'loss'
+                            ? 'text-[color:var(--color-loss)]'
+                            : 'text-[color:var(--color-ink)]'
                       )}
                     >
                       {item.value}
@@ -796,10 +833,10 @@ export function DemoTerminal() {
 
             <div className="mt-3 grid gap-3 xl:grid-cols-[1.45fr_1fr]">
               <div className="space-y-3">
-                <section className="rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
+                <section className="surface rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="text-[12.5px] font-semibold text-white">Equity curve</h3>
+                      <h3 className="text-[12.5px] font-semibold text-[color:var(--color-ink)]">Equity curve</h3>
                       <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">
                         Realised net P&amp;L · {summary.count} synthetic trades
                       </p>
@@ -815,10 +852,10 @@ export function DemoTerminal() {
                   </p>
                 </section>
 
-                <section id="demo-calendar" className="scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
+                <section id="demo-calendar" className="surface scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--color-line-soft)] pb-2.5">
                     <div>
-                      <h3 className="text-[12.5px] font-semibold text-white">Trading calendar</h3>
+                      <h3 className="text-[12.5px] font-semibold text-[color:var(--color-ink)]">Trading calendar</h3>
                       <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">
                         {MONTH_LABEL} · select any day to inspect it
                       </p>
@@ -885,10 +922,10 @@ export function DemoTerminal() {
               </div>
 
               <div className="space-y-3">
-                <section id="demo-analytics" className="scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
+                <section id="demo-analytics" className="surface scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
                   <div className="flex items-start justify-between gap-2 border-b border-[color:var(--color-line-soft)] pb-2.5">
                     <div>
-                      <h3 className="text-[12.5px] font-semibold text-white">Performance snapshot</h3>
+                      <h3 className="text-[12.5px] font-semibold text-[color:var(--color-ink)]">Performance snapshot</h3>
                       <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">Synthetic · sample sizes shown</p>
                     </div>
                     <BarChart3 size={14} className="text-[color:var(--color-blue-300)]" />
@@ -898,7 +935,7 @@ export function DemoTerminal() {
                     <dl className="min-w-0 flex-1 space-y-2 text-[10.5px]">
                       <div className="flex justify-between gap-2">
                         <dt className="text-[color:var(--color-muted)]">Wins / losses</dt>
-                        <dd className="font-mono text-white">
+                        <dd className="font-mono text-[color:var(--color-ink)]">
                           {summary.wins} / {summary.losses}
                         </dd>
                       </div>
@@ -914,7 +951,7 @@ export function DemoTerminal() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt className="text-[color:var(--color-muted)]">Sample</dt>
-                        <dd className="font-mono text-white">{summary.count} trades</dd>
+                        <dd className="font-mono text-[color:var(--color-ink)]">{summary.count} trades</dd>
                       </div>
                     </dl>
                   </div>
@@ -944,10 +981,10 @@ export function DemoTerminal() {
                   </div>
                 </section>
 
-                <section className="rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
+                <section className="surface rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
                   <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-2">
                     <div>
-                      <h3 className="text-[12px] font-semibold text-white">{shortDate(selectedDay)}</h3>
+                      <h3 className="text-[12px] font-semibold text-[color:var(--color-ink)]">{shortDate(selectedDay)}</h3>
                       <p className="mt-0.5 text-[9.5px] text-[color:var(--color-muted)]">
                         {dayTrades.length === 0 ? 'No synthetic trades' : `${dayTrades.length} synthetic trades`}
                       </p>
@@ -972,11 +1009,11 @@ export function DemoTerminal() {
                             'flex w-full items-center justify-between gap-2 rounded border px-2 py-1.5 text-left',
                             selectedTrade?.id === trade.id
                               ? 'border-[color:var(--color-blue-500)]/45 bg-[color:var(--color-accent-soft)]/30'
-                              : 'border-transparent hover:border-[color:var(--color-line)] hover:bg-white/[0.025]'
+                              : 'border-transparent hover:border-[color:var(--color-line)] hover:bg-[color:var(--color-panel-hover)]'
                           )}
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
-                            <span className="font-mono text-[10px] text-white">{trade.symbol}</span>
+                            <span className="font-mono text-[10px] text-[color:var(--color-ink)]">{trade.symbol}</span>
                             <span className="text-[9px] text-[color:var(--color-muted-dim)]">{trade.side}</span>
                           </span>
                           <span className={cn('font-mono text-[10.5px]', pnlClass(trade.net))}>
@@ -988,13 +1025,13 @@ export function DemoTerminal() {
                   </div>
                 </section>
 
-                <section className="rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
-                  <h3 className="text-[12px] font-semibold text-white">Selected trade</h3>
+                <section className="surface rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-3.5">
+                  <h3 className="text-[12px] font-semibold text-[color:var(--color-ink)]">Selected trade</h3>
                   {selectedTrade ? (
                     <div className="mt-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-mono text-[13px] text-white">
+                          <p className="font-mono text-[13px] text-[color:var(--color-ink)]">
                             {selectedTrade.symbol} <span className="text-[10px] text-[color:var(--color-muted)]">{selectedTrade.side}</span>
                           </p>
                           <p className="mt-0.5 text-[9.5px] text-[color:var(--color-muted-dim)]">
@@ -1016,7 +1053,7 @@ export function DemoTerminal() {
                         ].map(([label, value]) => (
                           <div key={label}>
                             <dt className="text-[color:var(--color-muted-dim)]">{label}</dt>
-                            <dd className="mt-0.5 truncate font-mono text-white">{value}</dd>
+                            <dd className="mt-0.5 truncate font-mono text-[color:var(--color-ink)]">{value}</dd>
                           </div>
                         ))}
                       </dl>
@@ -1035,10 +1072,10 @@ export function DemoTerminal() {
               </div>
             </div>
 
-            <section id="demo-ledger" className="mt-3 scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)]">
+            <section id="demo-ledger" className="surface mt-3 scroll-mt-4 rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--color-line-soft)] px-3.5 py-2.5">
                 <div>
-                  <h3 className="text-[12.5px] font-semibold text-white">Recent trades</h3>
+                  <h3 className="text-[12.5px] font-semibold text-[color:var(--color-ink)]">Recent trades</h3>
                   <p className="mt-0.5 text-[10px] text-[color:var(--color-muted)]">
                     {filtered.length} synthetic trades in the selected account and range
                   </p>
@@ -1075,7 +1112,7 @@ export function DemoTerminal() {
                         <td className="px-3 py-2 text-[color:var(--color-muted)]">
                           {shortDate(trade.date)} <span className="text-[9px] text-[color:var(--color-muted-dim)]">{trade.time}</span>
                         </td>
-                        <td className="px-3 py-2 font-mono text-white">{trade.symbol}</td>
+                        <td className="px-3 py-2 font-mono text-[color:var(--color-ink)]">{trade.symbol}</td>
                         <td className={trade.side === 'Long' ? 'px-3 py-2 text-[color:var(--color-gain)]' : 'px-3 py-2 text-[color:var(--color-loss)]'}>
                           {trade.side}
                         </td>
@@ -1092,7 +1129,7 @@ export function DemoTerminal() {
                               setSelectedTradeId(trade.id);
                               setSelectedDay(trade.date);
                             }}
-                            className="rounded border border-[color:var(--color-line)] px-2 py-1 text-[9px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white"
+                            className="rounded border border-[color:var(--color-line)] px-2 py-1 text-[9px] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
                             aria-label={`Select ${trade.symbol} trade from ${trade.date}`}
                           >
                             View
@@ -1115,7 +1152,7 @@ export function DemoTerminal() {
                 <Lock size={11} /> Isolated demo: static fixtures only, no account session, no API writes, no customer
                 data.
               </p>
-              <Link href="/pricing" className="text-[10.5px] font-medium text-[color:var(--color-blue-300)] hover:text-white">
+              <Link href="/pricing" className="text-[10.5px] font-medium text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
                 See what a real account includes →
               </Link>
             </div>

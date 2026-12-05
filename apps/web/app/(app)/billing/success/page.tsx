@@ -51,7 +51,7 @@ export default async function BillingSuccessPage() {
             )}
           </span>
           <div>
-            <p className="text-[12.5px] text-white">
+            <p className="text-[12.5px] text-[color:var(--color-ink)]">
               {plan ? `${plan.name} — ${plan.priceLabel} / ${plan.interval}` : 'Subscription recorded'}
             </p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
@@ -88,7 +88,7 @@ export default async function BillingSuccessPage() {
           </ButtonLink>
           <Link
             href="/contact"
-            className="inline-flex h-8 items-center px-2 text-[11.5px] text-[color:var(--color-muted)] hover:text-white"
+            className="inline-flex h-8 items-center px-2 text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
           >
             Contact support
           </Link>

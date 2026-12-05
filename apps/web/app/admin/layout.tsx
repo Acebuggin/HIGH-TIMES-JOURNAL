@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <BrandMark size={23} />
             </span>
             <ShieldCheck size={15} className="hidden text-[color:var(--color-blue-300)] sm:block" />
-            <span className="text-[11.5px] font-semibold tracking-[0.1em] text-white">
+            <span className="text-[11.5px] font-semibold tracking-[0.1em] text-[color:var(--color-ink)]">
               ADMINISTRATION
             </span>
             <Badge tone="warn">Owner only</Badge>
@@ -38,14 +38,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11px] text-[color:var(--color-muted)] transition-colors hover:border-[color:var(--color-line-strong)] hover:text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[color:var(--color-line)] px-2.5 text-[11px] text-[color:var(--color-muted)] transition-colors hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]"
             >
               <ArrowLeft size={12} /> Terminal
             </Link>
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="text-[11px] text-[color:var(--color-muted)] transition-colors hover:text-white"
+                className="text-[11px] text-[color:var(--color-muted)] transition-colors hover:text-[color:var(--color-ink)]"
               >
                 Sign out
               </button>

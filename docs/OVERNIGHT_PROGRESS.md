@@ -124,3 +124,26 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
 - **Takeover governance & tracking created:** `AGENTS.md`, `docs/FREEBUFF_TAKEOVER.md`, `docs/AGENT_ORCHESTRATION.md`, `docs/SKILL_INVENTORY.md`.
 - **Parallel audit wave:** 7 concurrent `research` subagents audited all 14 project areas (see `docs/AGENT_ORCHESTRATION.md`).
 - **Observed verification:** `npm run typecheck` (exit 0), `npm test` (17 files, 147 tests passed), `npm run build` (exit 0).
+
+---
+
+## Priority 1–5 Completion Wave (2026-12-04)
+
+- **Priority 2 (Functional depth):**
+  - Analytics (`packages/analytics/src/analytics.ts`, `apps/web/app/(app)/analytics/page.tsx`, `apps/web/components/charts.tsx`): fixed `crypto-spot` / `crypto-perp` breakdown labels, added Account/Instrument/Strategy filter controls, and wired `user.currency` into `EquityChart` / `DrawdownChart`.
+  - Prop firms & Playbook (`apps/web/app/(app)/accounts/page.tsx`, `apps/web/app/(app)/playbook/page.tsx`): computed and displayed `dailyLossLimit` and `consistencyPct` metrics in Account Center; added `notes` field to `StrategyForm`.
+  - Execution CSV import (`packages/import/src/csv.ts`): added `account` column mapping and `accountIdsByName` routing to `executions` imports.
+  - Vault & Attachments (`apps/web/lib/services/images.ts`, `apps/web/app/(app)/vault/page.tsx`, `gallery.tsx`, `attachment-panel.tsx`): added `/vault` pagination, 1x/2x zoom + two-step delete in `Gallery`, and inline caption editing + within-trade reordering in `AttachmentPanel`.
+  - Billing & Admin (`apps/web/app/(app)/actions.ts`, `settings/page.tsx`, `admin/customers/page.tsx`, `lib/services/admin.ts`): routed Stripe `resumeSubscriptionAction` through Billing Portal, surfaced `mfa=required` notice on `/settings`, added `beta_features` on/off toggle, and filtered `adminOverview` `trialing` count by `periodValid`.
+- **Priority 3 (GLACIER & MIDNIGHT Glass Workspace):**
+  - Implemented dual-theme tokens in `apps/web/app/globals.css` (`glacier` light frosted glass default + `midnight` dark frosted glass) with `ThemeProvider` / `ThemeToggle` (`apps/web/components/theme-provider.tsx`) and `apps/web/app/not-found.tsx`.
+  - Added centered Floating Application Dock (`apps/web/components/terminal/shell.tsx`), optional movable/resizable `WorkspaceWindows` mode on `/dashboard` (`apps/web/components/terminal/workspace-windows.tsx`), and Immersive Fullscreen toggle on `/demo` (`apps/web/components/marketing/demo-terminal.tsx`).
+  - Visually inspected via `browser` subagent (`a9ae2cef`) across `/`, `/demo`, `/dashboard`, `/calendar`, `/ledger`, and `/analytics` in both GLACIER and MIDNIGHT with zero console errors; fixed `MetricRing` light-mode contrast and `WorkspaceWindows` narrow-viewport clamping.
+- **Priority 4 (Security hardening):**
+  - Revoked active `sessions` on `resetPassword()` and `changePassword()`, gated `requestPasswordReset()` on `emailVerifiedAt`, prevented `beginMfaEnrolment()` from overwriting active MFA, fixed `verifyMfaAction()` audit `actorRole`, added `0007_htt_app_grants` migration (`packages/db/src/migrations.ts`), and added `Content-Security-Policy` header (`apps/web/next.config.ts`).
+- **Priority 5 & Verification:**
+  - `npm run vds:preflight`: **29 passed, 1 warned (dirty working tree pre-commit), 0 failed**.
+  - `npm run db:migrate`: **7 migrations applied** (`0001_core` through `0007_htt_app_grants`).
+  - `npm run typecheck`: **exit 0**.
+  - `npm test`: **17 test files, 150 tests passed**.
+  - `npm run build`: **exit 0** (Next.js 15.5.29 production build).

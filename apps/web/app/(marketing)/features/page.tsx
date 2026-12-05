@@ -161,7 +161,7 @@ export default function FeaturesPage() {
       <section className="py-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-white">Module catalogue</h2>
+            <h2 className="text-[16px] font-semibold text-[color:var(--color-ink)]">Module catalogue</h2>
             <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
               Twelve modules, both plans, one journal.
             </p>
@@ -185,7 +185,7 @@ export default function FeaturesPage() {
                     <module.icon size={12} />
                   </span>
                   <div>
-                    <h3 className="text-[12.5px] font-medium text-white">{module.name}</h3>
+                    <h3 className="text-[12.5px] font-medium text-[color:var(--color-ink)]">{module.name}</h3>
                     <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--color-muted-dim)]">
                       {module.group}
                     </p>
@@ -201,7 +201,7 @@ export default function FeaturesPage() {
       <section className="grid gap-6 border-y border-[color:var(--color-line-soft)] py-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
         <div>
           <Badge tone="info">Analytics</Badge>
-          <h2 className="mt-3 text-[22px] font-semibold tracking-tight text-white">
+          <h2 className="mt-3 text-[22px] font-semibold tracking-tight text-[color:var(--color-ink)]">
             Every statistic states its sample
           </h2>
           <p className="mt-2 max-w-lg text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">
@@ -230,7 +230,7 @@ export default function FeaturesPage() {
 
         <div className="overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)]">
           <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] px-4 py-2.5">
-            <p className="text-[11px] font-medium text-white">Performance Lab output</p>
+            <p className="text-[11px] font-medium text-[color:var(--color-ink)]">Performance Lab output</p>
             <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">sample sizes shown</span>
           </div>
           <div className="grid gap-x-5 gap-y-0 p-4 sm:grid-cols-2">
@@ -259,7 +259,7 @@ export default function FeaturesPage() {
                     {band.eyebrow}
                   </span>
                 </div>
-                <h2 className="mt-2 text-[18px] font-semibold tracking-tight text-white">{band.title}</h2>
+                <h2 className="mt-2 text-[18px] font-semibold tracking-tight text-[color:var(--color-ink)]">{band.title}</h2>
                 <p className="mt-1.5 max-w-lg text-[12px] leading-relaxed text-[color:var(--color-muted)]">{band.body}</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -282,7 +282,7 @@ export default function FeaturesPage() {
         ].map((item) => (
           <div key={item.title} className="border-b border-[color:var(--color-line-soft)] p-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">
             <item.icon size={14} className="text-[color:var(--color-blue-300)]" />
-            <h3 className="mt-2 text-[12px] font-medium text-white">{item.title}</h3>
+            <h3 className="mt-2 text-[12px] font-medium text-[color:var(--color-ink)]">{item.title}</h3>
             <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
           </div>
         ))}

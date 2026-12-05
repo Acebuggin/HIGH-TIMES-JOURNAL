@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, Button, EmptyState, Select } from '@/components/ui';
 import { DrawdownChart, EquityChart, MetricRing } from '@/components/charts';
 import { BreakdownTable, PageHeader, Panel, SampleNote } from '@/components/terminal/widgets';
 import { requireUser } from '@/lib/auth/session';
 import { listTrades } from '@/lib/services/trades';
 import { listStrategies } from '@/lib/services/strategies';
 import { listAccounts } from '@/lib/services/accounts';
+import { listInstruments } from '@/lib/services/instruments';
 import {
   applyFilters,
   breakdown,
@@ -53,22 +54,26 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string; dim?: string }>;
+  searchParams: Promise<{ range?: string; dim?: string; account?: string; symbol?: string; strategy?: string }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
   const range = (RANGES.find((item) => item.value === params.range)?.value ?? '90d') as RangePreset;
   const dimension = (DIMENSIONS.find((item) => item.value === params.dim)?.value ?? 'symbol') as Dimension;
+  const accountId = params.account?.trim() || 'all';
+  const instrument = params.symbol?.trim() || 'all';
+  const strategyId = params.strategy?.trim() || 'all';
 
-  const [allTrades, strategies, accounts] = await Promise.all([
+  const [allTrades, strategies, accounts, instruments] = await Promise.all([
     listTrades(user.id, { limit: 20000 }),
     listStrategies(user.id),
     listAccounts(user.id),
+    listInstruments(user.id),
   ]);
 
   const filtered = applyFilters(
     allTrades,
-    { accountId: 'all', instrument: 'all', strategyId: 'all', range: { preset: range, from: null, to: null } },
+    { accountId, instrument, strategyId, range: { preset: range, from: null, to: null } },
     user.timezone,
     user.sessionEnd
   );
@@ -110,22 +115,100 @@ export default async function AnalyticsPage({
   const heatMap = new Map(heat.map((cell) => [`${cell.weekday}-${cell.hour}`, cell]));
   const maxHeat = Math.max(1, ...heat.map((cell) => Math.abs(cell.pnl)));
 
+  const symbolOptions = Array.from(
+    new Set([
+      ...instruments.map((item) => item.symbol),
+      ...allTrades.map((trade) => trade.symbol),
+    ])
+  ).sort();
+
+  const analyticsHref = (overrides: { range?: RangePreset; dim?: Dimension; account?: string; symbol?: string; strategy?: string } = {}) => {
+    const query = new URLSearchParams();
+    query.set('range', overrides.range ?? range);
+    query.set('dim', overrides.dim ?? dimension);
+    const nextAccount = overrides.account !== undefined ? overrides.account : accountId;
+    const nextSymbol = overrides.symbol !== undefined ? overrides.symbol : instrument;
+    const nextStrategy = overrides.strategy !== undefined ? overrides.strategy : strategyId;
+    if (nextAccount && nextAccount !== 'all') query.set('account', nextAccount);
+    if (nextSymbol && nextSymbol !== 'all') query.set('symbol', nextSymbol);
+    if (nextStrategy && nextStrategy !== 'all') query.set('strategy', nextStrategy);
+    return `/analytics?${query.toString()}`;
+  };
+
+  const hasDimensionFilters = accountId !== 'all' || instrument !== 'all' || strategyId !== 'all';
+
   const rangeActions = (
-    <div className="flex flex-wrap gap-1">
-      {RANGES.map((item) => (
-        <Link
-          key={item.value}
-          href={`/analytics?range=${item.value}&dim=${dimension}`}
-          className={cn(
-            'inline-flex h-7 items-center rounded border px-2.5 text-[11px] transition-colors',
-            range === item.value
-              ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-blue-500)]/12 text-white'
-              : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-white'
-          )}
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap gap-1">
+        {RANGES.map((item) => (
+          <Link
+            key={item.value}
+            href={analyticsHref({ range: item.value })}
+            className={cn(
+              'inline-flex h-7 items-center rounded border px-2.5 text-[11px] transition-colors',
+              range === item.value
+                ? 'border-[color:var(--color-blue-500)]/50 bg-[color:var(--color-blue-500)]/12 text-[color:var(--color-ink)]'
+                : 'border-[color:var(--color-line)] text-[color:var(--color-muted)] hover:border-[color:var(--color-line-strong)] hover:text-[color:var(--color-ink)]'
+            )}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+      <form method="GET" action="/analytics" className="flex flex-wrap items-center gap-1.5">
+        <input type="hidden" name="range" value={range} />
+        <input type="hidden" name="dim" value={dimension} />
+        <Select
+          aria-label="Filter by account"
+          name="account"
+          defaultValue={accountId === 'all' ? '' : accountId}
+          className="h-7 w-auto min-w-[115px] text-[11px]"
         >
-          {item.label}
-        </Link>
-      ))}
+          <option value="">All accounts</option>
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Filter by instrument"
+          name="symbol"
+          defaultValue={instrument === 'all' ? '' : instrument}
+          className="h-7 w-auto min-w-[115px] text-[11px]"
+        >
+          <option value="">All instruments</option>
+          {symbolOptions.map((symbol) => (
+            <option key={symbol} value={symbol}>
+              {symbol}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Filter by strategy"
+          name="strategy"
+          defaultValue={strategyId === 'all' ? '' : strategyId}
+          className="h-7 w-auto min-w-[115px] text-[11px]"
+        >
+          <option value="">All strategies</option>
+          {strategies.map((strategy) => (
+            <option key={strategy.id} value={strategy.id}>
+              {strategy.name}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" size="sm" variant="secondary" className="h-7 px-2.5 text-[11px]">
+          Filter
+        </Button>
+        {hasDimensionFilters ? (
+          <Link
+            href={`/analytics?range=${range}&dim=${dimension}`}
+            className="inline-flex h-7 items-center px-1.5 text-[11px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
+          >
+            Reset
+          </Link>
+        ) : null}
+      </form>
     </div>
   );
 
@@ -145,7 +228,7 @@ export default async function AnalyticsPage({
               <Link href="/ledger?new=1" className="inline-flex h-8 items-center rounded bg-[color:var(--color-blue-500)] px-3 text-[11.5px] font-medium text-white hover:bg-[#1d4ed8]">
                 Log a trade
               </Link>
-              <Link href="/import" className="inline-flex h-8 items-center rounded border border-[color:var(--color-line)] px-3 text-[11.5px] text-[color:var(--color-muted)] hover:text-white">
+              <Link href="/import" className="inline-flex h-8 items-center rounded border border-[color:var(--color-line)] px-3 text-[11.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
                 Import CSV
               </Link>
             </div>
@@ -175,7 +258,7 @@ export default async function AnalyticsPage({
             <p className="text-[10.5px] font-medium uppercase tracking-[0.11em] text-[color:var(--color-muted-dim)]">
               Profit factor
             </p>
-            <p className="mt-1 font-mono text-[36px] font-semibold leading-none tracking-tight text-white">
+            <p className="mt-1 font-mono text-[36px] font-semibold leading-none tracking-tight text-[color:var(--color-ink)]">
               {summary.profitFactor != null ? num(summary.profitFactor) : '—'}
             </p>
             <p className="mt-2 text-[11px] leading-relaxed text-[color:var(--color-muted)]">
@@ -229,7 +312,7 @@ export default async function AnalyticsPage({
                     'mt-1 font-mono text-[18px] font-semibold tracking-tight',
                     item.tone === 'gain' && 'text-[color:var(--color-gain)]',
                     item.tone === 'loss' && 'text-[color:var(--color-loss)]',
-                    item.tone === 'neutral' && 'text-white'
+                    item.tone === 'neutral' && 'text-[color:var(--color-ink)]'
                   )}
                 >
                   {item.value}
@@ -248,7 +331,7 @@ export default async function AnalyticsPage({
             ].map(([label, value, note]) => (
               <div key={label} className="min-w-0">
                 <p className="text-[10.5px] text-[color:var(--color-muted-dim)]">{label}</p>
-                <p className="mt-0.5 break-words font-mono text-[11.5px] leading-tight text-white">{value}</p>
+                <p className="mt-0.5 break-words font-mono text-[11.5px] leading-tight text-[color:var(--color-ink)]">{value}</p>
                 <p className="mt-0.5 text-[10.5px] leading-tight text-[color:var(--color-muted-dim)]">{note}</p>
               </div>
             ))}
@@ -263,7 +346,7 @@ export default async function AnalyticsPage({
 
       <div className="mt-3 grid gap-3 xl:grid-cols-2">
         <Panel title="Equity curve" description="Realised P&L per closed trade, fees included.">
-          <EquityChart data={equityData} height={220} />
+          <EquityChart data={equityData} height={220} currency={user.currency} />
           <div className="mt-3 border-t border-[color:var(--color-line-soft)] pt-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
               What this says
@@ -277,14 +360,14 @@ export default async function AnalyticsPage({
           </div>
         </Panel>
         <Panel title="Drawdown" description="Distance below the running equity high.">
-          <DrawdownChart data={dd} height={220} />
+          <DrawdownChart data={dd} height={220} currency={user.currency} />
           <div className="mt-3 border-t border-[color:var(--color-line-soft)] pt-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
               What this says
             </p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
               Maximum realised drawdown was{' '}
-              <span className={summary.maxDrawdown > 0 ? 'text-[color:var(--color-loss)]' : 'text-white'}>
+              <span className={summary.maxDrawdown > 0 ? 'text-[color:var(--color-loss)]' : 'text-[color:var(--color-ink)]'}>
                 {money(-summary.maxDrawdown, user.currency)}
               </span>
               {summary.maxDrawdownPct != null ? ` (${pct(summary.maxDrawdownPct, 2)} of peak equity)` : ''} across{' '}
@@ -303,12 +386,12 @@ export default async function AnalyticsPage({
               {DIMENSIONS.map((item) => (
                 <Link
                   key={item.value}
-                  href={`/analytics?range=${range}&dim=${item.value}`}
+                  href={analyticsHref({ dim: item.value })}
                   className={cn(
                     'rounded px-2 py-1 text-[11px]',
                     dimension === item.value
-                      ? 'bg-[color:var(--color-blue-500)]/15 text-white'
-                      : 'text-[color:var(--color-muted)] hover:text-white'
+                      ? 'bg-[color:var(--color-blue-500)]/15 text-[color:var(--color-ink)]'
+                      : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
                   )}
                 >
                   {item.label}
@@ -333,7 +416,7 @@ export default async function AnalyticsPage({
                     className="flex items-center justify-between gap-2 rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-3 py-2"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-[11.5px] text-white">{row.label}</span>
+                      <span className="block truncate text-[11.5px] text-[color:var(--color-ink)]">{row.label}</span>
                       <span className="block text-[10.5px] text-[color:var(--color-muted-dim)]">
                         {row.count} trade{row.count === 1 ? '' : 's'} · {pct(row.winRate)} win
                       </span>
@@ -354,7 +437,7 @@ export default async function AnalyticsPage({
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-3">
                 <p className="text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--color-muted-dim)]">Current</p>
-                <p className={`mt-1 text-lg font-semibold ${streakInfo.current.type === 'win' ? 'text-[color:var(--color-gain)]' : streakInfo.current.type === 'loss' ? 'text-[color:var(--color-loss)]' : 'text-white'}`}>
+                <p className={`mt-1 text-lg font-semibold ${streakInfo.current.type === 'win' ? 'text-[color:var(--color-gain)]' : streakInfo.current.type === 'loss' ? 'text-[color:var(--color-loss)]' : 'text-[color:var(--color-ink)]'}`}>
                   {streakInfo.current.type === 'none' ? '—' : `${streakInfo.current.count} ${streakInfo.current.type}`}
                 </p>
               </div>
@@ -368,7 +451,7 @@ export default async function AnalyticsPage({
               </div>
               <div className="rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] p-3">
                 <p className="text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--color-muted-dim)]">Trading days</p>
-                <p className="mt-1 text-lg font-semibold text-white">{summary.tradingDays}</p>
+                <p className="mt-1 text-lg font-semibold text-[color:var(--color-ink)]">{summary.tradingDays}</p>
               </div>
             </div>
           </Panel>
@@ -397,15 +480,15 @@ export default async function AnalyticsPage({
             <div className="space-y-2 text-[12px]">
               <div className="flex justify-between">
                 <span className="text-[color:var(--color-muted)]">Trades with a stop recorded</span>
-                <span className="font-mono text-white">{pct(riskAdherence)}</span>
+                <span className="font-mono text-[color:var(--color-ink)]">{pct(riskAdherence)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[color:var(--color-muted)]">Trades with R measured</span>
-                <span className="font-mono text-white">{summary.rSample} / {summary.count}</span>
+                <span className="font-mono text-[color:var(--color-ink)]">{summary.rSample} / {summary.count}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[color:var(--color-muted)]">Trades with emotion recorded</span>
-                <span className="font-mono text-white">{withEmotion.length} / {summary.count}</span>
+                <span className="font-mono text-[color:var(--color-ink)]">{withEmotion.length} / {summary.count}</span>
               </div>
             </div>
             {riskAdherence != null && riskAdherence < 0.8 ? (
@@ -464,7 +547,7 @@ export default async function AnalyticsPage({
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[color:var(--color-loss)]/60" /> Loss</span>
               <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[color:var(--color-gain)]/60" /> Gain</span>
-              <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-white/[0.04]" /> No trades</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[color:var(--color-line-soft)]" /> No trades</span>
             </div>
           </div>
         </Panel>

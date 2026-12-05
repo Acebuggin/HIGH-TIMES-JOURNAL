@@ -114,15 +114,30 @@ export async function listTradeImages(userId: string, tradeId: string): Promise<
   return rows.map(toImage);
 }
 
-export async function listAllImages(userId: string, limit = 240): Promise<TradeImage[]> {
+export async function listAllImages(
+  userId: string,
+  options: number | { limit?: number; offset?: number } = 240
+): Promise<TradeImage[]> {
+  const limit = typeof options === 'number' ? options : (options.limit ?? 240);
+  const offset = typeof options === 'number' ? 0 : (options.offset ?? 0);
   await db();
   const rows = await getDb()
     .select()
     .from(tradeImages)
     .where(eq(tradeImages.userId, userId))
     .orderBy(desc(tradeImages.createdAt))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   return rows.map(toImage);
+}
+
+export async function countAllImages(userId: string): Promise<number> {
+  await db();
+  const rows = await getDb()
+    .select({ count: sql<number>`count(*)::int` })
+    .from(tradeImages)
+    .where(eq(tradeImages.userId, userId));
+  return rows[0]?.count ?? 0;
 }
 
 export async function updateImage(

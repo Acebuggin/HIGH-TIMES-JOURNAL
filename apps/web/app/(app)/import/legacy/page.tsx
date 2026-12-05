@@ -47,7 +47,7 @@ export default async function LegacyMigrationPage({
 
       <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
         <Card className="self-start p-5">
-          <h2 className="mb-1 text-[13px] font-semibold text-white">Migrate a desktop export</h2>
+          <h2 className="mb-1 text-[13px] font-semibold text-[color:var(--color-ink)]">Migrate a desktop export</h2>
           <p className="mb-4 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
             The file is inspected in this browser first. Nothing is sent to the server until you choose to preview
             it, and no trade is written until you press Import.
@@ -104,7 +104,7 @@ export default async function LegacyMigrationPage({
             </ul>
             <Link
               href="/import"
-              className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-white"
+              className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]"
             >
               <CheckCircle2 size={12} /> Open Import Center history
             </Link>

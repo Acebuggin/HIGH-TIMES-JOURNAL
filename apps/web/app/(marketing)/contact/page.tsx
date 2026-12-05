@@ -38,7 +38,7 @@ export default async function ContactPage({
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
         Support
       </p>
-      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+      <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">
         Talk to a human
       </h1>
       <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-[color:var(--color-muted)]">
@@ -48,7 +48,7 @@ export default async function ContactPage({
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.3fr_0.7fr]">
         <section aria-labelledby="message-form" className="rounded border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-5">
-          <h2 id="message-form" className="text-[14px] font-semibold text-white">
+          <h2 id="message-form" className="text-[14px] font-semibold text-[color:var(--color-ink)]">
             Send a message
           </h2>
           <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
@@ -102,7 +102,7 @@ export default async function ContactPage({
             <div key={item.title} className="py-4 first:pt-0">
               <div className="flex items-center gap-2">
                 <item.icon size={14} className="text-[color:var(--color-blue-300)]" />
-                <h2 className="text-[12.5px] font-medium text-white">{item.title}</h2>
+                <h2 className="text-[12.5px] font-medium text-[color:var(--color-ink)]">{item.title}</h2>
               </div>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
             </div>

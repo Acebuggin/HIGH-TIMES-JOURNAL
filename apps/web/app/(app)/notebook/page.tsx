@@ -41,7 +41,7 @@ export default async function NotebookPage({
           actions={
             <Link
               href="/notebook"
-              className="inline-flex h-7 items-center rounded border border-[color:var(--color-line)] px-2 text-[10.5px] text-[color:var(--color-muted)] hover:text-white"
+              className="inline-flex h-7 items-center rounded border border-[color:var(--color-line)] px-2 text-[10.5px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
             >
               Clear editor
             </Link>
@@ -58,7 +58,7 @@ export default async function NotebookPage({
               {notes.map((note) => (
                 <li
                   key={note.id}
-                  className={`group px-1 py-3 first:pt-0 last:pb-0 ${editing?.id === note.id ? 'bg-white/[0.02]' : ''}`}
+                  className={`group px-1 py-3 first:pt-0 last:pb-0 ${editing?.id === note.id ? 'bg-[color:var(--color-line-soft)]' : ''}`}
                 >
                   <div className="flex items-start gap-3 px-2">
                     <div className="min-w-0 flex-1">
@@ -66,7 +66,7 @@ export default async function NotebookPage({
                         {note.pinned ? <Pin size={11} className="shrink-0 text-[color:var(--color-blue-400)]" aria-label="Pinned" /> : null}
                         <Link
                           href={`/notebook?edit=${note.id}`}
-                          className="truncate text-[12.5px] font-medium text-white hover:text-[color:var(--color-blue-300)]"
+                          className="truncate text-[12.5px] font-medium text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]"
                         >
                           {note.title || 'Untitled note'}
                         </Link>
@@ -87,7 +87,7 @@ export default async function NotebookPage({
                     <div className="flex shrink-0 items-center gap-1">
                       <Link
                         href={`/notebook?edit=${note.id}`}
-                        className="inline-flex h-7 items-center rounded px-2 text-[10.5px] text-[color:var(--color-blue-300)] hover:bg-white/[0.04] hover:text-white"
+                        className="inline-flex h-7 items-center rounded px-2 text-[10.5px] text-[color:var(--color-blue-300)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
                       >
                         Edit
                       </Link>
@@ -144,7 +144,7 @@ export default async function NotebookPage({
               {editing ? (
                 <Link
                   href="/notebook"
-                  className="inline-flex h-9 items-center rounded-md border border-[color:var(--color-line)] px-3 text-[12px] text-[color:var(--color-muted)] hover:text-white"
+                  className="inline-flex h-9 items-center rounded-md border border-[color:var(--color-line)] px-3 text-[12px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
                 >
                   Cancel
                 </Link>

@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-[color:var(--color-line-soft)] pb-4">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold tracking-tight text-white">{title}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-[color:var(--color-ink)]">{title}</h1>
         {description ? <p className="mt-1 text-[12.5px] leading-relaxed text-[color:var(--color-muted)]">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
@@ -48,7 +48,7 @@ export function StatGrid({
               'mt-1 text-[20px] font-semibold tracking-tight tnum',
               item.tone === 'gain' && 'text-[color:var(--color-gain)]',
               item.tone === 'loss' && 'text-[color:var(--color-loss)]',
-              (!item.tone || item.tone === 'neutral') && 'text-white'
+              (!item.tone || item.tone === 'neutral') && 'text-[color:var(--color-ink)]'
             )}
           >
             {item.value}
@@ -77,7 +77,7 @@ export function Panel({
     <Card className={cn('p-4 sm:p-5', className)}>
       <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2 border-b border-[color:var(--color-line-soft)] pb-3">
         <div>
-          <h2 className="text-[14px] font-semibold text-white">{title}</h2>
+          <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">{title}</h2>
           {description ? <p className="mt-0.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{description}</p> : null}
         </div>
         {actions}
@@ -107,15 +107,15 @@ export function TradeTable({ rows, currency = 'USD' }: { rows: LedgerRow[]; curr
   if (rows.length === 0) {
     return (
       <div className="rounded-md border border-[color:var(--color-line-soft)] bg-[color:var(--color-canvas)] px-5 py-9 text-center">
-        <p className="text-[13px] text-white">No trades here yet</p>
+        <p className="text-[13px] text-[color:var(--color-ink)]">No trades here yet</p>
         <p className="mt-1 text-[12px] text-[color:var(--color-muted)]">
           Log a trade manually or import a broker CSV to populate this view.
         </p>
         <div className="mt-4 flex justify-center gap-3 text-[12px]">
-          <Link href="/ledger?new=1" className="text-[color:var(--color-blue-300)] hover:text-white">
+          <Link href="/ledger?new=1" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
             New trade
           </Link>
-          <Link href="/import" className="text-[color:var(--color-muted)] hover:text-white">
+          <Link href="/import" className="text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]">
             Import CSV
           </Link>
         </div>
@@ -142,12 +142,12 @@ export function TradeTable({ rows, currency = 'USD' }: { rows: LedgerRow[]; curr
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className="border-b border-[color:var(--color-line-soft)] transition-colors last:border-0 hover:bg-white/[0.025]">
+            <tr key={row.id} className="border-b border-[color:var(--color-line-soft)] transition-colors last:border-0 hover:bg-[color:var(--color-line-soft)]">
               <td className="py-2 pr-3 text-[color:var(--color-muted)]">
                 {new Date(row.exitTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
               </td>
               <td className="py-2 pr-3">
-                <Link href={`/ledger/${row.id}`} className="font-mono text-white hover:text-[color:var(--color-blue-300)]">
+                <Link href={`/ledger/${row.id}`} className="font-mono text-[color:var(--color-ink)] hover:text-[color:var(--color-blue-300)]">
                   {row.symbol}
                 </Link>
               </td>
@@ -215,7 +215,7 @@ export function BreakdownTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} className="border-b border-[color:var(--color-line-soft)] last:border-0">
-              <td className="py-2 pr-3 text-white">{row.label}</td>
+              <td className="py-2 pr-3 text-[color:var(--color-ink)]">{row.label}</td>
               <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">{row.count}</td>
               <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">{pct(row.winRate)}</td>
               <td className="py-2 pr-3 text-right font-mono text-[color:var(--color-muted)]">

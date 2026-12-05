@@ -73,7 +73,7 @@ export default function AboutPage() {
       <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
         About
       </p>
-      <h1 className="mt-2 max-w-2xl text-[30px] font-semibold leading-tight tracking-[-0.025em] text-white">
+      <h1 className="mt-2 max-w-2xl text-[30px] font-semibold leading-tight tracking-[-0.025em] text-[color:var(--color-ink)]">
         A trading journal built for real numbers
       </h1>
       <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-[color:var(--color-muted)]">
@@ -87,7 +87,7 @@ export default function AboutPage() {
 
       <section className="mt-10" aria-labelledby="principles">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 id="principles" className="text-[15px] font-semibold text-white">
+          <h2 id="principles" className="text-[15px] font-semibold text-[color:var(--color-ink)]">
             What we optimise for
           </h2>
           <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">01—04</span>
@@ -98,7 +98,7 @@ export default function AboutPage() {
               <span className="font-mono text-[10px] text-[color:var(--color-muted-dim)]">
                 {String(index + 1).padStart(2, '0')}
               </span>
-              <h3 className="mt-1.5 text-[12.5px] font-medium text-white">{item.title}</h3>
+              <h3 className="mt-1.5 text-[12.5px] font-medium text-[color:var(--color-ink)]">{item.title}</h3>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">{item.body}</p>
             </article>
           ))}
@@ -107,7 +107,7 @@ export default function AboutPage() {
 
       <div className="mt-10 grid gap-8 sm:grid-cols-2">
         <section aria-labelledby="not">
-          <h2 id="not" className="text-[15px] font-semibold text-white">
+          <h2 id="not" className="text-[15px] font-semibold text-[color:var(--color-ink)]">
             What this is not
           </h2>
           <div className="mt-2">
@@ -115,7 +115,7 @@ export default function AboutPage() {
           </div>
         </section>
         <section aria-labelledby="is">
-          <h2 id="is" className="text-[15px] font-semibold text-white">
+          <h2 id="is" className="text-[15px] font-semibold text-[color:var(--color-ink)]">
             What it is
           </h2>
           <div className="mt-2">

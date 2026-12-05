@@ -26,7 +26,7 @@ export default async function ResetPasswordPage({
       <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-blue-300)]">
         Account recovery
       </p>
-      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-white">Choose a new password</h1>
+      <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[color:var(--color-ink)]">Choose a new password</h1>
       <p className="mt-1 text-[13px] text-[color:var(--color-muted)]">
         After saving, every existing session stays signed in — revoke any you do not recognise from Settings.
       </p>
@@ -48,7 +48,7 @@ export default async function ResetPasswordPage({
       </form>
 
       <p className="mt-4 text-center text-[12px] text-[color:var(--color-muted)]">
-        <Link href="/forgot-password" className="text-[color:var(--color-blue-300)] hover:text-white">
+        <Link href="/forgot-password" className="text-[color:var(--color-blue-300)] hover:text-[color:var(--color-ink)]">
           Request another link
         </Link>
       </p>

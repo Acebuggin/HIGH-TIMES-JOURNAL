@@ -19,15 +19,15 @@ const CALENDAR = [
 export function TerminalPreview() {
   return (
     <div
-      className="w-full min-w-0 overflow-hidden rounded-[10px] border border-[color:var(--color-line)] bg-[color:var(--color-canvas)] shadow-[0_24px_80px_-36px_rgba(0,0,0,0.9)]"
+      className="surface w-full min-w-0 overflow-hidden rounded-[10px] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]"
       role="img"
       aria-label="Synthetic preview of the HIGH TIMES TRADINGS Command Center"
     >
       <div className="flex h-8 items-center justify-between border-b border-[color:var(--color-line-soft)] bg-[color:var(--color-rail)] px-3">
         <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#3f4756]" />
-          <span className="h-1.5 w-1.5 rounded-full bg-[#3f4756]" />
-          <span className="h-1.5 w-1.5 rounded-full bg-[#3f4756]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-line-strong)]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-line-strong)]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-line-strong)]" />
         </div>
         <span className="font-mono text-[8.5px] text-[color:var(--color-muted-dim)]">
           hightimestradings.com/dashboard
@@ -45,39 +45,52 @@ export function TerminalPreview() {
               <span
                 key={index}
                 className={`grid h-5 w-5 place-items-center rounded ${
-                  index === 0 ? 'bg-white/[0.08] text-blue-300' : 'text-[#626d80]'
+                  index === 0
+                    ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-blue-400)]'
+                    : 'text-[color:var(--color-muted-dim)]'
                 }`}
               >
                 <Icon size={10} strokeWidth={1.8} />
               </span>
             ))}
           </div>
-          <span className="mt-auto grid h-4 w-4 place-items-center rounded-full border border-[color:var(--color-line)] text-[6px] text-white">
+          <span className="mt-auto grid h-4 w-4 place-items-center rounded-full border border-[color:var(--color-line)] text-[6px] text-[color:var(--color-ink)]">
             AK
           </span>
         </div>
 
         <div className="hidden w-[116px] shrink-0 flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--color-sidebar)] sm:flex">
           <div className="flex h-8 items-center border-b border-[color:var(--color-line-soft)] px-2.5">
-            <span className="text-[8px] font-medium text-white">Command</span>
+            <span className="text-[8px] font-medium text-[color:var(--color-ink)]">Command</span>
           </div>
           <div className="space-y-0.5 px-1.5 py-2">
             {['Command Center', 'Trading Calendar', 'Trade Ledger'].map((item, index) => (
               <div
                 key={item}
                 className={`flex h-6 items-center gap-1.5 rounded px-1.5 text-[7.5px] ${
-                  index === 0 ? 'bg-white/[0.055] text-white' : 'text-[#8b95a7]'
+                  index === 0
+                    ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-ink)]'
+                    : 'text-[color:var(--color-muted)]'
                 }`}
               >
-                <span className={`h-1 w-1 rounded-full ${index === 0 ? 'bg-blue-400' : 'bg-transparent'}`} />
+                <span
+                  className={`h-1 w-1 rounded-full ${
+                    index === 0 ? 'bg-[color:var(--color-blue-400)]' : 'bg-transparent'
+                  }`}
+                />
                 {item}
               </div>
             ))}
           </div>
           <div className="mx-1.5 border-t border-[color:var(--color-line-soft)] pt-2">
-            <p className="px-1.5 text-[7px] uppercase tracking-[0.12em] text-[#626d80]">Analysis</p>
+            <p className="px-1.5 text-[7px] uppercase tracking-[0.12em] text-[color:var(--color-muted-dim)]">
+              Analysis
+            </p>
             {['Performance Lab', 'Review Room'].map((item) => (
-              <div key={item} className="mt-0.5 flex h-6 items-center gap-1.5 px-1.5 text-[7.5px] text-[#8b95a7]">
+              <div
+                key={item}
+                className="mt-0.5 flex h-6 items-center gap-1.5 px-1.5 text-[7.5px] text-[color:var(--color-muted)]"
+              >
                 <span className="h-1 w-1 rounded-full bg-transparent" />
                 {item}
               </div>
@@ -88,12 +101,12 @@ export function TerminalPreview() {
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="flex h-9 items-center justify-between border-b border-[color:var(--color-line-soft)] px-3">
             <div className="flex items-center gap-2">
-              <span className="text-[8px] text-[#8b95a7]">Command</span>
-              <span className="text-[8px] text-[#4b5565]">/</span>
-              <span className="text-[8px] text-white">Command Center</span>
+              <span className="text-[8px] text-[color:var(--color-muted)]">Command</span>
+              <span className="text-[8px] text-[color:var(--color-muted-dim)]">/</span>
+              <span className="text-[8px] text-[color:var(--color-ink)]">Command Center</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="hidden rounded border border-[color:var(--color-line)] px-2 py-1 text-[7px] text-[#8b95a7] sm:block">
+              <span className="hidden rounded border border-[color:var(--color-line)] px-2 py-1 text-[7px] text-[color:var(--color-muted)] sm:block">
                 All accounts
               </span>
               <span className="rounded bg-[color:var(--color-blue-500)] px-2 py-1 text-[7px] font-medium text-white">
@@ -105,8 +118,10 @@ export function TerminalPreview() {
           <div className="p-3">
             <div className="mb-2 flex items-end justify-between">
               <div>
-                <p className="text-[7px] uppercase tracking-[0.12em] text-[#8b95a7]">Net realised P&amp;L</p>
-                <p className="mt-0.5 font-mono text-[19px] font-semibold tracking-tight text-[#72c784]">
+                <p className="text-[7px] uppercase tracking-[0.12em] text-[color:var(--color-muted)]">
+                  Net realised P&amp;L
+                </p>
+                <p className="mt-0.5 font-mono text-[19px] font-semibold tracking-tight text-[color:var(--color-gain)]">
                   +$18,420.50
                 </p>
               </div>
@@ -117,22 +132,31 @@ export function TerminalPreview() {
                   ['Max DD', '-$2,310'],
                 ].map(([label, value]) => (
                   <div key={label} className="hidden sm:block">
-                    <p className="text-[7px] text-[#8b95a7]">{label}</p>
-                    <p className="mt-0.5 font-mono text-[9px] text-white">{value}</p>
+                    <p className="text-[7px] text-[color:var(--color-muted)]">{label}</p>
+                    <p className="mt-0.5 font-mono text-[9px] text-[color:var(--color-ink)]">{value}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="h-[92px] rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-panel)] px-2 pt-2">
+            <div className="h-[92px] rounded border border-[color:var(--color-line)] bg-[color:var(--color-rail)] px-2 pt-2">
               <svg viewBox="0 0 520 90" className="h-full w-full" aria-hidden>
                 {[22, 45, 68].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="520" y2={y} stroke="#242c3a" strokeWidth="1" strokeDasharray="2 4" />
+                  <line
+                    key={y}
+                    x1="0"
+                    y1={y}
+                    x2="520"
+                    y2={y}
+                    stroke="var(--color-chart-grid)"
+                    strokeWidth="1"
+                    strokeDasharray="2 4"
+                  />
                 ))}
                 <path
                   d="M0 76 L22 70 L44 73 L66 61 L88 65 L110 53 L132 58 L154 44 L176 50 L198 37 L220 43 L242 30 L264 36 L286 24 L308 31 L330 19 L352 26 L374 14 L396 21 L418 11 L440 17 L462 8 L484 13 L506 5 L520 9"
                   fill="none"
-                  stroke="#60a5fa"
+                  stroke="var(--color-blue-400)"
                   strokeWidth="1.6"
                   strokeLinejoin="round"
                 />
@@ -143,24 +167,21 @@ export function TerminalPreview() {
               {CALENDAR.map((value, index) => (
                 <div
                   key={index}
-                  className="flex h-4 items-center justify-center rounded-[2px] border border-[color:var(--color-line-soft)] font-mono text-[6px]"
-                  style={{
-                    background:
-                      value > 0
-                        ? `rgba(114,199,132,${0.08 + Math.min(value, 220) / 700})`
-                        : value < 0
-                          ? `rgba(248,113,113,${0.08 + Math.min(-value, 100) / 500})`
-                          : 'rgba(255,255,255,0.018)',
-                    color: value > 0 ? '#a9ddb4' : value < 0 ? '#f3a4a4' : '#626d80',
-                  }}
+                  className={`flex h-4 items-center justify-center rounded-[2px] border border-[color:var(--color-line-soft)] font-mono text-[6px] ${
+                    value > 0
+                      ? 'bg-[color:var(--color-gain)]/15 text-[color:var(--color-gain)]'
+                      : value < 0
+                        ? 'bg-[color:var(--color-loss)]/15 text-[color:var(--color-loss)]'
+                        : 'bg-[color:var(--color-rail)] text-[color:var(--color-muted-dim)]'
+                  }`}
                 >
                   {value === 0 ? '·' : value > 0 ? `+${value}` : value}
                 </div>
               ))}
             </div>
 
-            <div className="mt-2 rounded border border-[color:var(--color-line-soft)] bg-[color:var(--color-panel)]">
-              <div className="grid grid-cols-[1fr_0.7fr_0.7fr_0.7fr] border-b border-[color:var(--color-line-soft)] px-2 py-1 text-[6.5px] uppercase tracking-[0.08em] text-[#8b95a7]">
+            <div className="mt-2 rounded border border-[color:var(--color-line)] bg-[color:var(--color-rail)]">
+              <div className="grid grid-cols-[1fr_0.7fr_0.7fr_0.7fr] border-b border-[color:var(--color-line-soft)] px-2 py-1 text-[6.5px] uppercase tracking-[0.08em] text-[color:var(--color-muted)]">
                 <span>Instrument</span>
                 <span className="text-right">Side</span>
                 <span className="text-right">R</span>
@@ -175,10 +196,14 @@ export function TerminalPreview() {
                   key={row[0]}
                   className="grid grid-cols-[1fr_0.7fr_0.7fr_0.7fr] border-b border-[color:var(--color-line-soft)] px-2 py-1 font-mono text-[7px] last:border-0"
                 >
-                  <span className="text-white">{row[0]}</span>
-                  <span className="text-right text-[#a1a1aa]">{row[1]}</span>
-                  <span className="text-right text-[#a1a1aa]">{row[2]}</span>
-                  <span className={`text-right ${row[3].startsWith('+') ? 'text-[#72c784]' : 'text-[#f87171]'}`}>
+                  <span className="text-[color:var(--color-ink)]">{row[0]}</span>
+                  <span className="text-right text-[color:var(--color-muted)]">{row[1]}</span>
+                  <span className="text-right text-[color:var(--color-muted)]">{row[2]}</span>
+                  <span
+                    className={`text-right ${
+                      row[3].startsWith('+') ? 'text-[color:var(--color-gain)]' : 'text-[color:var(--color-loss)]'
+                    }`}
+                  >
                     {row[3]}
                   </span>
                 </div>

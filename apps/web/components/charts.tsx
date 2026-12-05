@@ -15,31 +15,36 @@ import {
 } from 'recharts';
 import { money } from '@/lib/utils';
 
-const AXIS = { fontSize: 11, fill: '#8b95a7' } as const;
-const GRID = '#242c3a';
+const AXIS = { fontSize: 11, fill: 'var(--color-chart-axis)' } as const;
+const GRID = 'var(--color-chart-grid)';
 const TOOLTIP = {
-  background: '#131722',
-  border: '1px solid #242c3a',
-  borderRadius: 8,
+  background: 'var(--color-panel)',
+  border: '1px solid var(--color-line)',
+  borderRadius: 10,
   fontSize: 12,
+  color: 'var(--color-ink)',
+  backdropFilter: 'blur(16px)',
 } as const;
 
-function compactAxisMoney(value: number | string) {
+function compactAxisMoney(value: number | string, currency = 'USD') {
   const amount = Number(value);
-  if (!Number.isFinite(amount)) return '$0';
-  if (Math.abs(amount) >= 1000) {
-    const thousands = amount / 1000;
-    return `$${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}k`;
-  }
-  return `$${Math.round(amount)}`;
+  if (!Number.isFinite(amount)) return money(0, currency);
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    notation: Math.abs(amount) >= 1000 ? 'compact' : 'standard',
+    maximumFractionDigits: Math.abs(amount) >= 1000 ? 1 : 0,
+  }).format(amount);
 }
 
 export function EquityChart({
   data,
   height = 260,
+  currency = 'USD',
 }: {
   data: { date: string; equity: number }[];
   height?: number;
+  currency?: string;
 }) {
   if (data.length === 0) {
     return (
@@ -59,15 +64,15 @@ export function EquityChart({
             </linearGradient>
           </defs>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="date" tick={AXIS} stroke="#242c3a" minTickGap={40} />
-          <YAxis tick={AXIS} stroke="#242c3a" width={48} tickFormatter={compactAxisMoney} />
+          <XAxis dataKey="date" tick={AXIS} stroke="var(--color-line)" minTickGap={40} />
+          <YAxis tick={AXIS} stroke="var(--color-line)" width={48} tickFormatter={(value) => compactAxisMoney(value, currency)} />
           <Tooltip
             contentStyle={TOOLTIP}
-            labelStyle={{ color: '#a1a1aa' }}
-            formatter={(value: unknown) => [money(Number(value), 'USD', true), 'Equity']}
+            labelStyle={{ color: 'var(--color-muted)' }}
+            formatter={(value: unknown) => [money(Number(value), currency, true), 'Equity']}
           />
-          <ReferenceLine y={0} stroke="#2e394b" strokeDasharray="3 4" />
-          <Area type="monotone" dataKey="equity" stroke="#60a5fa" strokeWidth={2} fill="url(#equityFill)" />
+          <ReferenceLine y={0} stroke="var(--color-line-strong)" strokeDasharray="3 4" />
+          <Area type="monotone" dataKey="equity" stroke="var(--color-blue-400)" strokeWidth={2} fill="url(#equityFill)" />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -77,9 +82,11 @@ export function EquityChart({
 export function DrawdownChart({
   data,
   height = 180,
+  currency = 'USD',
 }: {
   data: { date: string; drawdown: number }[];
   height?: number;
+  currency?: string;
 }) {
   if (data.length === 0) {
     return (
@@ -99,14 +106,14 @@ export function DrawdownChart({
             </linearGradient>
           </defs>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="date" tick={AXIS} stroke="#242c3a" minTickGap={40} />
-          <YAxis tick={AXIS} stroke="#242c3a" width={48} tickFormatter={compactAxisMoney} />
+          <XAxis dataKey="date" tick={AXIS} stroke="var(--color-line)" minTickGap={40} />
+          <YAxis tick={AXIS} stroke="var(--color-line)" width={48} tickFormatter={(value) => compactAxisMoney(value, currency)} />
           <Tooltip
             contentStyle={TOOLTIP}
-            labelStyle={{ color: '#a1a1aa' }}
-            formatter={(value: unknown) => [money(Number(value), 'USD'), 'Drawdown']}
+            labelStyle={{ color: 'var(--color-muted)' }}
+            formatter={(value: unknown) => [money(Number(value), currency), 'Drawdown']}
           />
-          <Area type="monotone" dataKey="drawdown" stroke="#f87171" strokeWidth={1.6} fill="url(#ddFill)" />
+          <Area type="monotone" dataKey="drawdown" stroke="var(--color-loss)" strokeWidth={1.6} fill="url(#ddFill)" />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -166,7 +173,7 @@ export function MetricRing({
   const radius = 46;
   const circumference = 2 * Math.PI * radius;
   const dash = circumference * safeValue;
-  const color = value == null ? '#4b5565' : safeValue >= 0.5 ? '#72c784' : '#60a5fa';
+  const color = value == null ? 'var(--color-muted-dim)' : safeValue >= 0.5 ? 'var(--color-gain)' : 'var(--color-blue-400)';
 
   return (
     <div
@@ -176,7 +183,7 @@ export function MetricRing({
       aria-label={value == null ? `${label}: no data` : `${label}: ${Math.round(safeValue * 100)} percent`}
     >
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="#242c3a" strokeWidth="7" />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--color-line)" strokeWidth="7" />
         <circle
           cx="60"
           cy="60"
@@ -189,7 +196,7 @@ export function MetricRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-mono text-[25px] font-semibold tracking-tight text-white">
+        <span className="font-mono text-[25px] font-semibold tracking-tight text-[color:var(--color-ink)]">
           {value == null ? '—' : `${Math.round(safeValue * 100)}%`}
         </span>
         <span className="mt-0.5 text-[10.5px] uppercase tracking-[0.09em] text-[color:var(--color-muted-dim)]">
