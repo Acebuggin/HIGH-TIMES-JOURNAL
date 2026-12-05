@@ -64,6 +64,7 @@ interface TradingAccountItem {
   startingBalance: number;
   profitTarget: number;
   maxDrawdown: number;
+  dailyLossLimit: number;
   autoSyncProvider: 'none' | 'tradovate' | 'rithmic';
 }
 
@@ -157,6 +158,7 @@ const INITIAL_ACCOUNTS: TradingAccountItem[] = [
     startingBalance: SYNTHETIC_PROP_ACCOUNT.startingBalance,
     profitTarget: SYNTHETIC_PROP_ACCOUNT.profitTarget,
     maxDrawdown: SYNTHETIC_PROP_ACCOUNT.maxDrawdown,
+    dailyLossLimit: SYNTHETIC_PROP_ACCOUNT.dailyLossLimit,
     autoSyncProvider: 'rithmic',
   },
   {
@@ -168,6 +170,7 @@ const INITIAL_ACCOUNTS: TradingAccountItem[] = [
     startingBalance: 15000,
     profitTarget: 5000,
     maxDrawdown: 1500,
+    dailyLossLimit: 600,
     autoSyncProvider: 'tradovate',
   },
 ];
@@ -311,6 +314,7 @@ export function SpatialJournalOverview({
   const [newAccBalance, setNewAccBalance] = React.useState('50000');
   const [newAccTarget, setNewAccTarget] = React.useState('3000');
   const [newAccDd, setNewAccDd] = React.useState('2500');
+  const [newAccDll, setNewAccDll] = React.useState('1000');
 
   const [brokerConnections, setBrokerConnections] = React.useState<{
     rithmic: BrokerConnectionState;
@@ -577,6 +581,7 @@ export function SpatialJournalOverview({
       startingBalance: startBal,
       profitTarget: Number(newAccTarget) || 3000,
       maxDrawdown: Number(newAccDd) || 2500,
+      dailyLossLimit: Number(newAccDll) || 1000,
       autoSyncProvider: 'none',
     };
     setAccounts((prev) => [...prev, created]);
@@ -1644,6 +1649,20 @@ export function SpatialJournalOverview({
                               style={{ width: `${progress}%`, backgroundColor: accentColor }}
                             />
                           </div>
+                          <div className="mt-2.5 flex items-center justify-between border-t border-current/10 pt-2 text-[11px] opacity-75">
+                            <span>
+                              DLL:{' '}
+                              <strong className="font-mono font-semibold tabular-nums">
+                                {formatCurrency(acc.dailyLossLimit)}
+                              </strong>
+                            </span>
+                            <span>
+                              Max DD:{' '}
+                              <strong className="font-mono font-semibold tabular-nums">
+                                {formatCurrency(acc.maxDrawdown)}
+                              </strong>
+                            </span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -2196,6 +2215,24 @@ export function SpatialJournalOverview({
                     type="number"
                     value={newAccTarget}
                     onChange={(e) => setNewAccTarget(e.target.value)}
+                    className="w-full rounded-xl border border-current/15 bg-current/[0.04] px-3 py-2 font-mono text-[12px]"
+                  />
+                </label>
+                <label className="text-[11px]">
+                  <span className="mb-1 block font-medium opacity-70">Daily Loss Limit (DLL $)</span>
+                  <input
+                    type="number"
+                    value={newAccDll}
+                    onChange={(e) => setNewAccDll(e.target.value)}
+                    className="w-full rounded-xl border border-current/15 bg-current/[0.04] px-3 py-2 font-mono text-[12px]"
+                  />
+                </label>
+                <label className="text-[11px]">
+                  <span className="mb-1 block font-medium opacity-70">Max Drawdown ($)</span>
+                  <input
+                    type="number"
+                    value={newAccDd}
+                    onChange={(e) => setNewAccDd(e.target.value)}
                     className="w-full rounded-xl border border-current/15 bg-current/[0.04] px-3 py-2 font-mono text-[12px]"
                   />
                 </label>
