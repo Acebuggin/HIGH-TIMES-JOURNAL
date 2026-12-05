@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import * as React from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -30,6 +30,7 @@ import './spatial-materials.css';
 import { SpatialArtwork, type SpatialConcept } from './spatial-artwork';
 import { SpatialWindowFrame, type SpatialWindowRect } from './spatial-window-frame';
 import { SpatialComponentLab } from './spatial-component-lab';
+import { SpatialJournalOverview } from './spatial-journal-overview';
 import {
   SpatialCustomizeMenu,
   DEFAULT_PERSONALIZATION,
@@ -211,7 +212,7 @@ export function layoutForConcept(
     };
   }
 
-  // Default: silver-spatial — Foundable reference proportions (dominant calendar, smaller staggered cards, >=30% negative space)
+  // Default: silver-spatial â€” Foundable reference proportions (dominant calendar, smaller staggered cards, >=30% negative space)
   const calW = clamp(snap16(compW * 0.56), 544, 656);
   const secW = clamp(snap16(compW * 0.31), 312, 352);
   const recW = clamp(snap16(secW - 16), 296, 320);
@@ -661,747 +662,73 @@ export function SpatialLabClient() {
         backdropTint={personalization.backdropTint}
       />
 
-      {/* Compact 44px OS Top Bar */}
-      <header
-        style={{ height: 'auto' }}
-        className="sl-topbar sticky top-0 z-50 flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-1.5 md:h-11 md:flex-nowrap md:px-4 md:py-0"
-      >
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-current opacity-85"
+      {viewMode === 'workspace' ? (
+        <SpatialJournalOverview
+          accentColor={personalization.accentColor}
+          labSwitcher={
+            <SpatialSegmentedControl
+              ariaLabel="Lab view mode"
+              value={viewMode}
+              onValueChange={(v) => setViewMode(v as 'workspace' | 'lab')}
+              options={[
+                { value: 'workspace', label: 'Workspace' },
+                { value: 'lab', label: 'Lab' },
+              ]}
             />
-            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase sm:hidden">
-              HTT
-            </span>
-            <span className="hidden truncate text-[11.5px] font-semibold tracking-[0.08em] uppercase sm:inline">
-              HIGH TIMES TRADINGS
-            </span>
-          </div>
-
-          <SpatialSegmentedControl
-            ariaLabel="Lab view mode"
-            value={viewMode}
-            onValueChange={(v) => setViewMode(v as 'workspace' | 'lab')}
-            options={[
-              { value: 'workspace', label: 'Workspace' },
-              { value: 'lab', label: 'Lab' },
-            ]}
-          />
-
-          {viewMode === 'workspace' ? (
-            <>
-              <nav
-                aria-label="Open windows"
-                className="hidden shrink-0 items-center gap-0.5 rounded-full border border-current/10 bg-current/[0.04] px-1.5 py-0.5 lg:flex"
-              >
-                {WINDOW_METAS.map((win) => {
-                  const isOpen = openWindows[win.id];
-                  const isFocused = isOpen && focusedId === win.id;
-                  return (
-                    <button
-                      key={win.id}
-                      type="button"
-                      onClick={() => focusWindow(win.id)}
-                      className={cn(
-                        'flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap transition',
-                        isFocused
-                          ? 'bg-current/12 opacity-100'
-                          : isOpen
-                            ? 'opacity-80 hover:bg-current/[0.06] hover:opacity-100'
-                            : 'opacity-45 hover:bg-current/[0.06] hover:opacity-80',
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          isFocused
-                            ? 'bg-emerald-500'
-                            : isOpen
-                              ? 'bg-current opacity-60'
-                              : 'border border-current bg-transparent opacity-50',
-                        )}
-                      />
-                      <span className="whitespace-nowrap">{win.shortTitle}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </>
-          ) : null}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <SpatialCustomizeMenu
-            value={personalization}
-            onChange={handlePersonalizationChange}
-            onResetAll={handleResetAllPersonalization}
-            showEditLayout={viewMode === 'workspace' && !isCompact}
-            isEditingLayout={isEditingLayout}
-            onToggleEditLayout={() => setIsEditingLayout((prev) => !prev)}
-          />
-
-          {viewMode === 'workspace' ? (
-            <>
-              {!isCompact ? (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingLayout((prev) => !prev)}
-                  aria-pressed={isEditingLayout}
-                  className={cn(
-                    'flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition',
-                    isEditingLayout
-                      ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'border-current/12 bg-current/[0.04] hover:bg-current/10',
-                  )}
-                >
-                  {isEditingLayout ? (
-                    <>
-                      <Check className="h-3 w-3" />
-                      <span>Done</span>
-                    </>
-                  ) : (
-                    <>
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit Layout</span>
-                    </>
-                  )}
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={handleReset}
-                className="flex h-7 items-center gap-1 rounded-full border border-current/12 bg-current/[0.04] px-2.5 text-[11px] font-medium transition hover:bg-current/10"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Reset</span>
-              </button>
-            </>
-          ) : null}
-        </div>
-      </header>
-
-      {viewMode === 'lab' ? (
-        <main className="flex-1 overflow-y-auto">
-          <SpatialComponentLab dark={dark} onToggleDark={setDark} />
-        </main>
+          }
+          customizerTrigger={
+            <SpatialCustomizeMenu
+              value={personalization}
+              onChange={handlePersonalizationChange}
+              onResetAll={handleResetAllPersonalization}
+            />
+          }
+        />
       ) : (
-        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_304px]">
-        {/* Spatial Window Stage */}
-        <main
-          ref={stageRef}
-          className={cn(
-            'relative min-h-[680px] lg:min-h-0',
-            isCompact ? 'flex flex-col gap-3 p-4 pb-24' : 'overflow-hidden',
-          )}
-        >
-          {/* Floating Windows */}
-          <AnimatePresence>
-            {openWindows.calendar ? (
-              <SpatialWindowFrame
-                key="calendar"
-                id="calendar"
-                title="Trading Calendar"
-                badge={monthLabel}
-                tier="primary"
-                active={focusedId === 'calendar'}
-                rect={rects.calendar}
-                compact={isCompact}
-                editable={isEditingLayout}
-                onFocus={focusWindow}
-                onDragEnd={handleDragEnd}
-                onResizeEnd={handleResizeEnd}
-                onMinimize={minimizeWindow}
-              >
-                <div className="flex h-full flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-[13px] font-semibold tracking-tight">
-                      {monthLabel}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCalendarMonth('2026-12');
-                          handleSelectDate('2026-12-05');
-                        }}
-                        className="rounded-md border border-current/12 px-2 py-0.5 text-[10.5px] font-medium transition hover:bg-current/10"
-                      >
-                        Today
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Previous month"
-                        onClick={() => setCalendarMonth('2026-11')}
-                        disabled={calendarMonth === '2026-11'}
-                        className="flex h-6 w-6 items-center justify-center rounded-md border border-current/12 transition hover:bg-current/10 disabled:opacity-35"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next month"
-                        onClick={() => setCalendarMonth('2026-12')}
-                        disabled={calendarMonth === '2026-12'}
-                        className="flex h-6 w-6 items-center justify-center rounded-md border border-current/12 transition hover:bg-current/10 disabled:opacity-35"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Split-pane Calendar Grid + Selected Day Trades (Foundable layout) */}
-                  <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
-                    {/* 7-column calendar grid */}
-                    <div className="grid min-w-0 flex-1 grid-cols-7 gap-1 text-center">
-                      {WEEKDAYS.map((wd) => (
-                        <div
-                          key={wd}
-                          className="pb-0.5 text-[10px] font-medium tracking-wide uppercase opacity-50"
-                        >
-                          {wd}
-                        </div>
-                      ))}
-                      {monthCells.map((day, idx) => {
-                        if (day === null) {
-                          return <div key={`empty-${idx}`} className="h-[54px]" />;
-                        }
-                        const dayStr = String(day).padStart(2, '0');
-                        const dateStr = `${calendarMonth}-${dayStr}`;
-                        const summary = calendarByDate.get(dateStr);
-                        const isSelected = selectedDate === dateStr;
-                        const isWin = summary && summary.netPnl > 0;
-                        const isLoss = summary && summary.netPnl < 0;
-                        const breakevens = summary
-                          ? Math.max(0, summary.tradeCount - summary.wins - summary.losses)
-                          : 0;
-
-                        return (
-                          <button
-                            key={dateStr}
-                            type="button"
-                            onClick={() => handleSelectDate(dateStr)}
-                            className={cn(
-                              'group flex h-[54px] flex-col items-stretch justify-between rounded-lg border p-1 text-left transition',
-                              isSelected
-                                ? 'border-rose-500/45 bg-rose-500/[0.08] shadow-xs'
-                                : summary
-                                  ? 'border-current/10 bg-current/[0.03] hover:border-current/20 hover:bg-current/[0.07]'
-                                  : 'border-transparent hover:bg-current/[0.05]',
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-0.5">
-                              <span
-                                className={cn(
-                                  'flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[9.5px] tabular-nums transition',
-                                  isSelected
-                                    ? 'bg-rose-500 font-semibold text-white'
-                                    : 'font-medium opacity-80 group-hover:bg-current/10',
-                                )}
-                              >
-                                {day}
-                              </span>
-                              {summary ? (
-                                <span className="font-mono text-[8.5px] tabular-nums opacity-65">
-                                  {summary.tradeCount}T
-                                </span>
-                              ) : null}
-                            </div>
-                            <div
-                              className={cn(
-                                'truncate text-center font-mono text-[9.5px] font-semibold leading-none tabular-nums',
-                                isWin
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : isLoss
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'opacity-25',
-                              )}
-                            >
-                              {summary ? formatCompactPnl(summary.netPnl) : '—'}
-                            </div>
-                            {summary ? (
-                              <div className="flex items-center justify-center gap-1 font-mono text-[8px] leading-none tabular-nums opacity-75">
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  {summary.wins}W
-                                </span>
-                                <span className="text-rose-600 dark:text-rose-400">
-                                  {summary.losses}L
-                                </span>
-                                <span className="opacity-70">{breakevens}B</span>
-                              </div>
-                            ) : (
-                              <div className="h-[8px]" aria-hidden="true" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Selected Day Split-Pane Trades */}
-                    <div className="flex shrink-0 flex-col border-t border-current/10 pt-2 sm:w-[176px] sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
-                      <div className="mb-2 flex items-center justify-between text-[11px]">
-                        <span className="font-medium opacity-75">
-                          {selectedDate.slice(5)} · {dayTrades.length}{' '}
-                          {dayTrades.length === 1 ? 'trade' : 'trades'}
-                        </span>
-                        {selectedDaySummary ? (
-                          <span
-                            className={cn(
-                              'font-mono font-semibold tabular-nums',
-                              selectedDaySummary.netPnl >= 0
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400',
-                            )}
-                          >
-                            {formatCurrency(selectedDaySummary.netPnl, true)}
-                          </span>
-                        ) : (
-                          <span className="text-[10.5px] opacity-50">Idle</span>
-                        )}
-                      </div>
-
-                      {dayTrades.length > 0 ? (
-                        <div className="flex flex-col gap-1.5">
-                          {dayTrades.map((trade) => {
-                            const isCurrent = trade.id === selectedTradeId;
-                            return (
-                              <button
-                                key={trade.id}
-                                type="button"
-                                onClick={() => handleSelectTrade(trade, true)}
-                                className={cn(
-                                  'flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[11px] transition',
-                                  isCurrent
-                                    ? 'border-current/25 bg-current/10'
-                                    : 'border-current/8 bg-current/[0.03] hover:bg-current/[0.07]',
-                                )}
-                              >
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="font-mono font-semibold">{trade.symbol}</span>
-                                  <span
-                                    className={cn(
-                                      'font-mono font-semibold tabular-nums',
-                                      trade.netPnl >= 0
-                                        ? 'text-emerald-600 dark:text-emerald-400'
-                                        : 'text-rose-600 dark:text-rose-400',
-                                    )}
-                                  >
-                                    {formatCurrency(trade.netPnl, true)}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[10px] opacity-65">
-                                  <span>{trade.direction}</span>
-                                  <span>·</span>
-                                  <span className="truncate">{trade.setup}</span>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-dashed border-current/12 px-2.5 py-2 text-[11px] opacity-55">
-                          Select a marked trading day to inspect executions.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </SpatialWindowFrame>
-            ) : null}
-
-            {openWindows.receipt ? (
-              <SpatialWindowFrame
-                key="receipt"
-                id="receipt"
-                title="Daily Receipt"
-                badge="Dec 5"
-                tier="secondary"
-                active={focusedId === 'receipt'}
-                rect={rects.receipt}
-                compact={isCompact}
-                editable={isEditingLayout}
-                onFocus={focusWindow}
-                onDragEnd={handleDragEnd}
-                onResizeEnd={handleResizeEnd}
-                onMinimize={minimizeWindow}
-              >
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-baseline justify-between">
-                    <div>
-                      <div className="text-[10.5px] tracking-wide uppercase opacity-60">
-                        Realised P&amp;L
-                      </div>
-                      <div className="font-mono text-xl font-semibold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
-                        {formatCurrency(SYNTHETIC_RECEIPT.pnl, true)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-mono text-[11.5px] font-semibold tabular-nums">
-                        {SYNTHETIC_RECEIPT.wins}W / {SYNTHETIC_RECEIPT.losses}L
-                      </div>
-                      <div className="text-[10.5px] opacity-70">
-                        {SYNTHETIC_RECEIPT.rulesFollowed}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-start gap-1.5 border-t border-current/10 pt-2">
-                    {SYNTHETIC_RECEIPT.steps.map((step) => (
-                      <SpatialCheckbox
-                        key={step}
-                        checked={receiptChecks[step] ?? true}
-                        onCheckedChange={(next) =>
-                          setReceiptChecks((prev) => ({ ...prev, [step]: next }))
-                        }
-                        label={step}
-                        className="w-full text-[11px]"
-                      />
-                    ))}
-                  </div>
-                </div>
-              </SpatialWindowFrame>
-            ) : null}
-
-            {openWindows.performance ? (
-              <SpatialWindowFrame
-                key="performance"
-                id="performance"
-                title="Performance Lab"
-                badge="Account Balance"
-                tier="secondary"
-                active={focusedId === 'performance'}
-                rect={rects.performance}
-                compact={isCompact}
-                editable={isEditingLayout}
-                onFocus={focusWindow}
-                onDragEnd={handleDragEnd}
-                onResizeEnd={handleResizeEnd}
-                onMinimize={minimizeWindow}
-              >
-                <AccountBalance
-                  series={balanceSeries}
-                  onRefresh={handleBalanceRefresh}
-                  accountLabel="Apex 50K Evaluation"
-                  range={balanceRange}
-                  onRangeChange={setBalanceRange}
-                  compact
-                  className="border-0 bg-transparent p-0 shadow-none"
+        <>
+          {/* Compact 44px OS Top Bar for Lab View */}
+          <header
+            style={{ height: 'auto' }}
+            className="sl-topbar sticky top-0 z-50 flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-1.5 md:h-11 md:flex-nowrap md:px-4 md:py-0"
+          >
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-current opacity-85"
                 />
-              </SpatialWindowFrame>
-            ) : null}
-
-            {openWindows.prop ? (
-              <SpatialWindowFrame
-                key="prop"
-                id="prop"
-                title="Prop Account"
-                badge={SYNTHETIC_PROP_ACCOUNT.status}
-                tier="secondary"
-                active={focusedId === 'prop'}
-                rect={rects.prop}
-                compact={isCompact}
-                editable={isEditingLayout}
-                onFocus={focusWindow}
-                onDragEnd={handleDragEnd}
-                onResizeEnd={handleResizeEnd}
-                onMinimize={minimizeWindow}
-              >
-                <div className="flex h-full flex-col justify-between gap-2.5">
-                  <div className="flex items-baseline justify-between">
-                    <div>
-                      <div className="text-[11px] font-medium opacity-70">
-                        {SYNTHETIC_PROP_ACCOUNT.label}
-                      </div>
-                      <div className="font-mono text-lg font-semibold tracking-tight tabular-nums">
-                        {formatCurrency(SYNTHETIC_PROP_ACCOUNT.balance)}
-                      </div>
-                    </div>
-                    <span className="rounded-full border border-current/12 px-2 py-0.5 font-mono text-[10.5px] tabular-nums">
-                      {SYNTHETIC_PROP_ACCOUNT.consistencyPct}% consistency
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-[11px]">
-                      <span className="opacity-70">Profit Target</span>
-                      <span className="font-mono font-medium tabular-nums">
-                        $2,840 / $3,000 ({profitProgressPct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-current/10">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${profitProgressPct}%`,
-                          backgroundColor: personalization.accentColor,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-current/10 pt-2 text-[11px]">
-                    <div>
-                      <div className="text-[10px] opacity-60">Trailing DD Headroom</div>
-                      <div className="font-mono font-semibold tabular-nums">
-                        {formatCurrency(drawdownRemaining)} left
-                      </div>
-                    </div>
-                    <ElasticLoader active={propSyncing} size="sm" label={propSyncing ? 'Syncing' : 'Synced'} />
-                    <div className="text-right">
-                      <div className="text-[10px] opacity-60">Daily Loss Limit</div>
-                      <div className="font-mono font-semibold tabular-nums">
-                        {formatCurrency(SYNTHETIC_PROP_ACCOUNT.dailyLossLimit)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </SpatialWindowFrame>
-            ) : null}
-
-            {openWindows.trade ? (
-              <SpatialWindowFrame
-                key="trade"
-                id="trade"
-                title="Selected Trade"
-                badge={selectedTrade.symbol}
-                tier="secondary"
-                active={focusedId === 'trade'}
-                rect={rects.trade}
-                compact={isCompact}
-                editable={isEditingLayout}
-                onFocus={focusWindow}
-                onDragEnd={handleDragEnd}
-                onResizeEnd={handleResizeEnd}
-                onMinimize={minimizeWindow}
-              >
-                <div className="flex h-full flex-col justify-between gap-3">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-base font-semibold">
-                          {selectedTrade.symbol}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 rounded-full border border-current/15 px-2 py-0.5 text-[10.5px] font-medium">
-                          {selectedTrade.direction === 'Long' ? (
-                            <ArrowUpRight className="h-3 w-3 text-emerald-500" />
-                          ) : (
-                            <ArrowDownRight className="h-3 w-3 text-rose-500" />
-                          )}
-                          {selectedTrade.direction} · {selectedTrade.qty}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10.5px] opacity-65">
-                        {selectedTrade.date} at {selectedTrade.time} · {selectedTrade.assetClass}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div
-                        className={cn(
-                          'font-mono text-base font-semibold tabular-nums',
-                          selectedTrade.netPnl >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400',
-                        )}
-                      >
-                        {formatCurrency(selectedTrade.netPnl, true)}
-                      </div>
-                      <div className="font-mono text-[10.5px] opacity-70 tabular-nums">
-                        {selectedTrade.rMultiple >= 0 ? '+' : ''}
-                        {selectedTrade.rMultiple.toFixed(2)}R
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 rounded-lg border border-current/10 bg-current/[0.03] p-2.5 text-[11px]">
-                    <div>
-                      <div className="text-[10px] opacity-60">Entry</div>
-                      <div className="font-mono font-medium tabular-nums">
-                        {formatPrice(selectedTrade.entryPrice)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] opacity-60">Exit</div>
-                      <div className="font-mono font-medium tabular-nums">
-                        {formatPrice(selectedTrade.exitPrice)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] opacity-60">Fees</div>
-                      <div className="font-mono font-medium tabular-nums">
-                        {formatCurrency(selectedTrade.fees)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 text-[11.5px]">
-                    <div className="flex items-center justify-between">
-                      <span className="opacity-60">Setup</span>
-                      <span className="font-medium">{selectedTrade.setup}</span>
-                    </div>
-                    <p className="rounded-lg border border-current/10 bg-current/[0.03] p-2 text-[11px] leading-relaxed opacity-85">
-                      {selectedTrade.note}
-                    </p>
-                  </div>
-                </div>
-              </SpatialWindowFrame>
-            ) : null}
-          </AnimatePresence>
-
-          {/* Centered Floating Magic UI Spatial Dock */}
-          <div className="pointer-events-none fixed right-0 bottom-3.5 left-0 z-40 flex justify-center lg:right-[304px]">
-            <SpatialDock ariaLabel="Application dock" className="pointer-events-auto">
-              {WINDOW_METAS.map((win) => {
-                const isOpen = openWindows[win.id];
-                const isFocused = isOpen && focusedId === win.id;
-                return (
-                  <SpatialDockItem
-                    key={win.id}
-                    label={win.title}
-                    icon={dockIcons[win.id]}
-                    open={isOpen}
-                    active={isFocused}
-                    onClick={() => toggleFromDock(win.id)}
-                  />
-                );
-              })}
-            </SpatialDock>
-          </div>
-        </main>
-
-        {/* Persistent Right Contextual Trading Inspector */}
-        <aside className="sl-inspector z-30 flex flex-col gap-4 p-4 pb-24 lg:pb-4">
-          <div className="flex items-center justify-between border-b border-current/10 pb-2.5">
-            <div>
-              <div className="text-[10px] font-semibold tracking-[0.08em] uppercase opacity-55">
-                Contextual Inspector
+                <span className="text-[11px] font-semibold tracking-[0.08em] uppercase sm:hidden">
+                  HTT
+                </span>
+                <span className="hidden truncate text-[11.5px] font-semibold tracking-[0.08em] uppercase sm:inline">
+                  HIGH TIMES TRADINGS
+                </span>
               </div>
-              <div className="mt-0.5 font-mono text-[12.5px] font-semibold">
-                {selectedDate}
-              </div>
-            </div>
-            <span className="rounded-full border border-current/12 px-2 py-0.5 font-mono text-[10px] opacity-70">
-              {selectedDaySummary ? `${selectedDaySummary.tradeCount} exec` : 'Idle'}
-            </span>
-          </div>
 
-          {/* Quick Day Switcher */}
-          <div>
-            <div className="mb-1.5 text-[10.5px] font-medium opacity-65">
-              Recent Trading Days
+              <SpatialSegmentedControl
+                ariaLabel="Lab view mode"
+                value={viewMode}
+                onValueChange={(v) => setViewMode(v as 'workspace' | 'lab')}
+                options={[
+                  { value: 'workspace', label: 'Workspace' },
+                  { value: 'lab', label: 'Lab' },
+                ]}
+              />
             </div>
-            <div className="flex flex-wrap gap-1">
-              {SYNTHETIC_CALENDAR_DAYS.slice(-6).map((d) => {
-                const active = d.date === selectedDate;
-                return (
-                  <button
-                    key={d.date}
-                    type="button"
-                    onClick={() => {
-                      setCalendarMonth(d.date.startsWith('2026-11') ? '2026-11' : '2026-12');
-                      handleSelectDate(d.date);
-                    }}
-                    className={cn(
-                      'rounded-md border px-2 py-1 font-mono text-[10.5px] transition',
-                      active
-                        ? 'border-current/30 bg-current/12 font-semibold'
-                        : 'border-current/10 opacity-70 hover:bg-current/[0.06] hover:opacity-100',
-                    )}
-                  >
-                    {d.date.slice(5)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
-          {/* Quick Trade Switcher */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-medium opacity-65">
-              <span>Selected Trade</span>
-              <button
-                type="button"
-                onClick={() => focusWindow('trade')}
-                className="underline decoration-current/30 underline-offset-2 hover:opacity-100"
-              >
-                Open window
-              </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <SpatialCustomizeMenu
+                value={personalization}
+                onChange={handlePersonalizationChange}
+                onResetAll={handleResetAllPersonalization}
+              />
             </div>
-            <div className="flex flex-col gap-1">
-              {SYNTHETIC_TRADES.slice(-4).map((t) => {
-                const active = t.id === selectedTradeId;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => handleSelectTrade(t, false)}
-                    className={cn(
-                      'flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition',
-                      active
-                        ? 'border-current/25 bg-current/10'
-                        : 'border-current/8 bg-current/[0.02] hover:bg-current/[0.06]',
-                    )}
-                  >
-                    <span className="font-mono font-medium">
-                      {t.symbol} · {t.date.slice(5)}
-                    </span>
-                    <span
-                      className={cn(
-                        'font-mono font-semibold tabular-nums',
-                        t.netPnl >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400',
-                      )}
-                    >
-                      {formatCurrency(t.netPnl, true)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          </header>
 
-          {/* Selected Trade Snapshot */}
-          <div className="rounded-xl border border-current/10 bg-current/[0.03] p-3 text-[11.5px]">
-            <div className="flex items-center justify-between">
-              <span className="font-mono font-semibold">
-                {selectedTrade.symbol} ({selectedTrade.direction})
-              </span>
-              <span className="font-mono text-[10.5px] opacity-70">
-                {selectedTrade.rMultiple >= 0 ? '+' : ''}
-                {selectedTrade.rMultiple.toFixed(2)}R
-              </span>
-            </div>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5 font-mono text-[10.5px] opacity-80">
-              <div>In: {formatPrice(selectedTrade.entryPrice)}</div>
-              <div className="text-right">Out: {formatPrice(selectedTrade.exitPrice)}</div>
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed opacity-75">
-              {selectedTrade.note}
-            </p>
-          </div>
-
-          {/* Interactive Session-Note Scratchpad */}
-          <div className="mt-auto flex flex-col gap-1.5">
-            <label
-              htmlFor="sl-session-note"
-              className="text-[10.5px] font-medium opacity-65"
-            >
-              Session Scratchpad
-            </label>
-            <textarea
-              id="sl-session-note"
-              rows={4}
-              value={sessionNote}
-              onChange={(e) => setSessionNote(e.target.value)}
-              className="w-full resize-none rounded-xl border border-current/12 bg-current/[0.04] p-2.5 text-[11.5px] leading-relaxed outline-none transition focus:border-current/30"
-              placeholder="Jot execution observations..."
-            />
-          </div>
-        </aside>
-        </div>
+          <main className="flex-1 overflow-y-auto">
+            <SpatialComponentLab dark={dark} onToggleDark={setDark} />
+          </main>
+        </>
       )}
     </div>
   );
