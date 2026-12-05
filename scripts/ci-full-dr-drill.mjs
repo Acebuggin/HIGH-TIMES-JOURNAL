@@ -90,7 +90,7 @@ function buildDbUrl(baseUrl, dbName) {
 }
 
 function dumpDatabase(urlStr, outPath) {
-  if (hasPg16Tool('pg_dump')) {
+  if (process.env.CI !== 'true' && hasPg16Tool('pg_dump')) {
     execFileSync('pg_dump', [urlStr, '--no-owner', '--no-acl', '-Fc', '-f', outPath], {
       stdio: 'inherit',
     });
@@ -131,7 +131,7 @@ function dumpDatabase(urlStr, outPath) {
 }
 
 function restoreDatabase(adminUrlStr, targetDb, inPath) {
-  if (hasPg16Tool('pg_restore')) {
+  if (process.env.CI !== 'true' && hasPg16Tool('pg_restore')) {
     const targetUrl = buildDbUrl(adminUrlStr, targetDb);
     execFileSync(
       'pg_restore',
