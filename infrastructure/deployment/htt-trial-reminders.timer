@@ -1,0 +1,16 @@
+# systemd timer for hourly trial-reminder notifications.
+# Install:
+#   cp infrastructure/deployment/htt-trial-reminders.service infrastructure/deployment/htt-trial-reminders.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now htt-trial-reminders.timer
+
+[Unit]
+Description=Hourly trial reminder trigger for HIGH TIMES TRADINGS
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5m
+Persistent=true
+Unit=htt-trial-reminders.service
+
+[Install]
+WantedBy=timers.target

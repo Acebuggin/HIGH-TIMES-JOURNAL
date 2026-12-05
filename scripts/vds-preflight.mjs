@@ -289,6 +289,9 @@ if (existsSync(path.join(root, '.env.example'))) {
   const template = read('.env.example');
   const requiredTemplateKeys = [
     'POSTGRES_PASSWORD',
+    'POSTGRES_APP_PASSWORD',
+    'POSTGRES_SYSTEM_PASSWORD',
+    'DATABASE_SYSTEM_URL',
     'AUTH_SECRET',
     'FILE_SIGNING_SECRET',
     'APP_ORIGIN',
@@ -318,6 +321,62 @@ function parseEnvFile(contents) {
     values.set(match[1], value);
   }
   return values;
+}
+
+function validatePostgresRoleSeparation(values, { requireRolePasswords = false } = {}) {
+  const pgOwnerPass = values.get('POSTGRES_PASSWORD') ?? '';
+  const pgAppPass = values.get('POSTGRES_APP_PASSWORD') ?? '';
+  const pgSystemPass = values.get('POSTGRES_SYSTEM_PASSWORD') ?? '';
+  const databaseUrl = values.get('DATABASE_URL') ?? '';
+  const databaseAdminUrl = values.get('DATABASE_ADMIN_URL') ?? '';
+
+  const postgresConfigured = Boolean(
+    pgOwnerPass || pgAppPass || pgSystemPass || /^postgres(ql)?:\/\//i.test(databaseUrl)
+  );
+  if (!postgresConfigured) return;
+
+  if (requireRolePasswords) {
+    for (const key of ['POSTGRES_APP_PASSWORD', 'POSTGRES_SYSTEM_PASSWORD']) {
+      if (!values.get(key)) fail('Env file', `${key} is missing or empty`);
+      else pass('Env file', `${key} is set`);
+    }
+  }
+
+  if (pgOwnerPass && pgAppPass) {
+    if (pgAppPass === pgOwnerPass) {
+      fail('Env role separation', 'POSTGRES_APP_PASSWORD must differ from POSTGRES_PASSWORD (schema owner)');
+    } else {
+      pass('Env role separation', 'POSTGRES_APP_PASSWORD differs from POSTGRES_PASSWORD');
+    }
+  }
+
+  if (pgOwnerPass && pgSystemPass) {
+    if (pgSystemPass === pgOwnerPass) {
+      fail('Env role separation', 'POSTGRES_SYSTEM_PASSWORD must differ from POSTGRES_PASSWORD (schema owner)');
+    } else {
+      pass('Env role separation', 'POSTGRES_SYSTEM_PASSWORD differs from POSTGRES_PASSWORD');
+    }
+  }
+
+  if (pgAppPass && pgSystemPass && pgAppPass === pgSystemPass) {
+    fail('Env role separation', 'POSTGRES_APP_PASSWORD and POSTGRES_SYSTEM_PASSWORD must differ');
+  }
+
+  if (databaseAdminUrl) {
+    if ((pgOwnerPass && databaseAdminUrl.includes(pgOwnerPass)) || /^postgres(ql)?:\/\/htt:/i.test(databaseAdminUrl)) {
+      fail(
+        'Env runtime privilege',
+        'DATABASE_ADMIN_URL must not expose schema-owner (POSTGRES_PASSWORD) credentials to the runtime app'
+      );
+    } else {
+      warn('Env runtime privilege', 'DATABASE_ADMIN_URL is set; prefer DATABASE_SYSTEM_URL for runtime');
+    }
+  }
+}
+
+if (!options.envFile && existsSync(path.join(root, '.env'))) {
+  const localEnvValues = parseEnvFile(read('.env'));
+  validatePostgresRoleSeparation(localEnvValues, { requireRolePasswords: false });
 }
 
 if (options.envFile) {
@@ -352,6 +411,8 @@ if (options.envFile) {
 
     const minimumLengths = {
       POSTGRES_PASSWORD: 16,
+      POSTGRES_APP_PASSWORD: 16,
+      POSTGRES_SYSTEM_PASSWORD: 16,
       AUTH_SECRET: 32,
       FILE_SIGNING_SECRET: 32,
       CRON_SECRET: 24,
@@ -365,6 +426,8 @@ if (options.envFile) {
         pass('Env secret length', `${key} meets ${minimum} characters`);
       }
     }
+
+    validatePostgresRoleSeparation(values, { requireRolePasswords: options.production });
 
     const authSecret = values.get('AUTH_SECRET');
     const fileSecret = values.get('FILE_SIGNING_SECRET');

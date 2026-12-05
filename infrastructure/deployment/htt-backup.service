@@ -1,0 +1,29 @@
+# systemd oneshot unit for daily encrypted off-server backups.
+# Install:
+#   cp infrastructure/deployment/htt-backup.service infrastructure/deployment/htt-backup.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now htt-backup.timer
+
+[Unit]
+Description=HIGH TIMES TRADINGS encrypted off-server backup
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/htt/app
+EnvironmentFile=/srv/htt/app/.env
+ExecStart=/srv/htt/app/infrastructure/backups/backup.sh
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+LockPersonality=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=htt-backup

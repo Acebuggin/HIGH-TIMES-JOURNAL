@@ -49,13 +49,18 @@ describe.runIf(shouldRun)('PostgreSQL 16 restricted-role RLS enforcement (htt_ru
   beforeAll(async () => {
     dbModule = await import('@htt/db');
 
-    const maybeGetSystemDb = (dbModule as { getSystemDb?: () => AdminDb }).getSystemDb;
-    if (typeof maybeGetSystemDb === 'function') {
-      adminDb = maybeGetSystemDb();
-    } else {
-      const adminUrl = process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL!;
+    const adminUrl = process.env.DATABASE_ADMIN_URL || process.env.HTT_DATABASE_ADMIN_URL;
+    if (adminUrl && /^postgres(ql)?:\/\//i.test(adminUrl)) {
       adminPool = new Pool({ connectionString: adminUrl, max: 4 });
       adminDb = drizzle(adminPool, { schema });
+    } else {
+      const maybeGetSystemDb = (dbModule as { getSystemDb?: () => AdminDb }).getSystemDb;
+      if (typeof maybeGetSystemDb === 'function') {
+        adminDb = maybeGetSystemDb();
+      } else {
+        adminPool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 4 });
+        adminDb = drizzle(adminPool, { schema });
+      }
     }
 
     await dbModule.ensureSchema(adminDb as unknown as Parameters<DbModule['ensureSchema']>[0]);
@@ -310,6 +315,170 @@ describe.runIf(shouldRun)('PostgreSQL 16 restricted-role RLS enforcement (htt_ru
       expect(item.rows[0]?.id).toBe(item.expectedTrade);
       expect(item.rows[0]?.user_id).toBe(item.expectedUser);
       expect(item.rows[0]?.setting).toBe(item.expectedUser);
+    }
+  });
+
+  it('enforces htt_runtime non-superuser/non-DDL/non-destructive privileges', async () => {
+    const db = dbModule.getDb();
+    const roleRes = await db.execute<{
+      current_user: string;
+      rolsuper: boolean;
+      rolcreatedb: boolean;
+      rolcreaterole: boolean;
+      rolbypassrls: boolean;
+    }>(sql`
+      SELECT current_user, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolbypassrls
+      FROM pg_roles r
+      WHERE r.rolname = current_user
+    `);
+
+    expect(roleRes.rows[0]?.current_user).toBe('htt_runtime');
+    expect(roleRes.rows[0]?.rolsuper).toBe(false);
+    expect(roleRes.rows[0]?.rolcreatedb).toBe(false);
+    expect(roleRes.rows[0]?.rolcreaterole).toBe(false);
+    expect(roleRes.rows[0]?.rolbypassrls).toBe(false);
+
+    const expect42501 = async (fn: () => Promise<unknown>, label: string) => {
+      let code = '';
+      let msg = '';
+      try {
+        await fn();
+      } catch (error) {
+        const err = error as { message?: string; code?: string; cause?: { message?: string; code?: string } };
+        code = err.code ?? err.cause?.code ?? '';
+        msg = `${err.message ?? ''} ${code} ${err.cause?.message ?? ''}`;
+      }
+      expect(code === '42501' || /42501|permission denied|must be owner/i.test(msg), `${label}: ${msg}`).toBe(true);
+    };
+
+    await expect42501(
+      () => db.execute(sql`CREATE TABLE public.htt_runtime_should_fail (id int)`),
+      'htt_runtime CREATE TABLE in public'
+    );
+    await expect42501(() => db.execute(sql`DROP TABLE public.trades`), 'htt_runtime DROP trades');
+    await expect42501(() => db.execute(sql`TRUNCATE TABLE public.trades`), 'htt_runtime TRUNCATE trades');
+  });
+
+  it('enforces least-privilege permissions on htt_system role', async () => {
+    const systemUrl = (() => {
+      if (process.env.DATABASE_SYSTEM_URL) return process.env.DATABASE_SYSTEM_URL;
+      if (process.env.HTT_DATABASE_SYSTEM_URL) return process.env.HTT_DATABASE_SYSTEM_URL;
+      const base = new URL(process.env.DATABASE_URL || process.env.DATABASE_ADMIN_URL!);
+      base.username = 'htt_system';
+      if (process.env.HTT_SYSTEM_PASSWORD) {
+        base.password = process.env.HTT_SYSTEM_PASSWORD;
+      }
+      return base.toString();
+    })();
+
+    const sysPool = new Pool({ connectionString: systemUrl, max: 2 });
+    const sysDb = drizzle(sysPool, { schema });
+
+    try {
+      const roleRes = await sysDb.execute<{
+        current_user: string;
+        rolsuper: boolean;
+        rolcreatedb: boolean;
+        rolcreaterole: boolean;
+        rolbypassrls: boolean;
+      }>(sql`
+        SELECT current_user, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolbypassrls
+        FROM pg_roles r
+        WHERE r.rolname = current_user
+      `);
+
+      expect(roleRes.rows[0]?.current_user).toBe('htt_system');
+      expect(roleRes.rows[0]?.rolsuper).toBe(false);
+      expect(roleRes.rows[0]?.rolcreatedb).toBe(false);
+      expect(roleRes.rows[0]?.rolcreaterole).toBe(false);
+      expect(roleRes.rows[0]?.rolbypassrls).toBe(true);
+
+      const schemaOwnerRes = await sysDb.execute<{ owner: string }>(sql`
+        SELECT pg_get_userbyid(nspowner) AS owner
+        FROM pg_namespace
+        WHERE nspname = 'public'
+      `);
+      expect(schemaOwnerRes.rows[0]?.owner).not.toBe('htt_system');
+
+      const tableOwnerRes = await sysDb.execute<{ tablename: string; tableowner: string }>(sql`
+        SELECT tablename, tableowner
+        FROM pg_tables
+        WHERE schemaname = 'public' AND tablename IN ('users', 'trades')
+      `);
+      for (const row of tableOwnerRes.rows) {
+        expect(row.tableowner, `${row.tablename} owner`).not.toBe('htt_system');
+      }
+
+      const expect42501 = async (fn: () => Promise<unknown>, label: string) => {
+        let code = '';
+        let msg = '';
+        try {
+          await fn();
+        } catch (error) {
+          const err = error as { message?: string; code?: string; cause?: { message?: string; code?: string } };
+          code = err.code ?? err.cause?.code ?? '';
+          msg = `${err.message ?? ''} ${code} ${err.cause?.message ?? ''}`;
+        }
+        expect(code === '42501' || /42501|permission denied|must be owner/i.test(msg), `${label}: ${msg}`).toBe(true);
+      };
+
+      await expect42501(
+        () => sysDb.execute(sql`CREATE TABLE public.htt_system_should_fail (id int)`),
+        'htt_system CREATE TABLE in public'
+      );
+
+      const forbiddenTables = [
+        'notebook_entries',
+        'strategies',
+        'instruments',
+        'import_batches',
+        'reviews',
+        'import_mapping_templates',
+      ] as const;
+
+      for (const table of forbiddenTables) {
+        await expect42501(
+          () => sysDb.execute(sql.raw(`SELECT 1 FROM ${table} LIMIT 1`)),
+          `htt_system SELECT ${table}`
+        );
+        await expect42501(
+          () => sysDb.execute(sql.raw(`INSERT INTO ${table} DEFAULT VALUES`)),
+          `htt_system INSERT ${table}`
+        );
+        await expect42501(
+          () => sysDb.execute(sql.raw(`DELETE FROM ${table} WHERE false`)),
+          `htt_system DELETE ${table}`
+        );
+      }
+
+      await expect42501(
+        () => sysDb.execute(sql`DELETE FROM users WHERE id = ${userA}`),
+        'htt_system DELETE users'
+      );
+      await expect42501(
+        () => sysDb.execute(sql`DELETE FROM trades WHERE id = ${idsA.trade}`),
+        'htt_system DELETE trades'
+      );
+
+      const usersSel = await sysDb.execute<{ id: string }>(sql`SELECT id FROM users WHERE id = ${userA}`);
+      expect(usersSel.rows).toHaveLength(1);
+      const sessionsSel = await sysDb.execute<{ id: string }>(sql`SELECT id FROM sessions LIMIT 1`);
+      expect(Array.isArray(sessionsSel.rows)).toBe(true);
+      const subsSel = await sysDb.execute<{ id: string }>(sql`SELECT id FROM subscriptions LIMIT 1`);
+      expect(Array.isArray(subsSel.rows)).toBe(true);
+      const migSel = await sysDb.execute<{ id: string }>(sql`SELECT id FROM htt_migrations LIMIT 1`);
+      expect(migSel.rows.length).toBeGreaterThanOrEqual(1);
+
+      const rlKey = `sys-role-test-${randomUUID()}`;
+      await sysDb.execute(
+        sql`INSERT INTO rate_limits (key, count, reset_at) VALUES (${rlKey}, 1, ${Date.now() + 60_000})`
+      );
+      const rlDel = await sysDb.execute<{ key: string }>(
+        sql`DELETE FROM rate_limits WHERE key = ${rlKey} RETURNING key`
+      );
+      expect(rlDel.rows).toHaveLength(1);
+    } finally {
+      await sysPool.end().catch(() => {});
     }
   });
 });

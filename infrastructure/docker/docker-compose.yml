@@ -58,8 +58,8 @@ services:
       - ../../.env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://htt_runtime:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@db:5432/htt
-      DATABASE_ADMIN_URL: postgres://htt:${POSTGRES_PASSWORD}@db:5432/htt
+      DATABASE_URL: postgres://htt_runtime:${POSTGRES_APP_PASSWORD}@db:5432/htt
+      DATABASE_SYSTEM_URL: postgres://htt_system:${POSTGRES_SYSTEM_PASSWORD}@db:5432/htt
       UPLOAD_DIR: /app/.data/uploads
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
     ports:

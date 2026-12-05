@@ -1,13 +1,13 @@
-# VDS deployment and verification runbook — queue 07
+# VDS deployment and verification runbook — Queue 22 (release freeze & private staging)
 
-**Execution status: not executed.** This runbook was prepared on 2026-12-02 without
-VDS access, DNS authority, provider credentials or an approved deployment window. It has
-never been run against a real server. Do not present it, its scripts or a successful
-local syntax check as deployment evidence.
+**Execution status: not executed on a live VDS.** This runbook was updated for Queue 22
+release freeze and private staging preparation without VDS access, DNS authority, provider
+credentials, or an approved deployment window. Do not present this document, its scripts,
+or local syntax checks as live server deployment evidence.
 
-This is the detailed procedure for queue 07 (VDS, storage and backups). The shorter
-`docs/DEPLOYMENT.md` is the architecture-level overview; if the two disagree, this file
-wins for an execution run.
+This is the detailed execution procedure for private staging and production VDS
+deployments. If `docs/OWNER_DEPLOYMENT_GUIDE.md` and this file disagree on a command
+sequence, this runbook wins for an execution run.
 
 ## 1. Scope and non-goals
 
@@ -42,10 +42,15 @@ Never do any of the following during a deployment:
 
 | Artifact | Purpose | State |
 | --- | --- | --- |
-| `infrastructure/docker/docker-compose.yml` | db, one-off `migrate`, app | Prepared; `migrate` uses the `tools` profile |
-| `infrastructure/docker/Dockerfile` | runtime plus `migrate` stage | Prepared; migration stage not yet built on a server |
-| `infrastructure/proxy/nginx.conf` | TLS reverse proxy and rate limits | Prepared; domain must be replaced |
+| `infrastructure/docker/docker-compose.yml` | production db, one-off `migrate`, app | Prepared; `migrate` uses the `tools` profile |
+| `infrastructure/staging/docker-compose.staging.yml` | private staging db, `migrate`, app | Prepared for private staging |
+| `infrastructure/staging/.env.staging.example` | private staging environment template | Copy to `/srv/htt/app/.env` on staging (never commit) |
+| `infrastructure/staging/nginx.staging.conf` | private staging TLS proxy & access gate | Prepared; replace staging domain and allowlist |
+| `infrastructure/docker/Dockerfile` | runtime plus `migrate` stage | Prepared; migration stage built on host |
+| `infrastructure/proxy/nginx.conf` | production TLS reverse proxy and rate limits | Prepared; domain must be replaced |
 | `infrastructure/deployment/htt-web.service` | systemd fallback | Prepared; Docker Compose is the preferred path |
+| `infrastructure/deployment/htt-backup.timer` | daily encrypted backup systemd timer | Schedules `infrastructure/backups/backup.sh` |
+| `infrastructure/deployment/htt-trial-reminders.timer` | hourly trial-reminder systemd timer | Calls `/api/cron/trial-reminders` with `CRON_SECRET` |
 | `.github/workflows/deploy.yml` | approved deploy with backup, migration, health, smoke, code rollback | Prepared; never executed |
 | `infrastructure/backups/backup.sh` | encrypted DB + local uploads, checksums, manifest, off-server copy | Prepared; never run against a real target |
 | `infrastructure/backups/restore-drill.sh` | restore into a scratch DB and verify migrations, counts, uploads | Prepared; never run against a real target |
@@ -65,12 +70,15 @@ Do not put values in Git, this runbook, a ticket or chat.
 | --- | --- | --- |
 | VDS IP/hostname, SSH user/key, OS and disk/RAM | server access | Confirm what else runs on the host before touching nginx or ports |
 | Domain + DNS control | nginx/TLS | `A`/`AAAA` records for the apex and `www` |
-| `POSTGRES_PASSWORD` | Compose interpolation and `htt` role | `openssl rand -hex 32`; hex keeps the password URL-safe |
+| `POSTGRES_PASSWORD` | Compose interpolation, `htt` schema-owner / `migrate` role | `openssl rand -hex 24`; hex keeps the password URL-safe |
+| `POSTGRES_SYSTEM_PASSWORD` | `htt_system` narrow system runtime role (`DATABASE_SYSTEM_URL`) | `openssl rand -hex 24`; distinct from `POSTGRES_PASSWORD` |
+| `POSTGRES_APP_PASSWORD` | `htt_runtime` RLS-enforced tenant role (`DATABASE_URL`) | `openssl rand -hex 24`; distinct from `POSTGRES_PASSWORD` |
 | `AUTH_SECRET`, `FILE_SIGNING_SECRET` | app | ≥32 random bytes, distinct values |
 | `APP_ORIGIN`, `APP_VERSION` | app | exact public `https://` origin; version tag |
-| Stripe secret, webhook secret, monthly/annual price IDs | billing | test mode first; never mix test and live |
-| Resend API key, `EMAIL_FROM`, verified domain | email | without it, mail goes to a local outbox |
-| S3/R2 bucket + keys, or a decision to use local disk | uploads | local disk must be on the persistent `uploads` volume |
+| Stripe secret, webhook secret, monthly/annual price IDs | billing | test mode (`sk_test_...`) on staging first; never mix test and live |
+| Resend API key, `EMAIL_FROM`, verified domain | email | `HIGH TIMES TRADINGS <no-reply@hightimestradings.com>`; without key, mail goes to local outbox |
+| `S3_BUCKET` + S3/R2 keys, or decision to use local disk | uploads | `s3Config()` enables S3 automatically when `S3_BUCKET` is set (no `STORAGE_DRIVER` var) |
+| `ADMIN_EMAIL` | initial owner account | Enrol TOTP 2FA immediately at `/settings?section=security` |
 | age public recipient + private identity | backups | private identity stays offline; recipient goes in `/etc/htt/backup.env` |
 | rclone remote/credentials | off-server backup | separate provider/account from the VDS |
 | Backup retention and monitoring owner | operations | who checks the daily receipt and restores quarterly |
@@ -155,29 +163,39 @@ the owner before changing anything.
 
 ```bash
 cd /srv/htt/app
-cp .env.example .env
+# For private staging:
+cp infrastructure/staging/.env.staging.example .env
+# For production:
+# cp .env.example .env
 chmod 600 .env
 ```
 
-Fill `.env` with the owner-supplied values. At minimum:
+Fill `.env` with the owner-supplied values. Never commit `.env` to Git. At minimum:
 
 ```dotenv
-POSTGRES_PASSWORD=<random>
+NODE_ENV=production
+POSTGRES_PASSWORD=<random-24-bytes-hex>
+POSTGRES_SYSTEM_PASSWORD=<different-random-24-bytes-hex>
+POSTGRES_APP_PASSWORD=<different-random-24-bytes-hex>
 AUTH_SECRET=<32+ random bytes>
 FILE_SIGNING_SECRET=<different 32+ random bytes>
-APP_ORIGIN=https://<staging-domain>
+APP_ORIGIN=https://<staging-or-prod-domain>
 APP_VERSION=<release-version>
-STRIPE_SECRET_KEY=<test or live>
-STRIPE_WEBHOOK_SECRET=<matching signing secret>
-STRIPE_PRICE_MONTHLY=<price id>
-STRIPE_PRICE_ANNUAL=<price id>
-RESEND_API_KEY=<key>
-EMAIL_FROM=HIGH TIMES TRADINGS <no-reply@<verified-domain>>
+STRIPE_SECRET_KEY=<sk_test_... on staging; sk_live_... on prod>
+STRIPE_WEBHOOK_SECRET=<matching whsec_...>
+STRIPE_PRICE_MONTHLY=<price_...>
+STRIPE_PRICE_ANNUAL=<price_...>
+RESEND_API_KEY=<re_...>
+EMAIL_FROM=HIGH TIMES TRADINGS <no-reply@hightimestradings.com>
 CRON_SECRET=<24+ random bytes>
+ADMIN_EMAIL=<owner-email>
 ```
 
-Use the S3 block or leave local storage selected. Keep `RATE_LIMIT_DISABLED` unset. Do
-not add development seed credentials to a public host.
+To enable S3/R2 storage, set `S3_BUCKET` along with `S3_REGION`, `S3_ENDPOINT`,
+`S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` (`s3Config()` enables S3 automatically
+whenever `S3_BUCKET` is set; do **not** set `STORAGE_DRIVER=s3`). Leave `S3_BUCKET` unset
+to use private local disk under `UPLOAD_DIR`. Keep `RATE_LIMIT_DISABLED` unset. Do not add
+development seed credentials to a public host.
 
 Create the backup environment file separately, owned by root and mode 600:
 
@@ -197,11 +215,17 @@ Generate the age identity on a trusted offline machine, keep the private file in
 password manager/offline storage, and put only the public recipient on the VDS. For a
 staging restore drill, use a temporary copy of the identity, then remove it.
 
-The current Compose file connects the app as the `htt` database owner. Application
-`user_id` scoping is enforced and tested; PostgreSQL row-level security is **not** a
-second enforced layer in this topology. Do not claim RLS enforcement in the evidence.
-Splitting to a non-owner `htt_app` role is a pre-public-launch hardening item, not part
-of this runbook.
+### Three-role PostgreSQL 16 security architecture
+
+1. **`htt` (Migration / Schema-Owner Role):** Owns all tables and RLS policies. Reserved
+   exclusively for `migrate` (`docker compose ... --profile tools run --rm migrate` or
+   `npm run db:migrate`). Never used by the running `app` container.
+2. **`htt_system` (Narrow System Runtime Role via `DATABASE_SYSTEM_URL`):** Non-owner,
+   least-privilege role used only for global/pre-auth/session/webhook/admin/cron lookups
+   that cannot execute inside a single-tenant RLS context.
+3. **`htt_runtime` (RLS-Enforced Tenant Role via `DATABASE_URL`):** Restricted role
+   (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`, member of `htt_app`). All customer
+   journal services run inside `withTenant(userId, ...)` enforcing PostgreSQL RLS.
 
 ## 7. Phase 3 — build and migrate on staging
 
@@ -209,7 +233,10 @@ Use one shell so the Compose environment is consistent:
 
 ```bash
 cd /srv/htt/app
-export COMPOSE_FILE="$PWD/infrastructure/docker/docker-compose.yml"
+# Private staging:
+export COMPOSE_FILE="$PWD/infrastructure/staging/docker-compose.staging.yml"
+# Production:
+# export COMPOSE_FILE="$PWD/infrastructure/docker/docker-compose.yml"
 export COMPOSE_ENV_FILE="$PWD/.env"
 compose() { docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" "$@"; }
 # Keep this shell for the rest of the run, or define compose() again in a new one.
@@ -249,10 +276,20 @@ Expected:
 
 - `Engine: PostgreSQL`
 - `Schema ready in … ms.`
-- rows `0001_core` through
-  `0006_support_replies_and_import_templates` on a fresh database.
+- rows `0001_core` through `0008_restricted_runtime_role` (plus any subsequent role
+  migration) on a fresh database.
 
-Run it a second time; it must be a no-op and must not duplicate rows:
+On **first install**, set the passwords for `htt_runtime` and `htt_system` so the `app`
+container can authenticate over `DATABASE_URL` and `DATABASE_SYSTEM_URL`:
+
+```bash
+compose exec -T db psql -U htt -d htt -c \
+  "ALTER ROLE htt_runtime WITH PASSWORD '<POSTGRES_APP_PASSWORD>';"
+compose exec -T db psql -U htt -d htt -c \
+  "ALTER ROLE htt_system WITH PASSWORD '<POSTGRES_SYSTEM_PASSWORD>';"
+```
+
+Run `migrate` a second time; it must be a no-op and must not duplicate rows:
 
 ```bash
 compose --profile tools run --rm migrate
@@ -292,15 +329,17 @@ app.
 
 ## 9. Phase 5 — nginx, TLS and public origin
 
-Owner step. Replace `hightimestradings.com` with the real domain before enabling the
-site.
+Owner step. Replace `<domain>` with the real domain before enabling the site.
 
 ```bash
-cp infrastructure/proxy/nginx.conf /etc/nginx/sites-available/htt
-# edit server_name and certificate paths
+# Private staging:
+cp infrastructure/staging/nginx.staging.conf /etc/nginx/sites-available/htt
+# Production:
+# cp infrastructure/proxy/nginx.conf /etc/nginx/sites-available/htt
+# Edit server_name, certificate paths, and (for staging) IP allowlist / basic auth
 ln -s /etc/nginx/sites-available/htt /etc/nginx/sites-enabled/htt
 nginx -t && systemctl reload nginx
-certbot --nginx -d <domain> -d www.<domain>
+certbot --nginx -d <domain>
 ```
 
 Keep HSTS disabled until every subdomain is HTTPS. Verify from a machine outside the
@@ -372,13 +411,21 @@ This is a read-only regression probe, not a capacity claim.
 
 ## 11. Phase 7 — backup and restore drill
 
-### Daily backup
+### Daily backup & trial-reminder timers
 
-Install the cron entry on the VDS:
+Install and enable the systemd timers from `infrastructure/deployment/`:
 
-```cron
-15 3 * * * set -a; . /etc/htt/backup.env; set +a; /srv/htt/app/infrastructure/backups/backup.sh >> /var/log/htt-backup.log 2>&1
+```bash
+cp infrastructure/deployment/htt-backup.* /etc/systemd/system/
+cp infrastructure/deployment/htt-trial-reminders.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now htt-backup.timer htt-trial-reminders.timer
+systemctl list-timers --all | grep htt-
 ```
+
+`htt-backup.timer` runs `/srv/htt/app/infrastructure/backups/backup.sh` daily using
+`/etc/htt/backup.env`. `htt-trial-reminders.timer` calls
+`POST https://<domain>/api/cron/trial-reminders` hourly with `Authorization: Bearer $CRON_SECRET`.
 
 The script:
 
@@ -495,7 +542,8 @@ a command/output reference is not evidence.
 | `npm test` | |
 | `npm run build` | |
 | Migration container output | |
-| `htt_migrations` rows (expected 0001–0006) | |
+| `htt_migrations` rows (expected 0001–0008+) | |
+| `htt_runtime` & `htt_system` roles verified | |
 | Pre-migration backup stamp + manifest | |
 | Backup SHA-256 checks | |
 | Off-server copy verified | |
@@ -511,15 +559,15 @@ a command/output reference is not evidence.
 
 ## 14. Known blockers and handoff
 
-Queue 07 remains blocked until the owner supplies:
+Private staging and production cutover remain blocked until the owner supplies:
 
-1. VDS host, SSH access and a confirmed maintenance window.
+1. VDS host, SSH access, and a confirmed maintenance window.
 2. Domain/DNS authority and TLS issuance approval.
-3. Production app secrets and provider credentials (Stripe, Resend, S3/R2 or a local-disk
-   decision).
-4. An age recipient/private identity and an off-server rclone target.
-5. Explicit authorization to deploy and to run the production restore procedure if
-   needed.
+3. Server-only secrets and provider credentials (`POSTGRES_PASSWORD`, `POSTGRES_SYSTEM_PASSWORD`,
+   `POSTGRES_APP_PASSWORD`, `AUTH_SECRET`, `FILE_SIGNING_SECRET`, `CRON_SECRET`, Stripe test/live
+   keys, Resend API key, `S3_BUCKET` + keys or local-disk decision, `ADMIN_EMAIL`) — never committed to Git.
+4. An `age` public recipient + offline private identity, and an off-server `rclone` target.
+5. Explicit authorization to deploy to private staging first, and later to production.
 
 The scripts have been syntax-checked and dry-run locally, but the preparation host has
 no Docker, `age` or `rclone`. The first real execution must be staging. The local

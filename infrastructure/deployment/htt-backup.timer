@@ -1,0 +1,16 @@
+# systemd timer for daily encrypted off-server backups.
+# Install:
+#   cp infrastructure/deployment/htt-backup.service infrastructure/deployment/htt-backup.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now htt-backup.timer
+
+[Unit]
+Description=Daily encrypted off-server backup for HIGH TIMES TRADINGS
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+Unit=htt-backup.service
+
+[Install]
+WantedBy=timers.target

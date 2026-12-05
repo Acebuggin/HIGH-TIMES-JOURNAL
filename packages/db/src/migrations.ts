@@ -437,6 +437,34 @@ export const MIGRATIONS: Migration[] = [
       END $$`,
     ],
   },
+  {
+    id: '0009_system_runtime_role',
+    statements: [
+      `DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'htt_system') THEN
+          CREATE ROLE htt_system LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
+        END IF;
+        ALTER ROLE htt_system LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
+        REVOKE CREATE ON SCHEMA public FROM htt_system;
+        REVOKE ALL ON ALL TABLES IN SCHEMA public FROM htt_system;
+        REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM htt_system;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM htt_system;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM htt_system;
+        GRANT USAGE ON SCHEMA public TO htt_system;
+        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO htt_system;
+        GRANT SELECT, INSERT, UPDATE ON users, sessions, auth_tokens, subscriptions, billing_events, app_settings TO htt_system;
+        GRANT SELECT, UPDATE ON support_messages TO htt_system;
+        GRANT SELECT, INSERT ON audit_logs, security_events TO htt_system;
+        GRANT INSERT ON trading_accounts TO htt_system;
+        GRANT SELECT ON trades, trade_images TO htt_system;
+        IF to_regclass('public.htt_migrations') IS NOT NULL THEN
+          GRANT SELECT ON htt_migrations TO htt_system;
+        END IF;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limits TO htt_system;
+      END $$`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

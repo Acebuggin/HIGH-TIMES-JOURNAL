@@ -116,11 +116,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Run migrations and configure restricted htt_runtime role on PostgreSQL 16
+      - name: Run migrations and configure restricted htt_runtime and htt_system roles on PostgreSQL 16
         run: |
           npm run db:migrate
           docker run --rm --network host -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            psql -h 127.0.0.1 -U postgres -d htt_staging -v ON_ERROR_STOP=1 -c "ALTER ROLE htt_runtime WITH PASSWORD 'htt_ci_runtime_password';"
+            psql -h 127.0.0.1 -U postgres -d htt_staging -v ON_ERROR_STOP=1 -c "ALTER ROLE htt_runtime WITH PASSWORD 'htt_ci_runtime_password'; ALTER ROLE htt_system WITH PASSWORD 'htt_ci_system_password';"
         env:
           DATABASE_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
@@ -130,18 +130,21 @@ jobs:
         env:
           HTT_RUN_PG_RLS: '1'
           DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_SYSTEM_URL: postgres://htt_system:htt_ci_system_password@127.0.0.1:5432/htt_staging
           DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
       - name: Run performance benchmark (1k, 10k, 50k trades + concurrent tenants)
         run: node --conditions=react-server --import tsx scripts/perf-benchmark.mjs
         env:
           DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_SYSTEM_URL: postgres://htt_system:htt_ci_system_password@127.0.0.1:5432/htt_staging
           DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
       - name: Run full DB and attachment disaster recovery drill
         run: node --conditions=react-server --import tsx scripts/ci-full-dr-drill.mjs
         env:
           DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_SYSTEM_URL: postgres://htt_system:htt_ci_system_password@127.0.0.1:5432/htt_staging
           DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
       - name: Production Next.js smoke & CSP check against restricted PostgreSQL 16 role
@@ -169,4 +172,4 @@ jobs:
           AUTH_SECRET: ci-staging-auth-secret-minimum-thirty-two-chars
           FILE_SIGNING_SECRET: ci-staging-file-secret-minimum-thirty-two-chars
           DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
-          DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+          DATABASE_SYSTEM_URL: postgres://htt_system:htt_ci_system_password@127.0.0.1:5432/htt_staging

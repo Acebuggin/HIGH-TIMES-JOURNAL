@@ -1,0 +1,31 @@
+# systemd oneshot unit for hourly trial-reminder notifications.
+# Calls POST /api/cron/trial-reminders on the local app container/service with CRON_SECRET.
+# Install:
+#   cp infrastructure/deployment/htt-trial-reminders.service infrastructure/deployment/htt-trial-reminders.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now htt-trial-reminders.timer
+
+[Unit]
+Description=HIGH TIMES TRADINGS hourly trial reminder cron
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/srv/htt/app/.env
+ExecStart=/bin/sh -c 'exec curl -fsS --max-time 30 -X POST -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3100/api/cron/trial-reminders'
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=htt-trial-reminders

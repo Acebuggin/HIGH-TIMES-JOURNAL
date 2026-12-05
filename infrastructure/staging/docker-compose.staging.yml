@@ -1,0 +1,87 @@
+# Private staging compose for HIGH TIMES TRADINGS (isolated from production).
+# Run from the repository root with infrastructure/staging/.env.staging:
+#   docker compose --env-file infrastructure/staging/.env.staging -f infrastructure/staging/docker-compose.staging.yml --profile tools run --rm migrate
+#   docker compose --env-file infrastructure/staging/.env.staging -f infrastructure/staging/docker-compose.staging.yml up -d --build
+
+name: htt-staging
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: htt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.staging}
+      POSTGRES_DB: htt_staging
+      TZ: UTC
+    volumes:
+      - pg_staging_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U htt -d htt_staging']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+    # No published ports: PostgreSQL must never be reachable from outside the private network.
+
+  migrate:
+    profiles: ['tools']
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: migrate
+    image: htt-migrate:${APP_VERSION:-2.0.0-staging}
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://htt:${POSTGRES_PASSWORD}@db:5432/htt_staging
+    networks:
+      - internal
+
+  app:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+    image: htt-web:${APP_VERSION:-2.0.0-staging}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://htt_runtime:${POSTGRES_APP_PASSWORD}@db:5432/htt_staging
+      DATABASE_SYSTEM_URL: postgres://htt_system:${POSTGRES_SYSTEM_PASSWORD}@db:5432/htt_staging
+      UPLOAD_DIR: /app/.data/uploads
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env.staging}
+    ports:
+      - 127.0.0.1:${HTT_STAGING_PORT:-3101}:3100
+    volumes:
+      - uploads_staging:/app/.data/uploads
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    networks:
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+volumes:
+  pg_staging_data:
+  uploads_staging:
+
+networks:
+  internal:
+    driver: bridge

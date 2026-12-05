@@ -25,6 +25,7 @@ const globalForDb = globalThis as unknown as {
   __httSystemPool?: Pool;
   __httPglite?: PGlite;
   __httMigrated?: Promise<void>;
+  __httSchemaReady?: boolean;
 };
 
 /**
@@ -44,6 +45,16 @@ export function workspaceRoot(): string {
 
 function databaseUrl(): string | undefined {
   return process.env.DATABASE_URL || process.env.HTT_DATABASE_URL || undefined;
+}
+
+function systemDatabaseUrl(): string | undefined {
+  return (
+    process.env.DATABASE_SYSTEM_URL ||
+    process.env.HTT_DATABASE_SYSTEM_URL ||
+    process.env.DATABASE_ADMIN_URL ||
+    process.env.HTT_DATABASE_ADMIN_URL ||
+    databaseUrl()
+  );
 }
 
 export function isEmbeddedDatabase(): boolean {
@@ -77,10 +88,10 @@ export function getDb(): Database {
 }
 
 function createSystemDb(): Database {
-  const adminUrl = process.env.DATABASE_ADMIN_URL;
-  if (adminUrl && /^postgres(ql)?:\/\//i.test(adminUrl) && adminUrl !== databaseUrl()) {
+  const sysUrl = systemDatabaseUrl();
+  if (sysUrl && /^postgres(ql)?:\/\//i.test(sysUrl) && sysUrl !== databaseUrl()) {
     const pool = new Pool({
-      connectionString: adminUrl,
+      connectionString: sysUrl,
       max: Number(process.env.DATABASE_POOL_MAX ?? 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
@@ -93,9 +104,10 @@ function createSystemDb(): Database {
 }
 
 /**
- * Returns a privileged database handle for global, pre-auth, and admin
- * operations when DATABASE_URL is a restricted non-owner role (e.g. htt_runtime)
- * and DATABASE_ADMIN_URL is configured. Falls back to getDb() otherwise.
+ * Returns a database handle for global, pre-auth, and system operations when
+ * DATABASE_URL is a restricted non-owner role (e.g. htt_runtime) and
+ * DATABASE_SYSTEM_URL or DATABASE_ADMIN_URL is configured. Falls back to getDb()
+ * otherwise.
  */
 export function getSystemDb(): Database {
   if (!globalForDb.__httSystemDb) globalForDb.__httSystemDb = createSystemDb();
@@ -104,8 +116,23 @@ export function getSystemDb(): Database {
 
 /** Applies every migration exactly once per process. */
 export async function ensureSchema(db: Database = getSystemDb()): Promise<void> {
+  if (globalForDb.__httSchemaReady) return;
   if (!globalForDb.__httMigrated) {
     globalForDb.__httMigrated = (async () => {
+      const reg = await db.execute<{ tbl: string | null }>(
+        sql`SELECT to_regclass('public.htt_migrations') AS tbl`
+      );
+      if (reg.rows[0]?.tbl) {
+        const appliedRows = await db.execute<{ id: string }>(
+          sql`SELECT id FROM htt_migrations`
+        );
+        const appliedIds = new Set(appliedRows.rows.map((r) => r.id));
+        if (MIGRATIONS.every((m) => appliedIds.has(m.id))) {
+          globalForDb.__httSchemaReady = true;
+          return;
+        }
+      }
+
       await db.execute(sql`CREATE TABLE IF NOT EXISTS htt_migrations (
         id text PRIMARY KEY,
         applied_at timestamptz NOT NULL DEFAULT now()
@@ -121,7 +148,11 @@ export async function ensureSchema(db: Database = getSystemDb()): Promise<void> 
         }
         await db.execute(sql`INSERT INTO htt_migrations (id) VALUES (${migration.id})`);
       }
-    })();
+      globalForDb.__httSchemaReady = true;
+    })().catch((err) => {
+      globalForDb.__httMigrated = undefined;
+      throw err;
+    });
   }
   return globalForDb.__httMigrated;
 }
@@ -153,6 +184,7 @@ export async function closeDb(): Promise<void> {
   globalForDb.__httSystemPool = undefined;
   globalForDb.__httPglite = undefined;
   globalForDb.__httMigrated = undefined;
+  globalForDb.__httSchemaReady = undefined;
 }
 
 export { schema };
