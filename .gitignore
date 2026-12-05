@@ -50,6 +50,7 @@ backups/
 .env
 .env.*
 !.env.example
+!.env.staging.example
 *.pem
 *.key
 !apps/web/public/**/*.svg
