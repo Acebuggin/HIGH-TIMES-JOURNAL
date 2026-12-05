@@ -31,8 +31,12 @@ import { SpatialArtwork, type SpatialConcept } from './spatial-artwork';
 import { SpatialWindowFrame, type SpatialWindowRect } from './spatial-window-frame';
 import { SpatialComponentLab } from './spatial-component-lab';
 import {
+  SpatialCustomizeMenu,
+  DEFAULT_PERSONALIZATION,
+  type SpatialPersonalization,
+} from './spatial-customize-menu';
+import {
   SpatialSegmentedControl,
-  ElasticSwitch,
   ElasticLoader,
   SpatialCheckbox,
   type SpatialCheckboxState,
@@ -77,6 +81,7 @@ const CONCEPT_OPTIONS: { id: SpatialConcept; label: string }[] = [
 ];
 
 const SAVED_LAYOUTS_STORAGE_KEY = 'htt.spatialLab.savedLayouts.v1';
+const PERSONALIZATION_STORAGE_KEY = 'htt.spatialLab.personalization.v1';
 
 const DEFAULT_OPEN_WINDOWS: Record<WindowId, boolean> = {
   calendar: true,
@@ -207,14 +212,14 @@ export function layoutForConcept(
   }
 
   // Default: silver-spatial — Foundable reference proportions (dominant calendar, smaller staggered cards, >=30% negative space)
-  const calW = clamp(snap16(compW * 0.54), 512, 624);
+  const calW = clamp(snap16(compW * 0.56), 544, 656);
   const secW = clamp(snap16(compW * 0.31), 312, 352);
   const recW = clamp(snap16(secW - 16), 296, 320);
   const gapX = clamp(snap16(compW * 0.03), 20, 32);
   const groupW = calW + gapX + secW;
   const startX = Math.max(20, Math.round((safeW - groupW) / 2));
 
-  const calH = clamp(snap16(compH * 0.58), 384, 432);
+  const calH = clamp(snap16(compH * 0.62), 416, 464);
   const recH = clamp(snap16(compH * 0.30), 208, 224);
   const perfH = clamp(snap16(compH * 0.50), 328, 368);
   const propH = clamp(snap16(compH * 0.30), 192, 208);
@@ -309,8 +314,18 @@ export function SpatialLabClient() {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
 
   const [viewMode, setViewMode] = React.useState<'workspace' | 'lab'>('workspace');
-  const [concept, setConcept] = React.useState<SpatialConcept>('silver-spatial');
-  const [dark, setDark] = React.useState<boolean>(false);
+  const [personalization, setPersonalization] = React.useState<SpatialPersonalization>(
+    DEFAULT_PERSONALIZATION,
+  );
+  const concept = personalization.concept;
+  const dark = personalization.dark;
+  const setDark = React.useCallback((nextDark: boolean | ((prev: boolean) => boolean)) => {
+    setPersonalization((prev) => ({
+      ...prev,
+      presetId: 'custom',
+      dark: typeof nextDark === 'function' ? nextDark(prev.dark) : nextDark,
+    }));
+  }, []);
   const [isEditingLayout, setIsEditingLayout] = React.useState<boolean>(false);
   const [savedLayouts, setSavedLayouts] = React.useState<
     Partial<Record<SpatialConcept, Record<WindowId, SpatialWindowRect>>>
@@ -369,7 +384,7 @@ export function SpatialLabClient() {
     return () => observer.disconnect();
   }, [viewMode]);
 
-  // Load saved custom layouts after mount (hydration-safe)
+  // Load saved custom layouts & personalization after mount (hydration-safe)
   React.useEffect(() => {
     try {
       const raw = window.localStorage.getItem(SAVED_LAYOUTS_STORAGE_KEY);
@@ -381,10 +396,26 @@ export function SpatialLabClient() {
           setSavedLayouts(parsed);
         }
       }
+      const rawPers = window.localStorage.getItem(PERSONALIZATION_STORAGE_KEY);
+      if (rawPers) {
+        const parsedPers = JSON.parse(rawPers) as Partial<SpatialPersonalization>;
+        if (parsedPers && typeof parsedPers === 'object') {
+          setPersonalization((prev) => ({ ...prev, ...parsedPers }));
+        }
+      }
     } catch {
       // Ignore malformed localStorage data
     } finally {
       setLayoutsLoaded(true);
+    }
+  }, []);
+
+  const handlePersonalizationChange = React.useCallback((next: SpatialPersonalization) => {
+    setPersonalization(next);
+    try {
+      window.localStorage.setItem(PERSONALIZATION_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
     }
   }, []);
 
@@ -579,6 +610,32 @@ export function SpatialLabClient() {
     }
   }, []);
 
+  const handleResetAllPersonalization = React.useCallback(() => {
+    handlePersonalizationChange(DEFAULT_PERSONALIZATION);
+    setIsEditingLayout(false);
+    setOpenWindows(DEFAULT_OPEN_WINDOWS);
+    setFocusedId('calendar');
+    setCalendarMonth('2026-12');
+    setSelectedDate('2026-12-05');
+    setSelectedTradeId('sl-tr-13');
+    setSavedLayouts({});
+    try {
+      window.localStorage.removeItem(SAVED_LAYOUTS_STORAGE_KEY);
+      window.localStorage.removeItem(PERSONALIZATION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    const liveW = stageRef.current?.clientWidth || stageSize.width;
+    const liveH = stageRef.current?.clientHeight || stageSize.height;
+    setRects(layoutForConcept(DEFAULT_PERSONALIZATION.concept, liveW, liveH));
+  }, [handlePersonalizationChange, stageSize.width, stageSize.height]);
+
+  const isCustomized =
+    personalization.presetId !== 'silver-glacier' ||
+    personalization.blurPx !== DEFAULT_PERSONALIZATION.blurPx ||
+    personalization.glassOpacityPct !== DEFAULT_PERSONALIZATION.glassOpacityPct ||
+    personalization.cornerRadiusPx !== DEFAULT_PERSONALIZATION.cornerRadiusPx;
+
   return (
     <div
       className={cn(
@@ -587,9 +644,22 @@ export function SpatialLabClient() {
       )}
       data-concept={concept}
       data-dark={dark ? 'true' : 'false'}
-      style={{ color: dark ? '#f1f5f9' : '#0f141c' }}
+      data-customized={isCustomized ? 'true' : 'false'}
+      style={
+        {
+          color: dark ? '#f1f5f9' : '#0f141c',
+          '--sl-user-blur': `${personalization.blurPx}px`,
+          '--sl-user-glass-pct': `${personalization.glassOpacityPct}%`,
+          '--sl-user-radius': `${personalization.cornerRadiusPx}px`,
+          '--sl-accent': personalization.accentColor,
+        } as React.CSSProperties
+      }
     >
-      <SpatialArtwork concept={concept} dark={dark} />
+      <SpatialArtwork
+        concept={concept}
+        dark={dark}
+        backdropTint={personalization.backdropTint}
+      />
 
       {/* Compact 44px OS Top Bar */}
       <header
@@ -659,48 +729,18 @@ export function SpatialLabClient() {
                   );
                 })}
               </nav>
-
-              <div
-                role="tablist"
-                aria-label="Spatial material concept"
-                className="hidden shrink-0 items-center gap-1 rounded-full border border-current/10 bg-current/[0.04] p-0.5 2xl:flex"
-              >
-                {CONCEPT_OPTIONS.map((opt) => {
-                  const selected = concept === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setConcept(opt.id)}
-                      style={{
-                        backgroundColor: selected
-                          ? dark
-                            ? 'rgba(248, 250, 252, 0.18)'
-                            : 'rgba(15, 20, 28, 0.12)'
-                          : 'transparent',
-                        color: 'var(--sl-ink)',
-                      }}
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap',
-                        selected ? 'shadow-xs' : 'opacity-65 hover:opacity-100',
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
             </>
           ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <ElasticSwitch
-            checked={dark}
-            onCheckedChange={setDark}
-            label={dark ? 'Midnight' : 'Glacier'}
+          <SpatialCustomizeMenu
+            value={personalization}
+            onChange={handlePersonalizationChange}
+            onResetAll={handleResetAllPersonalization}
+            showEditLayout={viewMode === 'workspace' && !isCompact}
+            isEditingLayout={isEditingLayout}
+            onToggleEditLayout={() => setIsEditingLayout((prev) => !prev)}
           />
 
           {viewMode === 'workspace' ? (
@@ -827,7 +867,7 @@ export function SpatialLabClient() {
                       ))}
                       {monthCells.map((day, idx) => {
                         if (day === null) {
-                          return <div key={`empty-${idx}`} className="h-[46px]" />;
+                          return <div key={`empty-${idx}`} className="h-[54px]" />;
                         }
                         const dayStr = String(day).padStart(2, '0');
                         const dateStr = `${calendarMonth}-${dayStr}`;
@@ -835,6 +875,9 @@ export function SpatialLabClient() {
                         const isSelected = selectedDate === dateStr;
                         const isWin = summary && summary.netPnl > 0;
                         const isLoss = summary && summary.netPnl < 0;
+                        const breakevens = summary
+                          ? Math.max(0, summary.tradeCount - summary.wins - summary.losses)
+                          : 0;
 
                         return (
                           <button
@@ -842,7 +885,7 @@ export function SpatialLabClient() {
                             type="button"
                             onClick={() => handleSelectDate(dateStr)}
                             className={cn(
-                              'group flex h-[46px] flex-col items-stretch justify-between rounded-lg border p-1 text-left transition',
+                              'group flex h-[54px] flex-col items-stretch justify-between rounded-lg border p-1 text-left transition',
                               isSelected
                                 ? 'border-rose-500/45 bg-rose-500/[0.08] shadow-xs'
                                 : summary
@@ -853,7 +896,7 @@ export function SpatialLabClient() {
                             <div className="flex items-center justify-between gap-0.5">
                               <span
                                 className={cn(
-                                  'flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-[10px] tabular-nums transition',
+                                  'flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[9.5px] tabular-nums transition',
                                   isSelected
                                     ? 'bg-rose-500 font-semibold text-white'
                                     : 'font-medium opacity-80 group-hover:bg-current/10',
@@ -862,7 +905,7 @@ export function SpatialLabClient() {
                                 {day}
                               </span>
                               {summary ? (
-                                <span className="font-mono text-[9px] tabular-nums opacity-60">
+                                <span className="font-mono text-[8.5px] tabular-nums opacity-65">
                                   {summary.tradeCount}T
                                 </span>
                               ) : null}
@@ -879,6 +922,19 @@ export function SpatialLabClient() {
                             >
                               {summary ? formatCompactPnl(summary.netPnl) : '—'}
                             </div>
+                            {summary ? (
+                              <div className="flex items-center justify-center gap-1 font-mono text-[8px] leading-none tabular-nums opacity-75">
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  {summary.wins}W
+                                </span>
+                                <span className="text-rose-600 dark:text-rose-400">
+                                  {summary.losses}L
+                                </span>
+                                <span className="opacity-70">{breakevens}B</span>
+                              </div>
+                            ) : (
+                              <div className="h-[8px]" aria-hidden="true" />
+                            )}
                           </button>
                         );
                       })}
@@ -1077,8 +1133,11 @@ export function SpatialLabClient() {
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-current/10">
                       <div
-                        className="h-full rounded-full bg-emerald-500 transition-all"
-                        style={{ width: `${profitProgressPct}%` }}
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${profitProgressPct}%`,
+                          backgroundColor: personalization.accentColor,
+                        }}
                       />
                     </div>
                   </div>

@@ -5,6 +5,7 @@ export type SpatialConcept = 'silver-spatial' | 'crystal' | 'titanium';
 export interface SpatialArtworkProps {
   concept: SpatialConcept;
   dark: boolean;
+  backdropTint?: string | null;
 }
 
 const BACKDROP_STYLES: Record<SpatialConcept, { light: CSSProperties; dark: CSSProperties }> = {
@@ -341,7 +342,7 @@ function TitaniumSvg({ dark }: { dark: boolean }) {
   );
 }
 
-export function SpatialArtwork({ concept, dark }: SpatialArtworkProps) {
+export function SpatialArtwork({ concept, dark, backdropTint }: SpatialArtworkProps) {
   const backdrop = dark ? BACKDROP_STYLES[concept].dark : BACKDROP_STYLES[concept].light;
 
   return (
@@ -350,6 +351,15 @@ export function SpatialArtwork({ concept, dark }: SpatialArtworkProps) {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
       style={backdrop}
     >
+      {backdropTint ? (
+        <div
+          className="absolute inset-0 transition-colors duration-300"
+          style={{
+            background: `radial-gradient(1100px 720px at 24% 18%, ${backdropTint}, transparent 72%), linear-gradient(145deg, ${backdropTint}, transparent 85%)`,
+            opacity: dark ? 0.36 : 0.3,
+          }}
+        />
+      ) : null}
       {concept === 'silver-spatial' && <SilverSpatialSvg dark={dark} />}
       {concept === 'crystal' && <CrystalSvg dark={dark} />}
       {concept === 'titanium' && <TitaniumSvg dark={dark} />}

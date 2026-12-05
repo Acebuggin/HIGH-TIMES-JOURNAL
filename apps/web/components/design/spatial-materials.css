@@ -606,6 +606,35 @@
   -webkit-backdrop-filter: var(--sl-popover-blur);
 }
 
+/* 9. User Personalization Overrides (Customize Studio) */
+.spatial-lab-root[data-customized='true'] .sl-win-primary,
+.spatial-lab-root[data-customized='true'] .sl-win-secondary,
+.spatial-lab-root[data-customized='true'] .sl-win-active,
+.spatial-lab-root[data-customized='true'] .sl-win-inactive {
+  border-radius: var(--sl-user-radius, 14px);
+  backdrop-filter: blur(var(--sl-user-blur, 24px)) saturate(1.12);
+  -webkit-backdrop-filter: blur(var(--sl-user-blur, 24px)) saturate(1.12);
+  background-color: color-mix(
+    in srgb,
+    var(--sl-surface-base, #ffffff) var(--sl-user-glass-pct, 74%),
+    transparent
+  );
+}
+
+.spatial-lab-root[data-customized='true'][data-dark='true'] {
+  --sl-surface-base: #131927;
+}
+
+.spatial-lab-root[data-customized='true'][data-dark='false'] {
+  --sl-surface-base: #fcfdff;
+}
+
+.spatial-lab-root[data-customized='true'] .sl-dock,
+.spatial-lab-root[data-customized='true'] .sl-inspector {
+  backdrop-filter: blur(var(--sl-user-blur, 24px)) saturate(1.12);
+  -webkit-backdrop-filter: blur(var(--sl-user-blur, 24px)) saturate(1.12);
+}
+
 /* ==========================================================================
    Frosted Custom Scrollbars
    ========================================================================== */
