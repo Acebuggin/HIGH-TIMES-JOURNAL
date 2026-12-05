@@ -58,6 +58,13 @@ export default async function DashboardPage({
 
   const streakText =
     summary.streak.type === 'none' ? '0d' : `${summary.streak.count} ${summary.streak.type}s`;
+  const initialDayNotes: Record<string, string> = {};
+  for (const review of reviews) {
+    if (review.notes || review.wentWell || review.lessons) {
+      initialDayNotes[review.date] =
+        review.notes || [review.wentWell, review.lessons].filter(Boolean).join('\n');
+    }
+  }
 
   return (
     <div>
@@ -94,6 +101,7 @@ export default async function DashboardPage({
         unreviewedCount={unreviewed}
         reviewsThisMonth={reviewsThisMonth}
         streakText={streakText}
+        initialDayNotes={initialDayNotes}
       />
     </div>
   );

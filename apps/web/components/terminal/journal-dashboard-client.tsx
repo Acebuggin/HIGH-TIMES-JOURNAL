@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { cn, money } from '@/lib/utils';
 import { useTheme } from '@/components/theme-provider';
+import { saveDashboardDayJournalAction } from '@/app/(app)/actions';
 import {
   SpatialDepthCard,
 } from '@/components/spatial/uiverse';
@@ -58,6 +59,7 @@ export interface SpatialDashboardProps {
   unreviewedCount: number;
   reviewsThisMonth: number;
   streakText: string;
+  initialDayNotes?: Record<string, string>;
 }
 
 type TimeframeKey = '7d' | '30d' | '90d' | 'ytd' | 'all' | 'custom';
@@ -136,10 +138,12 @@ export function JournalDashboardClient({
   unreviewedCount,
   reviewsThisMonth,
   streakText,
+  initialDayNotes = {},
 }: SpatialDashboardProps) {
   const router = useRouter();
-  const { personalization } = useTheme();
+  const { theme, personalization } = useTheme();
   const accentColor = personalization.accentColor;
+  const modalBg = theme === 'midnight' ? '#0f172a' : '#ffffff';
 
   const rawReducedMotion = useReducedMotion();
   const [mounted, setMounted] = React.useState(false);
@@ -164,6 +168,10 @@ export function JournalDashboardClient({
   const initialMonth = (trades[0]?.dateKey ?? todayKey).slice(0, 7);
   const [activeMonth, setActiveMonth] = React.useState<string>(initialMonth);
   const [selectedDate, setSelectedDate] = React.useState<string>(trades[0]?.dateKey ?? todayKey);
+  const [dayModalDate, setDayModalDate] = React.useState<string | null>(null);
+  const [dayNotes, setDayNotes] = React.useState<Record<string, string>>(initialDayNotes);
+  const [savingDayNote, setSavingDayNote] = React.useState(false);
+  const [uploadingDayImg, setUploadingDayImg] = React.useState(false);
   const [balanceRange, setBalanceRange] = React.useState<AccountBalanceRange>('30D');
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
@@ -388,7 +396,189 @@ export function JournalDashboardClient({
               <ChevronDown className="h-3.5 w-3.5 opacity-60" />
             </button>
 
-            <AnimatePresence>
+            {/* Daily Session Tracker Modal (Trades + PostgreSQL Review + Screenshot Upload) */}
+      <AnimatePresence>
+        {dayModalDate ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+            <motion.div
+              role="dialog"
+              aria-label={`Daily journal for ${dayModalDate}`}
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+              style={{ backgroundColor: modalBg }}
+              className="sl-popover max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-current/15 p-5 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-current/10 pb-3">
+                <div>
+                  <div className="text-[10.5px] font-semibold tracking-wider uppercase opacity-55">
+                    Daily Session Tracker
+                  </div>
+                  <h2 className="mt-0.5 font-mono text-[16px] font-semibold">{dayModalDate}</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/ledger?new=1"
+                    style={{ backgroundColor: accentColor }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+                  >
+                    + Log trade
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setDayModalDate(null)}
+                    aria-label="Close daily panel"
+                    className="rounded-lg p-1 opacity-65 hover:bg-current/10 hover:opacity-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-5">
+                <div>
+                  <div className="mb-2 text-[11.5px] font-semibold">
+                    Trades ({filteredTrades.filter((t) => t.dateKey === dayModalDate).length})
+                  </div>
+                  {filteredTrades.filter((t) => t.dateKey === dayModalDate).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {filteredTrades
+                        .filter((t) => t.dateKey === dayModalDate)
+                        .map((t) => (
+                          <Link
+                            key={t.id}
+                            href={`/ledger?trade=${t.id}`}
+                            className="flex items-center justify-between rounded-xl border border-current/10 bg-current/[0.03] px-3 py-2 text-[12px] hover:bg-current/[0.06]"
+                          >
+                            <div>
+                              <div className="font-mono font-semibold">
+                                {t.symbol} · {t.direction} ({t.quantity})
+                              </div>
+                              <div className="text-[10.5px] opacity-65">
+                                {t.setupName ?? 'Discretionary'} ·{' '}
+                                {formatPrice(t.entryPrice)} → {formatPrice(t.exitPrice)}
+                              </div>
+                            </div>
+                            <div
+                              className={cn(
+                                'font-mono font-semibold tabular-nums',
+                                t.netPnl >= 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400',
+                              )}
+                            >
+                              {money(t.netPnl, currency, true)}
+                            </div>
+                          </Link>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-current/15 p-3 text-[11.5px] opacity-65">
+                      No trades logged on {dayModalDate}.
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="live-day-journal-note"
+                      className="text-[11.5px] font-semibold"
+                    >
+                      Daily Journal &amp; Reflections
+                    </label>
+                    <button
+                      type="button"
+                      disabled={savingDayNote}
+                      onClick={async () => {
+                        setSavingDayNote(true);
+                        try {
+                          const fd = new FormData();
+                          fd.set('date', dayModalDate);
+                          fd.set('notes', dayNotes[dayModalDate] ?? '');
+                          await saveDashboardDayJournalAction(fd);
+                          setToastMessage(`Saved daily journal for ${dayModalDate}`);
+                        } finally {
+                          setSavingDayNote(false);
+                        }
+                      }}
+                      style={{ backgroundColor: accentColor }}
+                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {savingDayNote ? 'Saving...' : 'Save Journal'}
+                    </button>
+                  </div>
+                  <textarea
+                    id="live-day-journal-note"
+                    rows={4}
+                    value={dayNotes[dayModalDate] ?? ''}
+                    onChange={(e) =>
+                      setDayNotes((prev) => ({ ...prev, [dayModalDate]: e.target.value }))
+                    }
+                    placeholder="Write your execution reflection, emotional notes, and lessons for this day..."
+                    className="w-full resize-none rounded-xl border border-current/15 bg-current/[0.03] p-3 text-[12px] leading-relaxed outline-none focus:border-current/35"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11.5px] font-semibold">Chart Screenshots</span>
+                    {filteredTrades.some((t) => t.dateKey === dayModalDate) ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-current/15 bg-current/[0.04] px-2.5 py-1 text-[11px] font-medium hover:bg-current/10">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>{uploadingDayImg ? 'Uploading...' : 'Attach to Trade'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingDayImg}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            const targetTrade = filteredTrades.find(
+                              (t) => t.dateKey === dayModalDate,
+                            );
+                            if (!file || !targetTrade) return;
+                            setUploadingDayImg(true);
+                            try {
+                              const fd = new FormData();
+                              fd.set('tradeId', targetTrade.id);
+                              fd.set('category', 'review');
+                              fd.set('file', file);
+                              const res = await fetch('/api/uploads', { method: 'POST', body: fd });
+                              if (res.ok) {
+                                setToastMessage(`Uploaded screenshot to ${targetTrade.symbol}`);
+                                router.refresh();
+                              } else {
+                                setToastMessage('Upload failed — check file size or permissions');
+                              }
+                            } finally {
+                              setUploadingDayImg(false);
+                              e.target.value = '';
+                            }
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    ) : (
+                      <Link href="/vault" className="text-[11px] underline opacity-75">
+                        Open Vault
+                      </Link>
+                    )}
+                  </div>
+                  <p className="text-[11px] opacity-65">
+                    Screenshots attached here are encrypted and stored in your private{' '}
+                    <Link href="/vault" className="underline">
+                      Trade Vault
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
               {timeframeOpen ? (
                 <motion.div
                   initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4, scale: 0.97 }}
@@ -466,6 +656,188 @@ export function JournalDashboardClient({
       </div>
 
       {/* 4-Step Interactive Walkthrough */}
+      {/* Daily Session Tracker Modal (Trades + PostgreSQL Review + Screenshot Upload) */}
+      <AnimatePresence>
+        {dayModalDate ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+            <motion.div
+              role="dialog"
+              aria-label={`Daily journal for ${dayModalDate}`}
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+              style={{ backgroundColor: modalBg }}
+              className="sl-popover max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-current/15 p-5 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-current/10 pb-3">
+                <div>
+                  <div className="text-[10.5px] font-semibold tracking-wider uppercase opacity-55">
+                    Daily Session Tracker
+                  </div>
+                  <h2 className="mt-0.5 font-mono text-[16px] font-semibold">{dayModalDate}</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/ledger?new=1"
+                    style={{ backgroundColor: accentColor }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+                  >
+                    + Log trade
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setDayModalDate(null)}
+                    aria-label="Close daily panel"
+                    className="rounded-lg p-1 opacity-65 hover:bg-current/10 hover:opacity-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-5">
+                <div>
+                  <div className="mb-2 text-[11.5px] font-semibold">
+                    Trades ({filteredTrades.filter((t) => t.dateKey === dayModalDate).length})
+                  </div>
+                  {filteredTrades.filter((t) => t.dateKey === dayModalDate).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {filteredTrades
+                        .filter((t) => t.dateKey === dayModalDate)
+                        .map((t) => (
+                          <Link
+                            key={t.id}
+                            href={`/ledger?trade=${t.id}`}
+                            className="flex items-center justify-between rounded-xl border border-current/10 bg-current/[0.03] px-3 py-2 text-[12px] hover:bg-current/[0.06]"
+                          >
+                            <div>
+                              <div className="font-mono font-semibold">
+                                {t.symbol} · {t.direction} ({t.quantity})
+                              </div>
+                              <div className="text-[10.5px] opacity-65">
+                                {t.setupName ?? 'Discretionary'} ·{' '}
+                                {formatPrice(t.entryPrice)} → {formatPrice(t.exitPrice)}
+                              </div>
+                            </div>
+                            <div
+                              className={cn(
+                                'font-mono font-semibold tabular-nums',
+                                t.netPnl >= 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400',
+                              )}
+                            >
+                              {money(t.netPnl, currency, true)}
+                            </div>
+                          </Link>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-current/15 p-3 text-[11.5px] opacity-65">
+                      No trades logged on {dayModalDate}.
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="live-day-journal-note"
+                      className="text-[11.5px] font-semibold"
+                    >
+                      Daily Journal &amp; Reflections
+                    </label>
+                    <button
+                      type="button"
+                      disabled={savingDayNote}
+                      onClick={async () => {
+                        setSavingDayNote(true);
+                        try {
+                          const fd = new FormData();
+                          fd.set('date', dayModalDate);
+                          fd.set('notes', dayNotes[dayModalDate] ?? '');
+                          await saveDashboardDayJournalAction(fd);
+                          setToastMessage(`Saved daily journal for ${dayModalDate}`);
+                        } finally {
+                          setSavingDayNote(false);
+                        }
+                      }}
+                      style={{ backgroundColor: accentColor }}
+                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {savingDayNote ? 'Saving...' : 'Save Journal'}
+                    </button>
+                  </div>
+                  <textarea
+                    id="live-day-journal-note"
+                    rows={4}
+                    value={dayNotes[dayModalDate] ?? ''}
+                    onChange={(e) =>
+                      setDayNotes((prev) => ({ ...prev, [dayModalDate]: e.target.value }))
+                    }
+                    placeholder="Write your execution reflection, emotional notes, and lessons for this day..."
+                    className="w-full resize-none rounded-xl border border-current/15 bg-current/[0.03] p-3 text-[12px] leading-relaxed outline-none focus:border-current/35"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11.5px] font-semibold">Chart Screenshots</span>
+                    {filteredTrades.some((t) => t.dateKey === dayModalDate) ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-current/15 bg-current/[0.04] px-2.5 py-1 text-[11px] font-medium hover:bg-current/10">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>{uploadingDayImg ? 'Uploading...' : 'Attach to Trade'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingDayImg}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            const targetTrade = filteredTrades.find(
+                              (t) => t.dateKey === dayModalDate,
+                            );
+                            if (!file || !targetTrade) return;
+                            setUploadingDayImg(true);
+                            try {
+                              const fd = new FormData();
+                              fd.set('tradeId', targetTrade.id);
+                              fd.set('category', 'review');
+                              fd.set('file', file);
+                              const res = await fetch('/api/uploads', { method: 'POST', body: fd });
+                              if (res.ok) {
+                                setToastMessage(`Uploaded screenshot to ${targetTrade.symbol}`);
+                                router.refresh();
+                              } else {
+                                setToastMessage('Upload failed — check file size or permissions');
+                              }
+                            } finally {
+                              setUploadingDayImg(false);
+                              e.target.value = '';
+                            }
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    ) : (
+                      <Link href="/vault" className="text-[11px] underline opacity-75">
+                        Open Vault
+                      </Link>
+                    )}
+                  </div>
+                  <p className="text-[11px] opacity-65">
+                    Screenshots attached here are encrypted and stored in your private{' '}
+                    <Link href="/vault" className="underline">
+                      Trade Vault
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
+
       <AnimatePresence>
         {tourOpen ? (
           <motion.div
@@ -790,7 +1162,10 @@ export function JournalDashboardClient({
               <button
                 key={dateStr}
                 type="button"
-                onClick={() => setSelectedDate(dateStr)}
+                onClick={() => {
+                  setSelectedDate(dateStr);
+                  setDayModalDate(dateStr);
+                }}
                 className={cn(
                   'group flex h-[68px] flex-col items-stretch justify-between rounded-xl border p-1.5 text-left transition',
                   isSelected
@@ -997,6 +1372,188 @@ export function JournalDashboardClient({
               Open Review Room
             </Link>
           </section>
+
+      {/* Daily Session Tracker Modal (Trades + PostgreSQL Review + Screenshot Upload) */}
+      <AnimatePresence>
+        {dayModalDate ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+            <motion.div
+              role="dialog"
+              aria-label={`Daily journal for ${dayModalDate}`}
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+              style={{ backgroundColor: modalBg }}
+              className="sl-popover max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-current/15 p-5 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-current/10 pb-3">
+                <div>
+                  <div className="text-[10.5px] font-semibold tracking-wider uppercase opacity-55">
+                    Daily Session Tracker
+                  </div>
+                  <h2 className="mt-0.5 font-mono text-[16px] font-semibold">{dayModalDate}</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/ledger?new=1"
+                    style={{ backgroundColor: accentColor }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+                  >
+                    + Log trade
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setDayModalDate(null)}
+                    aria-label="Close daily panel"
+                    className="rounded-lg p-1 opacity-65 hover:bg-current/10 hover:opacity-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-5">
+                <div>
+                  <div className="mb-2 text-[11.5px] font-semibold">
+                    Trades ({filteredTrades.filter((t) => t.dateKey === dayModalDate).length})
+                  </div>
+                  {filteredTrades.filter((t) => t.dateKey === dayModalDate).length > 0 ? (
+                    <div className="space-y-1.5">
+                      {filteredTrades
+                        .filter((t) => t.dateKey === dayModalDate)
+                        .map((t) => (
+                          <Link
+                            key={t.id}
+                            href={`/ledger?trade=${t.id}`}
+                            className="flex items-center justify-between rounded-xl border border-current/10 bg-current/[0.03] px-3 py-2 text-[12px] hover:bg-current/[0.06]"
+                          >
+                            <div>
+                              <div className="font-mono font-semibold">
+                                {t.symbol} · {t.direction} ({t.quantity})
+                              </div>
+                              <div className="text-[10.5px] opacity-65">
+                                {t.setupName ?? 'Discretionary'} ·{' '}
+                                {formatPrice(t.entryPrice)} → {formatPrice(t.exitPrice)}
+                              </div>
+                            </div>
+                            <div
+                              className={cn(
+                                'font-mono font-semibold tabular-nums',
+                                t.netPnl >= 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400',
+                              )}
+                            >
+                              {money(t.netPnl, currency, true)}
+                            </div>
+                          </Link>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-current/15 p-3 text-[11.5px] opacity-65">
+                      No trades logged on {dayModalDate}.
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="live-day-journal-note"
+                      className="text-[11.5px] font-semibold"
+                    >
+                      Daily Journal &amp; Reflections
+                    </label>
+                    <button
+                      type="button"
+                      disabled={savingDayNote}
+                      onClick={async () => {
+                        setSavingDayNote(true);
+                        try {
+                          const fd = new FormData();
+                          fd.set('date', dayModalDate);
+                          fd.set('notes', dayNotes[dayModalDate] ?? '');
+                          await saveDashboardDayJournalAction(fd);
+                          setToastMessage(`Saved daily journal for ${dayModalDate}`);
+                        } finally {
+                          setSavingDayNote(false);
+                        }
+                      }}
+                      style={{ backgroundColor: accentColor }}
+                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {savingDayNote ? 'Saving...' : 'Save Journal'}
+                    </button>
+                  </div>
+                  <textarea
+                    id="live-day-journal-note"
+                    rows={4}
+                    value={dayNotes[dayModalDate] ?? ''}
+                    onChange={(e) =>
+                      setDayNotes((prev) => ({ ...prev, [dayModalDate]: e.target.value }))
+                    }
+                    placeholder="Write your execution reflection, emotional notes, and lessons for this day..."
+                    className="w-full resize-none rounded-xl border border-current/15 bg-current/[0.03] p-3 text-[12px] leading-relaxed outline-none focus:border-current/35"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11.5px] font-semibold">Chart Screenshots</span>
+                    {filteredTrades.some((t) => t.dateKey === dayModalDate) ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-current/15 bg-current/[0.04] px-2.5 py-1 text-[11px] font-medium hover:bg-current/10">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        <span>{uploadingDayImg ? 'Uploading...' : 'Attach to Trade'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingDayImg}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            const targetTrade = filteredTrades.find(
+                              (t) => t.dateKey === dayModalDate,
+                            );
+                            if (!file || !targetTrade) return;
+                            setUploadingDayImg(true);
+                            try {
+                              const fd = new FormData();
+                              fd.set('tradeId', targetTrade.id);
+                              fd.set('category', 'review');
+                              fd.set('file', file);
+                              const res = await fetch('/api/uploads', { method: 'POST', body: fd });
+                              if (res.ok) {
+                                setToastMessage(`Uploaded screenshot to ${targetTrade.symbol}`);
+                                router.refresh();
+                              } else {
+                                setToastMessage('Upload failed — check file size or permissions');
+                              }
+                            } finally {
+                              setUploadingDayImg(false);
+                              e.target.value = '';
+                            }
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    ) : (
+                      <Link href="/vault" className="text-[11px] underline opacity-75">
+                        Open Vault
+                      </Link>
+                    )}
+                  </div>
+                  <p className="text-[11px] opacity-65">
+                    Screenshots attached here are encrypted and stored in your private{' '}
+                    <Link href="/vault" className="underline">
+                      Trade Vault
+                    </Link>
+                    .
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
 
       <AnimatePresence>
         {toastMessage ? (
