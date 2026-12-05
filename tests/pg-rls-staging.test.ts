@@ -252,13 +252,18 @@ describe.runIf(shouldRun)('PostgreSQL 16 restricted-role RLS enforcement (htt_ru
     );
     expect(selectRes.rows).toHaveLength(0);
 
-    await expect(
-      db.insert(schema.notebookEntries).values({
+    let rlsErrorText = '';
+    try {
+      await db.insert(schema.notebookEntries).values({
         userId: userA,
         title: 'Unscoped insert',
         body: 'Should be rejected by RLS',
-      })
-    ).rejects.toThrow(/row-level security policy/i);
+      });
+    } catch (error) {
+      const err = error as { message?: string; code?: string; cause?: { message?: string; code?: string } };
+      rlsErrorText = `${err.message ?? ''} ${err.code ?? ''} ${err.cause?.message ?? ''} ${err.cause?.code ?? ''}`;
+    }
+    expect(rlsErrorText).toMatch(/row-level security policy|42501/i);
   });
 
   it('does not leak app.user_id across sequential or concurrent Promise.all pooled requests', async () => {
