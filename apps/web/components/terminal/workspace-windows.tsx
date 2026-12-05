@@ -121,7 +121,7 @@ const DEFAULT_OPEN: OpenMap = {
   equity: true,
   session: true,
   playbook: true,
-  trades: false,
+  trades: true,
 };
 
 const WINDOW_META: {
@@ -829,7 +829,7 @@ export function WorkspaceWindows({
                     </p>
                     <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
                       {summaryStats
-                        ? `${summaryStats.count} closed trades across ${summaryStats.tradingDays} sessions. ${summaryStats.unreviewed} trade${summaryStats.unreviewed === 1 ? '' : 's'} awaiting review.`
+                        ? `${summaryStats.count} recorded positions across ${summaryStats.tradingDays} sessions. ${summaryStats.unreviewed} trade${summaryStats.unreviewed === 1 ? '' : 's'} awaiting review.`
                         : 'Drag, snap, and resize windows or spawn any module from the dock.'}
                     </p>
                   </div>
