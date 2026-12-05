@@ -86,7 +86,7 @@ export default async function CalendarPage({
     <div>
       <PageHeader
         title="Trading Calendar"
-        description={`${monthLabel} · ${monthTrades} trades · ${greenDays} green / ${redDays} red sessions`}
+        description={`${monthLabel} · ${monthTrades} trade${monthTrades === 1 ? '' : 's'} · ${greenDays} green / ${redDays} red sessions`}
         actions={
           <div className="flex items-center gap-1">
             <Link
@@ -236,7 +236,7 @@ export default async function CalendarPage({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] text-[color:var(--color-muted-dim)]">
-              <span>{monthTrades} trades</span>
+              <span>{monthTrades} trade{monthTrades === 1 ? '' : 's'}</span>
               <span>{monthWins} wins</span>
               <span>win rate {pct(monthTrades ? monthWins / monthTrades : null)}</span>
               <span className="inline-flex items-center gap-1">◧ screenshots</span>

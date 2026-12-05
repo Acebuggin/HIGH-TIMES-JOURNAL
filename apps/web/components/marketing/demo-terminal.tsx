@@ -890,7 +890,7 @@ export function DemoTerminal() {
                           type="button"
                           onClick={() => selectDay(key)}
                           aria-pressed={selected}
-                          aria-label={`${shortDate(key)}${total ? `, ${money(total.net, 'USD', true)}, ${total.count} trades` : ', no trades'}`}
+                          aria-label={`${shortDate(key)}${total ? `, ${money(total.net, 'USD', true)}, ${total.count} ${total.count === 1 ? 'trade' : 'trades'}` : ', no trades'}`}
                           className={cn(
                             'flex h-[52px] flex-col rounded border p-1 text-left transition-colors',
                             selected

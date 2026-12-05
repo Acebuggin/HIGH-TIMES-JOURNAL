@@ -303,13 +303,14 @@ export default async function AnalyticsPage({
                 tone: 'neutral',
               },
             ].map((item) => (
-              <div key={item.label} className="bg-[color:var(--color-panel)] p-3">
+              <div key={item.label} className="min-w-0 bg-[color:var(--color-panel)] p-3">
                 <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-[color:var(--color-muted-dim)]">
                   {item.label}
                 </p>
                 <p
+                  title={item.value}
                   className={cn(
-                    'mt-1 font-mono text-[18px] font-semibold tracking-tight',
+                    'mt-1 truncate font-mono text-[18px] font-semibold tracking-tight',
                     item.tone === 'gain' && 'text-[color:var(--color-gain)]',
                     item.tone === 'loss' && 'text-[color:var(--color-loss)]',
                     item.tone === 'neutral' && 'text-[color:var(--color-ink)]'

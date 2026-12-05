@@ -146,6 +146,7 @@ export default function FeaturesPage() {
     <div className="mx-auto max-w-[1120px] px-5 py-10 sm:py-12">
       <div className="flex flex-wrap items-end justify-between gap-5 border-b border-[color:var(--color-line-soft)] pb-6">
         <SectionHeading
+          as="h1"
           eyebrow="Product"
           title="One workspace for the whole trading loop"
           description="Log a trade once. It appears in your calendar, ledger, analytics, reviews and export without a second entry."

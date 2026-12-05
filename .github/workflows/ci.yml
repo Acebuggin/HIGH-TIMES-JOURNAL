@@ -173,3 +173,19 @@ jobs:
           FILE_SIGNING_SECRET: ci-staging-file-secret-minimum-thirty-two-chars
           DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
           DATABASE_SYSTEM_URL: postgres://htt_system:htt_ci_system_password@127.0.0.1:5432/htt_staging
+
+      - name: Validate production and staging Docker Compose configurations
+        run: |
+          cleanup() {
+            rm -f .env infrastructure/staging/.env.staging
+          }
+          trap cleanup EXIT
+          cat <<'EOF' > .env
+          POSTGRES_PASSWORD=ci_owner_password_123456
+          POSTGRES_APP_PASSWORD=ci_runtime_password_123456
+          POSTGRES_SYSTEM_PASSWORD=ci_system_password_123456
+          APP_ORIGIN=https://journal.example.test
+          EOF
+          cp .env infrastructure/staging/.env.staging
+          docker compose --env-file .env -f infrastructure/docker/docker-compose.yml --profile tools config -q
+          docker compose --env-file infrastructure/staging/.env.staging -f infrastructure/staging/docker-compose.staging.yml --profile tools config -q

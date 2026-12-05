@@ -13,6 +13,7 @@ Requires=docker.service
 Type=oneshot
 WorkingDirectory=/srv/htt/app
 EnvironmentFile=/srv/htt/app/.env
+EnvironmentFile=-/etc/htt/backup.env
 ExecStart=/srv/htt/app/infrastructure/backups/backup.sh
 
 # Hardening

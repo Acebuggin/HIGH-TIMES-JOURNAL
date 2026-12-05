@@ -17,7 +17,7 @@ import { csvCell } from '@/lib/csv';
 import { assertAccountOwned } from '@/lib/services/accounts';
 import type { LedgerResult, LedgerSort } from '@/lib/ledger-query';
 
-export function toTrade(row: typeof trades.$inferSelect): Trade {
+export function toTrade(row: typeof trades.$inferSelect, imageCount?: number): Trade {
   return {
     id: row.id,
     accountId: row.accountId,
@@ -58,6 +58,7 @@ export function toTrade(row: typeof trades.$inferSelect): Trade {
     importBatchId: row.importBatchId,
     source: (row.source as Trade['source']) ?? 'manual',
     calculatorVersion: row.calculatorVersion,
+    imageCount,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -138,19 +139,37 @@ function orderFor(sort: LedgerSort | undefined): SQL[] {
   }
 }
 
+async function attachImageCounts(
+  dbc: Parameters<Parameters<typeof withTenant>[1]>[0],
+  userId: string,
+  rows: (typeof trades.$inferSelect)[]
+): Promise<Trade[]> {
+  if (rows.length === 0) return [];
+  const counts = await dbc
+    .select({
+      tradeId: tradeImages.tradeId,
+      cnt: sql<number>`count(*)::int`,
+    })
+    .from(tradeImages)
+    .where(eq(tradeImages.userId, userId))
+    .groupBy(tradeImages.tradeId);
+  const countMap = new Map(counts.map((c) => [c.tradeId, c.cnt]));
+  return rows.map((row) => toTrade(row, countMap.get(row.id) ?? 0));
+}
+
 export async function listTrades(userId: string, query: TradeQuery = {}): Promise<Trade[]> {
   await db();
   const limit = Math.min(Math.max(query.limit ?? 5000, 1), 20000);
-  const rows = await withTenant(userId, (dbc) =>
-    dbc
+  return withTenant(userId, async (dbc) => {
+    const rows = await dbc
       .select()
       .from(trades)
       .where(buildWhere(userId, query))
       .orderBy(...orderFor(query.sort))
       .limit(limit)
-      .offset(query.offset ?? 0)
-  );
-  return rows.map(toTrade);
+      .offset(query.offset ?? 0);
+    return attachImageCounts(dbc, userId, rows);
+  });
 }
 
 export async function pageTrades(
@@ -159,8 +178,8 @@ export async function pageTrades(
 ): Promise<{ trades: Trade[]; total: number }> {
   await db();
   const where = buildWhere(userId, query);
-  const [rows, counted] = await withTenant(userId, (dbc) =>
-    Promise.all([
+  return withTenant(userId, async (dbc) => {
+    const [rows, counted] = await Promise.all([
       dbc
         .select()
         .from(trades)
@@ -169,9 +188,9 @@ export async function pageTrades(
         .limit(Math.min(query.limit ?? 50, 500))
         .offset(query.offset ?? 0),
       dbc.select({ total: sql<number>`count(*)::int` }).from(trades).where(where),
-    ])
-  );
-  return { trades: rows.map(toTrade), total: counted[0]?.total ?? 0 };
+    ]);
+    return { trades: await attachImageCounts(dbc, userId, rows), total: counted[0]?.total ?? 0 };
+  });
 }
 
 export async function getTrade(
