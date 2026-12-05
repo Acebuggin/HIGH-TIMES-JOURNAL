@@ -18,7 +18,7 @@ are retained under `docs/media/obsidian/`.
 
 | Queue | Phase | State |
 | --- | --- | --- |
-| 01 | Repository integration and folder/launcher | Partial: remote verified at the baseline; outer Windows launcher created; physical repo move deferred so the active workspace and local database bindings are not broken |
+| 01 | Repository integration and folder/launcher | Partial: remote verified at the baseline; Windows launcher created and now tracked in the repository root; physical repo move deferred so the active workspace and local database bindings are not broken |
 | 02 | Design system and terminal shell | Complete for this checkpoint: semantic OBSIDIAN tokens, 52px rail, 232px contextual sidebar, mobile drawer, accessible focus/reduced motion |
 | 03 | Public website redesign | Complete: home, product, markets, pricing, resources, legal and a new isolated `/demo` |
 | 04 | Journal, calendar, ledger and media | Complete visual pass; full functional gaps listed below |
@@ -98,8 +98,8 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
 
 - The physical project move into a nested `HIGH-TIMES-JOURNAL/` folder was deliberately
   deferred. Moving the active workspace would invalidate the current runtime and the
-  relative local PGlite/attachment paths. The launcher is outside the application folder
-  and points to the verified current path.
+  relative local PGlite/attachment paths. `Launch High Times Tradings.bat` now lives in
+  the repository root and still works when placed next to the folder.
 - The real VDS, Stripe test-mode checkout, transactional email and S3-compatible storage
   remain unverified without owner-side credentials and authorization. Queue-07 runbook
   `docs/VDS_RUNBOOK.md`, the Docker `migrate` target, encrypted backup, restore drill and

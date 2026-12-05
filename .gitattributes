@@ -1,0 +1,3 @@
+# Batch files must keep CRLF line endings: cmd.exe misparses LF-only scripts,
+# which is what stopped the Windows launcher from running at all.
+*.bat text eol=crlf

@@ -40,9 +40,11 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
   an explicit selection, in the order shown. Column choices persist locally.
 - OBSIDIAN visual-QA captures for desktop and mobile routes and the owner console in
   `docs/media/obsidian/`, generated with synthetic development data.
-- A Windows launcher at `Launch High Times Tradings.bat` outside the repository: it
-  checks Node/npm, installs only when needed, applies the local migration only without
-  `DATABASE_URL`, detects port conflicts and opens the app after the health check.
+- A Windows launcher at `Launch High Times Tradings.bat` in the repository root, which
+  also works when placed next to the project folder: it checks Node/npm, installs only
+  when needed, applies the local migration only without `DATABASE_URL`, replaces a stale
+  instance of this project holding port 3100 without answering, refuses a port owned by
+  anything else, and opens the app after the health check.
 - Guided migration from the discontinued desktop journal at `/import/legacy`. It
   recognises the real 27-column export, reads the file locally until the customer
   consents to preview it, preserves session, grade, emotion, setup quality, mistakes,

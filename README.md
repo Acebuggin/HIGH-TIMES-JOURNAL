@@ -48,11 +48,12 @@ docs/               Requirements, architecture, deployment, security, release
 
 ## Windows launcher
 
-A local-development launcher is kept outside the project folder at
-`Launch High Times Tradings.bat`. It validates Node/npm, installs from the lockfile when
-needed, applies the local migration only when no `DATABASE_URL` is configured, waits for
-the health endpoint, then opens `http://127.0.0.1:3100`. Keep the launcher next to the
-`HIGH TIMES TRADINGS JOURNAL` folder.
+`Launch High Times Tradings.bat` starts the whole app with a double-click. It works both
+inside the project folder and when placed directly next to it: it validates Node/npm,
+installs from the lockfile when needed, applies the local migration only when no
+`DATABASE_URL` is configured, restarts a stale instance of this project that is still
+holding port 3100, refuses a port held by any other program, waits for the health
+endpoint, then opens `http://127.0.0.1:3100`.
 
 ## Run it locally
 
