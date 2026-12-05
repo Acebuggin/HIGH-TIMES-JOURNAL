@@ -189,3 +189,87 @@ jobs:
           cp .env infrastructure/staging/.env.staging
           docker compose --env-file .env -f infrastructure/docker/docker-compose.yml --profile tools config -q
           docker compose --env-file infrastructure/staging/.env.staging -f infrastructure/staging/docker-compose.staging.yml --profile tools config -q
+
+  compose-rehearsal:
+    name: Production Docker Compose rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: verify
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build, migrate, smoke-check, and verify restart persistence with production Docker Compose
+        run: |
+          set -euo pipefail
+          COMPOSE_CMD=(docker compose --env-file .env -f infrastructure/docker/docker-compose.yml)
+
+          cleanup() {
+            "${COMPOSE_CMD[@]}" --profile tools down -v --remove-orphans || true
+            rm -f .env
+          }
+          trap cleanup EXIT
+
+          cat <<'EOF' > .env
+          POSTGRES_PASSWORD=ci_compose_owner_password_32chars_min
+          POSTGRES_APP_PASSWORD=ci_compose_runtime_password_32chars
+          POSTGRES_SYSTEM_PASSWORD=ci_compose_system_password_32chars
+          APP_ORIGIN=http://127.0.0.1:3100
+          AUTH_SECRET=ci-compose-auth-secret-minimum-thirty-two-chars-01
+          FILE_SIGNING_SECRET=ci-compose-file-secret-minimum-thirty-two-chars-02
+          EOF
+
+          "${COMPOSE_CMD[@]}" --profile tools build migrate app
+          "${COMPOSE_CMD[@]}" up -d db --wait
+          "${COMPOSE_CMD[@]}" --profile tools run --rm migrate
+
+          MIGRATION_COUNT=$("${COMPOSE_CMD[@]}" exec -T db \
+            psql -U htt -d htt -tAc "SELECT COUNT(*) FROM htt_migrations;" | tr -d '[:space:]')
+          if [ "$MIGRATION_COUNT" != "9" ]; then
+            echo "ERROR: Expected 9 rows in htt_migrations, got '$MIGRATION_COUNT'"
+            exit 1
+          fi
+
+          "${COMPOSE_CMD[@]}" exec -T db \
+            psql -U htt -d htt -v ON_ERROR_STOP=1 -c "ALTER ROLE htt_runtime WITH PASSWORD 'ci_compose_runtime_password_32chars'; ALTER ROLE htt_system WITH PASSWORD 'ci_compose_system_password_32chars';"
+
+          "${COMPOSE_CMD[@]}" up -d app
+
+          poll_health() {
+            for i in $(seq 1 40); do
+              if curl -fsS http://127.0.0.1:3100/api/health > /dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            echo "ERROR: App health check did not become ready within 40s"
+            "${COMPOSE_CMD[@]}" logs app || true
+            return 1
+          }
+
+          poll_health
+          node scripts/smoke-check.mjs
+
+          "${COMPOSE_CMD[@]}" exec -T app sh -c 'printf "rehearsal-ok\n" > /app/.data/uploads/.rehearsal-check'
+
+          "${COMPOSE_CMD[@]}" restart db app
+          poll_health
+          node scripts/smoke-check.mjs
+
+          MARKER=$("${COMPOSE_CMD[@]}" exec -T app cat /app/.data/uploads/.rehearsal-check | tr -d '[:space:]')
+          if [ "$MARKER" != "rehearsal-ok" ]; then
+            echo "ERROR: Persistence marker did not survive restart, got '$MARKER'"
+            exit 1
+          fi
+
+          MIGRATION_COUNT_AFTER=$("${COMPOSE_CMD[@]}" exec -T db \
+            psql -U htt -d htt -tAc "SELECT COUNT(*) FROM htt_migrations;" | tr -d '[:space:]')
+          if [ "$MIGRATION_COUNT_AFTER" != "9" ]; then
+            echo "ERROR: Expected 9 rows in htt_migrations after restart, got '$MIGRATION_COUNT_AFTER'"
+            exit 1
+          fi

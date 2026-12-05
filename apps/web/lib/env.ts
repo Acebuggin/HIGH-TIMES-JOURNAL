@@ -19,9 +19,17 @@ export function authSecret(): string {
 }
 
 export function fileSigningSecret(): string {
-  return process.env.FILE_SIGNING_SECRET && process.env.FILE_SIGNING_SECRET.length >= 32
-    ? process.env.FILE_SIGNING_SECRET
-    : authSecret();
+  const value = process.env.FILE_SIGNING_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    if (!value || value.length < 32) {
+      throw new Error('FILE_SIGNING_SECRET must be at least 32 characters in production.');
+    }
+    if (value === process.env.AUTH_SECRET) {
+      throw new Error('FILE_SIGNING_SECRET must be distinct from AUTH_SECRET in production.');
+    }
+    return value;
+  }
+  return value && value.length >= 32 ? value : authSecret();
 }
 
 export function uploadDir(): string {

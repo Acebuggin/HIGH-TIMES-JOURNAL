@@ -40,8 +40,8 @@ RUN groupadd --system --gid 1001 nodejs \
  && mkdir -p /app/.data/uploads && chown -R htt:nodejs /app/.data
 
 # Standalone output keeps only the runtime dependencies.
-COPY --from=builder --chown=htt:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=htt:nodejs /app/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=htt:nodejs /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=htt:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=htt:nodejs /app/apps/web/public ./apps/web/public
 COPY --from=builder --chown=htt:nodejs /app/scripts/smoke-check.mjs ./scripts/smoke-check.mjs
 
