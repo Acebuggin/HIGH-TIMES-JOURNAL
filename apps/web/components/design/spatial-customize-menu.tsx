@@ -266,7 +266,7 @@ export function SpatialCustomizeMenu({
                 : { type: 'spring', stiffness: 420, damping: 32 }
             }
             style={{ transformOrigin: 'top right' }}
-            className="sl-popover fixed top-12 right-3 z-50 w-[min(344px,calc(100vw-24px))] max-h-[calc(100vh-72px)] overflow-y-auto rounded-2xl p-3.5 shadow-2xl"
+            className="sl-popover fixed top-12 right-3 z-50 w-[min(344px,calc(100vw-24px))] max-h-[calc(100vh-72px)] overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/[0.98] p-3.5 shadow-2xl backdrop-blur-2xl dark:border-slate-700/80 dark:bg-slate-900/[0.98]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-current/10 pb-2.5">
