@@ -203,14 +203,14 @@ export function layoutForConcept(
   }
 
   // Default: silver-spatial — Foundable reference proportions (dominant calendar, smaller staggered cards, >=30% negative space)
-  const calW = clamp(snap16(compW * 0.50), 480, 576);
-  const secW = clamp(snap16(compW * 0.32), 312, 352);
+  const calW = clamp(snap16(compW * 0.54), 512, 624);
+  const secW = clamp(snap16(compW * 0.31), 312, 352);
   const recW = clamp(snap16(secW - 16), 296, 320);
-  const gapX = clamp(snap16(compW * 0.032), 20, 36);
+  const gapX = clamp(snap16(compW * 0.03), 20, 32);
   const groupW = calW + gapX + secW;
   const startX = Math.max(20, Math.round((safeW - groupW) / 2));
 
-  const calH = clamp(snap16(compH * 0.52), 336, 368);
+  const calH = clamp(snap16(compH * 0.58), 384, 432);
   const recH = clamp(snap16(compH * 0.30), 208, 224);
   const perfH = clamp(snap16(compH * 0.50), 328, 368);
   const propH = clamp(snap16(compH * 0.30), 192, 208);
@@ -279,6 +279,15 @@ function EquityTooltip({
       </div>
     </div>
   );
+}
+
+function formatCompactPnl(value: number): string {
+  const sign = value > 0 ? '+' : value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (abs >= 1000) {
+    return `${sign}$${(abs / 1000).toFixed(1)}k`;
+  }
+  return `${sign}$${Math.round(abs)}`;
 }
 
 function getMonthGrid(year: number, monthIndex: number): (number | null)[] {
@@ -718,18 +727,18 @@ export function SpatialLabClient() {
                   {/* Split-pane Calendar Grid + Selected Day Trades (Foundable layout) */}
                   <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
                     {/* 7-column calendar grid */}
-                    <div className="grid min-w-0 flex-1 grid-cols-7 gap-y-0.5 text-center">
+                    <div className="grid min-w-0 flex-1 grid-cols-7 gap-1 text-center">
                       {WEEKDAYS.map((wd) => (
                         <div
                           key={wd}
-                          className="pb-1 text-[10px] font-medium tracking-wide uppercase opacity-50"
+                          className="pb-0.5 text-[10px] font-medium tracking-wide uppercase opacity-50"
                         >
                           {wd}
                         </div>
                       ))}
                       {monthCells.map((day, idx) => {
                         if (day === null) {
-                          return <div key={`empty-${idx}`} className="h-8" />;
+                          return <div key={`empty-${idx}`} className="h-[46px]" />;
                         }
                         const dayStr = String(day).padStart(2, '0');
                         const dateStr = `${calendarMonth}-${dayStr}`;
@@ -743,36 +752,51 @@ export function SpatialLabClient() {
                             key={dateStr}
                             type="button"
                             onClick={() => handleSelectDate(dateStr)}
-                            className="group flex h-8 flex-col items-center justify-center gap-0.5 rounded-lg transition hover:bg-current/[0.06]"
+                            className={cn(
+                              'group flex h-[46px] flex-col items-stretch justify-between rounded-lg border p-1 text-left transition',
+                              isSelected
+                                ? 'border-rose-500/45 bg-rose-500/[0.08] shadow-xs'
+                                : summary
+                                  ? 'border-current/10 bg-current/[0.03] hover:border-current/20 hover:bg-current/[0.07]'
+                                  : 'border-transparent hover:bg-current/[0.05]',
+                            )}
                           >
-                            <span
+                            <div className="flex items-center justify-between gap-0.5">
+                              <span
+                                className={cn(
+                                  'flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-[10px] tabular-nums transition',
+                                  isSelected
+                                    ? 'bg-rose-500 font-semibold text-white'
+                                    : 'font-medium opacity-80 group-hover:bg-current/10',
+                                )}
+                              >
+                                {day}
+                              </span>
+                              {summary ? (
+                                <span className="font-mono text-[9px] tabular-nums opacity-60">
+                                  {summary.tradeCount}T
+                                </span>
+                              ) : null}
+                            </div>
+                            <div
                               className={cn(
-                                'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] tabular-nums transition',
-                                isSelected
-                                  ? 'bg-rose-500 font-semibold text-white shadow-xs'
-                                  : 'group-hover:bg-current/10',
+                                'truncate text-center font-mono text-[9.5px] font-semibold leading-none tabular-nums',
+                                isWin
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : isLoss
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'opacity-25',
                               )}
                             >
-                              {day}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                'h-1 w-1 rounded-full',
-                                isWin
-                                  ? 'bg-emerald-500'
-                                  : isLoss
-                                    ? 'bg-rose-500'
-                                    : 'bg-transparent',
-                              )}
-                            />
+                              {summary ? formatCompactPnl(summary.netPnl) : '—'}
+                            </div>
                           </button>
                         );
                       })}
                     </div>
 
                     {/* Selected Day Split-Pane Trades */}
-                    <div className="flex shrink-0 flex-col border-t border-current/10 pt-2 sm:w-[196px] sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+                    <div className="flex shrink-0 flex-col border-t border-current/10 pt-2 sm:w-[176px] sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
                       <div className="mb-2 flex items-center justify-between text-[11px]">
                         <span className="font-medium opacity-75">
                           {selectedDate.slice(5)} · {dayTrades.length}{' '}
