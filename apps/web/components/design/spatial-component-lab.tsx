@@ -102,30 +102,6 @@ export function SpatialComponentLab({
 
   return (
     <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-5 pt-5 pb-20">
-      {/* Lab Header */}
-      <section className="sl-win-primary sl-win-active flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-        <div>
-          <div className="text-[10.5px] font-semibold tracking-[0.08em] uppercase opacity-55">
-            HTT Spatial Design System · Component Engineering Lab
-          </div>
-          <h1 className="mt-1 text-[18px] font-semibold tracking-tight">
-            Interactive Primitives, Bencho Blocks &amp; Glass Hierarchy
-          </h1>
-          <p className="mt-1 max-w-2xl text-[12.5px] opacity-75">
-            MIT-licensed Uiverse, Bencho, and Magic UI primitives adapted to Geist typography,
-            monochromatic silver-glass tokens, and reduced-motion accessibility.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <ElasticSwitch
-            checked={dark}
-            onCheckedChange={onToggleDark}
-            label={dark ? 'Midnight (Dark)' : 'Glacier (Light)'}
-          />
-        </div>
-      </section>
-
       {/* Primary Interactive Grid */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {/* 1. SpatialDepthCard */}

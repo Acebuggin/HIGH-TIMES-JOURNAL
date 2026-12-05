@@ -621,46 +621,82 @@ export function SpatialLabClient() {
           />
 
           {viewMode === 'workspace' ? (
-            <div
-              role="tablist"
-              aria-label="Spatial material concept"
-              className="hidden items-center gap-1 rounded-full border border-current/10 bg-current/[0.04] p-0.5 lg:flex"
-            >
-              {CONCEPT_OPTIONS.map((opt) => {
-                const selected = concept === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setConcept(opt.id)}
-                    style={{
-                      backgroundColor: selected
-                        ? dark
-                          ? 'rgba(248, 250, 252, 0.18)'
-                          : 'rgba(15, 20, 28, 0.12)'
-                        : 'transparent',
-                      color: 'var(--sl-ink)',
-                    }}
-                    className={cn(
-                      'rounded-full px-2.5 py-1 text-[11px] font-medium',
-                      selected ? 'shadow-xs' : 'opacity-65 hover:opacity-100',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <nav
+                aria-label="Open windows"
+                className="hidden shrink-0 items-center gap-0.5 rounded-full border border-current/10 bg-current/[0.04] px-1.5 py-0.5 lg:flex"
+              >
+                {WINDOW_METAS.map((win) => {
+                  const isOpen = openWindows[win.id];
+                  const isFocused = isOpen && focusedId === win.id;
+                  return (
+                    <button
+                      key={win.id}
+                      type="button"
+                      onClick={() => focusWindow(win.id)}
+                      className={cn(
+                        'flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap transition',
+                        isFocused
+                          ? 'bg-current/12 opacity-100'
+                          : isOpen
+                            ? 'opacity-80 hover:bg-current/[0.06] hover:opacity-100'
+                            : 'opacity-45 hover:bg-current/[0.06] hover:opacity-80',
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'h-1.5 w-1.5 rounded-full',
+                          isFocused
+                            ? 'bg-emerald-500'
+                            : isOpen
+                              ? 'bg-current opacity-60'
+                              : 'border border-current bg-transparent opacity-50',
+                        )}
+                      />
+                      <span className="whitespace-nowrap">{win.shortTitle}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div
+                role="tablist"
+                aria-label="Spatial material concept"
+                className="hidden shrink-0 items-center gap-1 rounded-full border border-current/10 bg-current/[0.04] p-0.5 2xl:flex"
+              >
+                {CONCEPT_OPTIONS.map((opt) => {
+                  const selected = concept === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setConcept(opt.id)}
+                      style={{
+                        backgroundColor: selected
+                          ? dark
+                            ? 'rgba(248, 250, 252, 0.18)'
+                            : 'rgba(15, 20, 28, 0.12)'
+                          : 'transparent',
+                        color: 'var(--sl-ink)',
+                      }}
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap',
+                        selected ? 'shadow-xs' : 'opacity-65 hover:opacity-100',
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
-          <span className="hidden font-mono text-[11px] opacity-70 md:inline">
-            Sat, Dec 5
-          </span>
-
+        <div className="flex shrink-0 items-center gap-2">
           <ElasticSwitch
             checked={dark}
             onCheckedChange={setDark}
@@ -705,10 +741,6 @@ export function SpatialLabClient() {
               </button>
             </>
           ) : null}
-
-          <span className="hidden rounded-full border border-current/12 px-2 py-0.5 font-mono text-[10px] opacity-65 xl:inline">
-            Dev Lab · Synthetic
-          </span>
         </div>
       </header>
 
@@ -726,48 +758,6 @@ export function SpatialLabClient() {
             isCompact ? 'flex flex-col gap-3 p-4 pb-24' : 'overflow-hidden',
           )}
         >
-          {/* Top-Left Open-Window Navigator Pill */}
-          <nav
-            aria-label="Open windows"
-            className={cn(
-              'sl-pill-nav z-40 flex flex-wrap items-center gap-1 rounded-full px-2 py-1',
-              isCompact ? 'self-start' : 'absolute top-3 left-4',
-            )}
-          >
-            {WINDOW_METAS.map((win) => {
-              const isOpen = openWindows[win.id];
-              const isFocused = isOpen && focusedId === win.id;
-              return (
-                <button
-                  key={win.id}
-                  type="button"
-                  onClick={() => focusWindow(win.id)}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition',
-                    isFocused
-                      ? 'bg-current/12 opacity-100'
-                      : isOpen
-                        ? 'opacity-80 hover:bg-current/[0.06] hover:opacity-100'
-                        : 'opacity-45 hover:bg-current/[0.06] hover:opacity-80',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full',
-                      isFocused
-                        ? 'bg-emerald-500'
-                        : isOpen
-                          ? 'bg-current opacity-60'
-                          : 'border border-current bg-transparent opacity-50',
-                    )}
-                  />
-                  <span>{win.shortTitle}</span>
-                </button>
-              );
-            })}
-          </nav>
-
           {/* Floating Windows */}
           <AnimatePresence>
             {openWindows.calendar ? (
