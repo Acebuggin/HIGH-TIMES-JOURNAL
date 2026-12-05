@@ -23,7 +23,6 @@ import { cn, money } from '@/lib/utils';
 import { useTheme } from '@/components/theme-provider';
 import {
   SpatialDepthCard,
-  SpatialSegmentedControl,
 } from '@/components/spatial/uiverse';
 import {
   AccountBalance,
@@ -149,7 +148,6 @@ export function JournalDashboardClient({
   }, []);
   const reduceMotion = mounted && Boolean(rawReducedMotion);
 
-  const [overviewTab, setOverviewTab] = React.useState<'performance' | 'calendar'>('performance');
   const [timeframe, setTimeframe] = React.useState<TimeframeKey>('all');
   const [timeframeOpen, setTimeframeOpen] = React.useState(false);
   const [customStart, setCustomStart] = React.useState(() => shiftDateKey(todayKey, -30));
@@ -464,16 +462,6 @@ export function JournalDashboardClient({
             <Upload className="h-3.5 w-3.5 opacity-75" />
             <span>Import CSV</span>
           </Link>
-
-          <SpatialSegmentedControl
-            ariaLabel="Dashboard view mode"
-            value={overviewTab}
-            onValueChange={(v) => setOverviewTab(v as 'performance' | 'calendar')}
-            options={[
-              { value: 'performance', label: 'Performance' },
-              { value: 'calendar', label: 'Calendar' },
-            ]}
-          />
         </div>
       </div>
 
@@ -610,10 +598,8 @@ export function JournalDashboardClient({
         </section>
       ) : null}
 
-      {/* Performance Tab: Top Capture Row + 5 KPI Cards */}
-      {overviewTab === 'performance' ? (
-        <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Top Capture Row + 5 KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="sl-win-secondary flex flex-col items-center justify-center rounded-2xl border border-dashed border-current/20 p-5 text-center lg:col-span-8">
               <ImagePlus className="h-5 w-5 opacity-55" strokeWidth={1.75} />
               <div className="mt-2 text-[13px] font-semibold">
@@ -738,8 +724,6 @@ export function JournalDashboardClient({
               </div>
             </SpatialDepthCard>
           </div>
-        </>
-      ) : null}
 
       {/* Full-Width Calendar Section (PnL, Total Trades, W/L/BE) */}
       <section className="sl-win-primary sl-win-active rounded-2xl p-4 sm:p-5">
@@ -914,9 +898,7 @@ export function JournalDashboardClient({
       </section>
 
       {/* Equity Curve + Recent Trades + Discipline Streak */}
-      {overviewTab === 'performance' ? (
-        <>
-          <AccountBalance
+      <AccountBalance
             series={equitySeries}
             onRefresh={handleRefreshEquity}
             currency={currency}
@@ -1015,8 +997,6 @@ export function JournalDashboardClient({
               Open Review Room
             </Link>
           </section>
-        </>
-      ) : null}
 
       <AnimatePresence>
         {toastMessage ? (
