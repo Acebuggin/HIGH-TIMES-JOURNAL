@@ -289,15 +289,57 @@ html[data-theme='midnight'] .spatial-stage-backdrop {
 }
 
 .spatial-window {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 1.125rem;
-  backdrop-filter: blur(26px) saturate(165%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
   box-shadow:
-    0 24px 54px -20px rgba(15, 23, 42, 0.22),
-    0 2px 8px -2px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 24px 54px -20px rgba(15, 23, 42, 0.18),
+    0 2px 8px -2px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-spatial='true'] body {
+  background-image:
+    linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.58) 0%,
+      rgba(255, 255, 255, 0.08) 22%,
+      rgba(148, 163, 184, 0.22) 40%,
+      rgba(255, 255, 255, 0.54) 58%,
+      rgba(148, 163, 184, 0.16) 76%,
+      rgba(255, 255, 255, 0.44) 100%
+    ),
+    radial-gradient(860px 480px at 18% 12%, rgba(255, 255, 255, 0.76), transparent 65%),
+    linear-gradient(145deg, #d5dde8 0%, #eaedf4 48%, #cdd6e3 100%);
+}
+
+html[data-spatial='true'][data-theme='midnight'] body {
+  background-image:
+    linear-gradient(
+      118deg,
+      rgba(96, 165, 250, 0.1) 0%,
+      rgba(15, 23, 42, 0.25) 26%,
+      rgba(56, 189, 248, 0.08) 48%,
+      rgba(15, 23, 42, 0.35) 72%,
+      rgba(37, 99, 235, 0.12) 100%
+    ),
+    radial-gradient(860px 480px at 18% 12%, rgba(37, 99, 235, 0.18), transparent 65%),
+    linear-gradient(145deg, #060911 0%, #0c1220 50%, #070b14 100%);
+}
+
+html[data-spatial='true'] nav[aria-label='Application dock'] {
+  display: none;
+}
+
+html[data-spatial='true'] #main-content {
+  padding-top: 0.75rem;
+  padding-bottom: 1.25rem;
+}
+
+html[data-spatial='true'] #main-content > div {
+  max-width: none;
 }
 
 html[data-theme='midnight'] .spatial-window {

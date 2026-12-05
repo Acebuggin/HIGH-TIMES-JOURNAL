@@ -64,7 +64,7 @@ interface WindowRect {
 type LayoutMap = Record<WindowId, WindowRect>;
 type OpenMap = Record<WindowId, boolean>;
 
-const STORAGE_MODE_KEY = 'htt.dashboard.workspaceMode';
+const STORAGE_MODE_KEY = 'htt.dashboard.workspaceMode.v2';
 const STORAGE_LAYOUT_KEY = 'htt.dashboard.windowLayout.v2';
 const STORAGE_OPEN_KEY = 'htt.dashboard.openWindows.v2';
 const STORAGE_COPILOT_KEY = 'htt.dashboard.copilotOpen.v2';
@@ -317,7 +317,7 @@ export function WorkspaceWindows({
   currency?: string;
   summaryStats?: SpatialSummaryStats;
 }) {
-  const [mode, setMode] = useState<WorkspaceMode>('standard');
+  const [mode, setMode] = useState<WorkspaceMode>('windows');
   const [layout, setLayout] = useState<LayoutMap>(DEFAULT_LAYOUT);
   const [openWindows, setOpenWindows] = useState<OpenMap>(DEFAULT_OPEN);
   const [copilotOpen, setCopilotOpen] = useState<boolean>(true);
@@ -382,6 +382,16 @@ export function WorkspaceWindows({
     return () => observer.disconnect();
   }, [mode]);
 
+  useEffect(() => {
+    if (mode === 'windows') {
+      document.documentElement.dataset.spatial = 'true';
+    } else {
+      delete document.documentElement.dataset.spatial;
+    }
+    return () => {
+      delete document.documentElement.dataset.spatial;
+    };
+  }, [mode]);
   function changeMode(next: WorkspaceMode) {
     setMode(next);
     try {
@@ -661,7 +671,7 @@ export function WorkspaceWindows({
             {/* Main Spatial Glass Stage */}
             <div
               ref={canvasRef}
-              className="spatial-stage-backdrop isolate relative min-h-[780px] w-full overflow-x-auto overflow-y-hidden rounded-[22px] border border-[color:var(--color-line)] p-4 pb-24 shadow-sm"
+              className="spatial-stage-backdrop isolate relative min-h-[760px] w-full overflow-x-auto overflow-y-hidden rounded-[24px] border border-white/45 p-4 pb-24 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:border-white/10"
             >
               {/* Top-left open window pill stack */}
               <div
