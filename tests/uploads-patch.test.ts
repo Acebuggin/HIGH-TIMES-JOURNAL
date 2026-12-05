@@ -64,6 +64,9 @@ vi.mock('@/lib/db', () => {
   return {
     db: vi.fn(async () => dbc),
     getDb: vi.fn(() => dbc),
+    getSystemDb: vi.fn(() => dbc),
+    systemDb: vi.fn(async () => dbc),
+    withTenant: vi.fn(async (_userId: string, fn: (db: typeof dbc) => Promise<unknown>) => fn(dbc)),
   };
 });
 

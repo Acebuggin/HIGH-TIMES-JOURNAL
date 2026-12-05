@@ -1,8 +1,8 @@
 import 'server-only';
 import { eq } from 'drizzle-orm';
 import { billingEvents, subscriptions, users } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
+import { systemDb } from '@/lib/db';
 import { audit } from '@/lib/audit';
 import { PLANS, priceIdFor, type PlanId } from '@/lib/billing/plans';
 import {
@@ -39,7 +39,7 @@ export class BillingError extends Error {
 }
 
 export async function getSubscription(userId: string) {
-  const rows = await getDb()
+  const rows = await getSystemDb()
     .select()
     .from(subscriptions)
     .where(eq(subscriptions.userId, userId))
@@ -60,7 +60,7 @@ async function upsertSubscription(values: {
   canceledAt?: Date | null;
   lastInvoiceStatus?: string | null;
 }): Promise<void> {
-  await getDb()
+  await getSystemDb()
     .insert(subscriptions)
     .values({
       userId: values.userId,
@@ -103,7 +103,7 @@ export async function startCheckout(
   plan: PlanId,
   origin: string
 ): Promise<CheckoutResult> {
-  await db();
+  await systemDb();
   const existing = await getSubscription(user.id);
 
   if (billingMode() === 'fixture') {
@@ -122,7 +122,7 @@ export async function startCheckout(
   if (!customerId) {
     const customer = await createCustomer(user.email, user.id);
     customerId = customer.id;
-    await getDb()
+    await getSystemDb()
       .insert(subscriptions)
       .values({
         userId: user.id,
@@ -162,7 +162,7 @@ export async function openBillingPortal(userId: string, origin: string): Promise
 
 /** Test-mode activation. Never callable in a live deployment. */
 export async function activateFixtureSubscription(userId: string, plan: PlanId): Promise<void> {
-  await db();
+  await systemDb();
   if (!fixtureBillingAllowed()) {
     throw new BillingError('Test billing is disabled on this deployment.', 'fixture_disabled');
   }
@@ -195,7 +195,7 @@ export async function activateFixtureSubscription(userId: string, plan: PlanId):
 
 export async function cancelFixtureSubscription(userId: string): Promise<void> {
   if (!fixtureBillingAllowed()) throw new BillingError('Test billing is disabled.', 'fixture_disabled');
-  await getDb()
+  await getSystemDb()
     .update(subscriptions)
     .set({ cancelAtPeriodEnd: true, canceledAt: new Date(), updatedAt: new Date() })
     .where(eq(subscriptions.userId, userId));
@@ -208,7 +208,7 @@ export async function expireFixtureSubscription(userId: string): Promise<void> {
   if (!existing || existing.provider !== 'fixture') {
     throw new BillingError('No test subscription to expire.', 'no_fixture_subscription');
   }
-  await getDb()
+  await getSystemDb()
     .update(subscriptions)
     .set({ currentPeriodEnd: new Date(Date.now() - 60_000), updatedAt: new Date() })
     .where(eq(subscriptions.userId, userId));
@@ -223,7 +223,7 @@ export async function expireFixtureSubscription(userId: string): Promise<void> {
 }
 
 export async function resumeSubscription(userId: string): Promise<void> {
-  await getDb()
+  await getSystemDb()
     .update(subscriptions)
     .set({ cancelAtPeriodEnd: false, canceledAt: null, updatedAt: new Date() })
     .where(eq(subscriptions.userId, userId));
@@ -250,7 +250,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Metadata can outlive the account (or be malformed); only real users count. */
 async function verifiedUserId(candidate: string): Promise<string | null> {
   if (!UUID_RE.test(candidate)) return null;
-  const rows = await getDb().select({ id: users.id }).from(users).where(eq(users.id, candidate)).limit(1);
+  const rows = await getSystemDb().select({ id: users.id }).from(users).where(eq(users.id, candidate)).limit(1);
   return rows[0]?.id ?? null;
 }
 
@@ -262,7 +262,7 @@ async function userIdFor(object: Record<string, unknown>): Promise<string | null
   }
   const customerId = typeof object.customer === 'string' ? object.customer : null;
   if (customerId) {
-    const rows = await getDb()
+    const rows = await getSystemDb()
       .select({ userId: subscriptions.userId })
       .from(subscriptions)
       .where(eq(subscriptions.providerCustomerId, customerId))
@@ -271,7 +271,7 @@ async function userIdFor(object: Record<string, unknown>): Promise<string | null
   }
   const email = typeof object.customer_email === 'string' ? object.customer_email : null;
   if (email) {
-    const rows = await getDb().select({ id: users.id }).from(users).where(eq(users.email, email.toLowerCase())).limit(1);
+    const rows = await getSystemDb().select({ id: users.id }).from(users).where(eq(users.email, email.toLowerCase())).limit(1);
     if (rows[0]) return rows[0].id;
   }
   return null;
@@ -282,8 +282,8 @@ async function userIdFor(object: Record<string, unknown>): Promise<string | null
  * webhook log. Duplicate event ids are ignored, making retries idempotent.
  */
 export async function processStripeEvent(event: StripeEvent): Promise<string> {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const inserted = await dbc
     .insert(billingEvents)
     .values({
@@ -363,7 +363,7 @@ async function applyStripeObject(type: string, object: Record<string, unknown>):
     const userId = await userIdFor(object);
     if (!userId) return 'no_user';
     const paid = type === 'invoice.paid';
-    await getDb()
+    await getSystemDb()
       .update(subscriptions)
       .set({
         status: paid ? 'active' : 'past_due',
@@ -377,7 +377,7 @@ async function applyStripeObject(type: string, object: Record<string, unknown>):
   if (type === 'charge.refunded') {
     const userId = await userIdFor(object);
     if (!userId) return 'no_user';
-    await getDb()
+    await getSystemDb()
       .update(subscriptions)
       .set({ lastInvoiceStatus: 'refunded', updatedAt: new Date() })
       .where(eq(subscriptions.userId, userId));

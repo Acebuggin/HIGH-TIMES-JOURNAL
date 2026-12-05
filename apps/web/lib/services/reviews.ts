@@ -2,8 +2,7 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { reviews } from '@htt/db/schema';
 import type { DailyReview, ReviewInput } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 
 export function toReview(row: typeof reviews.$inferSelect): DailyReview {
   return {
@@ -27,11 +26,13 @@ export function toReview(row: typeof reviews.$inferSelect): DailyReview {
 
 export async function listReviews(userId: string, scope?: string): Promise<DailyReview[]> {
   await db();
-  const rows = await getDb()
-    .select()
-    .from(reviews)
-    .where(scope ? and(eq(reviews.userId, userId), eq(reviews.scope, scope)) : eq(reviews.userId, userId))
-    .orderBy(reviews.date);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(reviews)
+      .where(scope ? and(eq(reviews.userId, userId), eq(reviews.scope, scope)) : eq(reviews.userId, userId))
+      .orderBy(reviews.date)
+  );
   return rows.map(toReview);
 }
 
@@ -55,31 +56,36 @@ export async function saveReview(userId: string, input: ReviewInput): Promise<Da
     notes: input.notes ?? '',
   };
 
-  const rows = await getDb()
-    .insert(reviews)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [reviews.userId, reviews.scope, reviews.date],
-      set: {
-        accountId: values.accountId,
-        wentWell: values.wentWell,
-        wentWrong: values.wentWrong,
-        planAdherence: values.planAdherence,
-        emotionalState: values.emotionalState,
-        bestSetup: values.bestSetup,
-        biggestMistake: values.biggestMistake,
-        lessons: values.lessons,
-        nextSession: values.nextSession,
-        notes: values.notes,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .insert(reviews)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [reviews.userId, reviews.scope, reviews.date],
+        set: {
+          accountId: values.accountId,
+          wentWell: values.wentWell,
+          wentWrong: values.wentWrong,
+          planAdherence: values.planAdherence,
+          emotionalState: values.emotionalState,
+          bestSetup: values.bestSetup,
+          biggestMistake: values.biggestMistake,
+          lessons: values.lessons,
+          nextSession: values.nextSession,
+          notes: values.notes,
+          updatedAt: new Date(),
+        },
+      })
+      .returning()
+  );
   return toReview(rows[0]!);
 }
 
 export async function deleteReview(userId: string, id: string): Promise<void> {
-  await getDb()
-    .delete(reviews)
-    .where(and(eq(reviews.userId, userId), eq(reviews.id, id)));
+  await db();
+  await withTenant(userId, (dbc) =>
+    dbc
+      .delete(reviews)
+      .where(and(eq(reviews.userId, userId), eq(reviews.id, id)))
+  );
 }

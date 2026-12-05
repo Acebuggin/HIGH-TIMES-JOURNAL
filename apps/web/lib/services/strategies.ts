@@ -2,8 +2,7 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { strategies } from '@htt/db/schema';
 import type { Strategy } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 
 export function toStrategy(row: typeof strategies.$inferSelect): Strategy {
   return {
@@ -24,11 +23,13 @@ export function toStrategy(row: typeof strategies.$inferSelect): Strategy {
 
 export async function listStrategies(userId: string): Promise<Strategy[]> {
   await db();
-  const rows = await getDb()
-    .select()
-    .from(strategies)
-    .where(eq(strategies.userId, userId))
-    .orderBy(strategies.name);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(strategies)
+      .where(eq(strategies.userId, userId))
+      .orderBy(strategies.name)
+  );
   return rows.map(toStrategy);
 }
 
@@ -48,7 +49,6 @@ export interface StrategyInput {
 
 export async function saveStrategy(userId: string, input: StrategyInput): Promise<Strategy> {
   await db();
-  const dbc = getDb();
   const name = input.name.trim().slice(0, 120);
   if (!name) throw new Error('Strategy name is required.');
   const values = {
@@ -64,25 +64,30 @@ export async function saveStrategy(userId: string, input: StrategyInput): Promis
     notes: input.notes ?? '',
   };
 
-  if (input.id) {
-    const rows = await dbc
-      .update(strategies)
-      .set({ ...values, updatedAt: new Date() })
-      .where(and(eq(strategies.userId, userId), eq(strategies.id, input.id)))
-      .returning();
-    if (!rows[0]) throw new Error('Strategy not found.');
-    return toStrategy(rows[0]);
-  }
+  return withTenant(userId, async (dbc) => {
+    if (input.id) {
+      const rows = await dbc
+        .update(strategies)
+        .set({ ...values, updatedAt: new Date() })
+        .where(and(eq(strategies.userId, userId), eq(strategies.id, input.id)))
+        .returning();
+      if (!rows[0]) throw new Error('Strategy not found.');
+      return toStrategy(rows[0]);
+    }
 
-  const rows = await dbc
-    .insert(strategies)
-    .values({ userId, ...values })
-    .returning();
-  return toStrategy(rows[0]!);
+    const rows = await dbc
+      .insert(strategies)
+      .values({ userId, ...values })
+      .returning();
+    return toStrategy(rows[0]!);
+  });
 }
 
 export async function deleteStrategy(userId: string, id: string): Promise<void> {
-  await getDb()
-    .delete(strategies)
-    .where(and(eq(strategies.userId, userId), eq(strategies.id, id)));
+  await db();
+  await withTenant(userId, (dbc) =>
+    dbc
+      .delete(strategies)
+      .where(and(eq(strategies.userId, userId), eq(strategies.id, id)))
+  );
 }

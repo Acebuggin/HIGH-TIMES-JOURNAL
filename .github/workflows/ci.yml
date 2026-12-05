@@ -116,31 +116,57 @@ jobs:
 
       - run: npm ci
 
-      - name: Run migrations and tenant-isolation / security / export suites on PostgreSQL 16
+      - name: Run migrations and configure restricted htt_runtime role on PostgreSQL 16
         run: |
           npm run db:migrate
-          npx vitest run tests/tenant-isolation.test.ts tests/security.test.ts tests/export.test.ts
+          docker run --rm --network host -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
+            psql -h 127.0.0.1 -U postgres -d htt_staging -v ON_ERROR_STOP=1 -c "ALTER ROLE htt_runtime WITH PASSWORD 'htt_ci_runtime_password';"
         env:
           DATABASE_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+
+      - name: Verify restricted htt_runtime RLS, tenant-isolation, security & export suites
+        run: |
+          npx vitest run tests/pg-rls-staging.test.ts tests/tenant-isolation.test.ts tests/security.test.ts tests/export.test.ts
+        env:
+          HTT_RUN_PG_RLS: '1'
+          DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
       - name: Run performance benchmark (1k, 10k, 50k trades + concurrent tenants)
         run: node --conditions=react-server --import tsx scripts/perf-benchmark.mjs
         env:
-          DATABASE_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+          DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
 
-      - name: Isolated pg_dump backup and restore drill
+      - name: Run full DB and attachment disaster recovery drill
+        run: node --conditions=react-server --import tsx scripts/ci-full-dr-drill.mjs
+        env:
+          DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging
+
+      - name: Production Next.js smoke & CSP check against restricted PostgreSQL 16 role
         run: |
-          mkdir -p /tmp/htt-dr
-          docker run --rm --network host -v /tmp/htt-dr:/dump -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            pg_dump -h 127.0.0.1 -U postgres --no-owner --no-acl -Fc -f /dump/htt_staging.dump htt_staging
-          docker run --rm --network host -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE htt_restore_test;"
-          docker run --rm --network host -v /tmp/htt-dr:/dump -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            pg_restore -h 127.0.0.1 -U postgres -d htt_restore_test --no-owner --no-acl --exit-on-error /dump/htt_staging.dump
-          MIG_COUNT=$(docker run --rm --network host -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            psql -h 127.0.0.1 -U postgres -d htt_restore_test -tAc "SELECT count(*) FROM htt_migrations;")
-          echo "Restored migrations: $MIG_COUNT"
-          test "$MIG_COUNT" -ge 7
-          docker run --rm --network host -e PGPASSWORD=htt_ci_postgres_password postgres:16-alpine \
-            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE htt_restore_test;"
-          rm -rf /tmp/htt-dr
+          npm run build
+          nohup npm run start > /tmp/htt-prod.log 2>&1 &
+          PROD_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          npm run smoke
+          CSP=$(curl -sI http://127.0.0.1:3100/ | grep -i '^content-security-policy:' || true)
+          echo "$CSP"
+          if echo "$CSP" | grep -qi 'unsafe-eval'; then
+            echo "ERROR: Production CSP must not include unsafe-eval"
+            kill $PROD_PID || true
+            exit 1
+          fi
+          kill $PROD_PID || true
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: '1'
+          APP_ORIGIN: http://127.0.0.1:3100
+          AUTH_SECRET: ci-staging-auth-secret-minimum-thirty-two-chars
+          FILE_SIGNING_SECRET: ci-staging-file-secret-minimum-thirty-two-chars
+          DATABASE_URL: postgres://htt_runtime:htt_ci_runtime_password@127.0.0.1:5432/htt_staging
+          DATABASE_ADMIN_URL: postgres://postgres:htt_ci_postgres_password@127.0.0.1:5432/htt_staging

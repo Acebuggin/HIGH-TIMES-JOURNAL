@@ -11,8 +11,8 @@ import {
   trades,
   users,
 } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
+import { systemDb } from '@/lib/db';
 import { audit } from '@/lib/audit';
 import { appVersion } from '@/lib/env';
 
@@ -43,8 +43,8 @@ export interface AdminOverview {
  * to counts, billing state and account metadata.
  */
 export async function adminOverview(): Promise<AdminOverview> {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   const [userCounts, subRows, newUsers, support, storage, tradeCount, imageCount, maintenance] =
@@ -147,8 +147,8 @@ export interface AdminCustomer {
 }
 
 export async function listCustomers(search?: string, limit = 100): Promise<AdminCustomer[]> {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const rows = await dbc
     .select({
       id: users.id,
@@ -199,8 +199,8 @@ export async function setSuspension(
   suspended: boolean,
   reason: string
 ): Promise<void> {
-  await db();
-  await getDb()
+  await systemDb();
+  await getSystemDb()
     .update(users)
     .set({
       suspendedAt: suspended ? new Date() : null,
@@ -224,10 +224,10 @@ export async function setFeatureFlag(
   flag: string,
   value: boolean
 ): Promise<void> {
-  await db();
-  const rows = await getDb().select({ flags: users.featureFlags }).from(users).where(eq(users.id, userId)).limit(1);
+  await systemDb();
+  const rows = await getSystemDb().select({ flags: users.featureFlags }).from(users).where(eq(users.id, userId)).limit(1);
   const flags = { ...(rows[0]?.flags ?? {}), [flag]: value };
-  await getDb().update(users).set({ featureFlags: flags, updatedAt: new Date() }).where(eq(users.id, userId));
+  await getSystemDb().update(users).set({ featureFlags: flags, updatedAt: new Date() }).where(eq(users.id, userId));
   await audit({
     actorId: adminId,
     actorRole: 'admin',
@@ -240,7 +240,7 @@ export async function setFeatureFlag(
 
 export async function getMaintenanceMode(): Promise<boolean> {
   try {
-    const rows = await getDb()
+    const rows = await getSystemDb()
       .select()
       .from(appSettings)
       .where(eq(appSettings.key, 'maintenance'))
@@ -252,8 +252,8 @@ export async function getMaintenanceMode(): Promise<boolean> {
 }
 
 export async function setMaintenanceMode(adminId: string, enabled: boolean): Promise<void> {
-  await db();
-  await getDb()
+  await systemDb();
+  await getSystemDb()
     .insert(appSettings)
     .values({ key: 'maintenance', value: { enabled, changedAt: new Date().toISOString() } })
     .onConflictDoUpdate({
@@ -269,23 +269,23 @@ export async function setMaintenanceMode(adminId: string, enabled: boolean): Pro
 }
 
 export async function listSecurityEvents(limit = 100) {
-  await db();
-  return getDb().select().from(securityEvents).orderBy(desc(securityEvents.createdAt)).limit(limit);
+  await systemDb();
+  return getSystemDb().select().from(securityEvents).orderBy(desc(securityEvents.createdAt)).limit(limit);
 }
 
 export async function listAuditLogs(limit = 100) {
-  await db();
-  return getDb().select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
+  await systemDb();
+  return getSystemDb().select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
 }
 
 export async function listBillingEvents(limit = 50) {
-  await db();
-  return getDb().select().from(billingEvents).orderBy(desc(billingEvents.createdAt)).limit(limit);
+  await systemDb();
+  return getSystemDb().select().from(billingEvents).orderBy(desc(billingEvents.createdAt)).limit(limit);
 }
 
 export async function systemHealth() {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const started = Date.now();
   let databaseOk = true;
   try {

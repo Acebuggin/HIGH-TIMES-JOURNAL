@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { rateLimits } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -23,7 +23,7 @@ export async function rateLimit(
   if (process.env.NODE_ENV !== 'production' && process.env.RATE_LIMIT_DISABLED === '1') {
     return { allowed: true, remaining: limit, retryAfterSeconds: 0 };
   }
-  const db = getDb();
+  const db = getSystemDb();
   const now = new Date();
   const windowStart = new Date(now.getTime() - windowSeconds * 1000);
 
@@ -51,7 +51,7 @@ export async function rateLimit(
 }
 
 export async function resetRateLimit(key: string): Promise<void> {
-  await getDb().delete(rateLimits).where(eq(rateLimits.key, key));
+  await getSystemDb().delete(rateLimits).where(eq(rateLimits.key, key));
 }
 
 export function clientIp(headers: Headers): string {

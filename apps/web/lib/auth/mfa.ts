@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { users } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
 import { authSecret } from '@/lib/env';
 import { verifyPassword } from '@/lib/auth/password';
 import { sessionCookieOptions } from '@/lib/auth/session';
@@ -75,7 +75,7 @@ export interface MfaState {
 }
 
 export async function getMfaState(userId: string, email: string): Promise<MfaState> {
-  const rows = await getDb()
+  const rows = await getSystemDb()
     .select({
       secret: users.mfaSecret,
       enabled: users.mfaEnabled,
@@ -94,7 +94,7 @@ export async function getMfaState(userId: string, email: string): Promise<MfaSta
 }
 
 export async function beginMfaEnrolment(userId: string): Promise<void> {
-  const dbc = getDb();
+  const dbc = getSystemDb();
   const rows = await dbc
     .select({ mfaEnabled: users.mfaEnabled })
     .from(users)
@@ -111,14 +111,14 @@ export async function beginMfaEnrolment(userId: string): Promise<void> {
 }
 
 export async function cancelMfaEnrolment(userId: string): Promise<void> {
-  await getDb()
+  await getSystemDb()
     .update(users)
     .set({ mfaSecret: null, mfaEnabled: false, mfaRecoveryCodes: [], updatedAt: new Date() })
     .where(eq(users.id, userId));
 }
 
 export async function confirmMfaEnrolment(userId: string, code: string): Promise<string[] | null> {
-  const rows = await getDb()
+  const rows = await getSystemDb()
     .select({ secret: users.mfaSecret, enabled: users.mfaEnabled })
     .from(users)
     .where(eq(users.id, userId))
@@ -131,7 +131,7 @@ export async function confirmMfaEnrolment(userId: string, code: string): Promise
 
   const recoveryCodes = generateRecoveryCodes();
   const hashes = recoveryCodes.map((recovery) => hashRecoveryCode(userId, recovery));
-  await getDb()
+  await getSystemDb()
     .update(users)
     .set({
       mfaEnabled: true,
@@ -147,7 +147,7 @@ export async function confirmMfaEnrolment(userId: string, code: string): Promise
 
 /** Requires both the password and a current code (or a recovery code). */
 export async function disableMfa(userId: string, password: string, code: string): Promise<boolean> {
-  const rows = await getDb().select().from(users).where(eq(users.id, userId)).limit(1);
+  const rows = await getSystemDb().select().from(users).where(eq(users.id, userId)).limit(1);
   const row = rows[0];
   if (!row || !row.mfaSecret) return false;
   if (!(await verifyPassword(password, row.passwordHash))) return false;
@@ -156,7 +156,7 @@ export async function disableMfa(userId: string, password: string, code: string)
   const valid = recoveryIndex >= 0 || verifyTotp(row.mfaSecret, code).ok;
   if (!valid) return false;
 
-  await getDb()
+  await getSystemDb()
     .update(users)
     .set({ mfaSecret: null, mfaEnabled: false, mfaRecoveryCodes: [], mfaLastCounter: 0, updatedAt: new Date() })
     .where(eq(users.id, userId));
@@ -176,7 +176,7 @@ export type MfaLoginResult =
  * Recovery codes are single-use: using one disables MFA and requires re-enrolment.
  */
 export async function verifyMfaLogin(userId: string, input: string): Promise<MfaLoginResult> {
-  const rows = await getDb().select().from(users).where(eq(users.id, userId)).limit(1);
+  const rows = await getSystemDb().select().from(users).where(eq(users.id, userId)).limit(1);
   const row = rows[0];
   if (!row?.mfaEnabled || !row.mfaSecret) return { ok: false, reason: 'not_enabled' };
 
@@ -187,7 +187,7 @@ export async function verifyMfaLogin(userId: string, input: string): Promise<Mfa
     const remaining = [...(row.mfaRecoveryCodes ?? [])];
     remaining.splice(recoveryIndex, 1);
     // A recovery code is a one-time bypass: MFA turns off and must be re-enrolled.
-    await getDb()
+    await getSystemDb()
       .update(users)
       .set({
         mfaEnabled: false,
@@ -204,7 +204,7 @@ export async function verifyMfaLogin(userId: string, input: string): Promise<Mfa
   if (!result.ok) {
     return { ok: false, reason: result.reason === 'replayed' ? 'replayed' : 'invalid' };
   }
-  await getDb()
+  await getSystemDb()
     .update(users)
     .set({ mfaLastCounter: result.counter ?? 0, updatedAt: new Date() })
     .where(eq(users.id, userId));

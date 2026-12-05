@@ -2,8 +2,7 @@ import 'server-only';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { tradeImages, trades, users } from '@htt/db/schema';
 import type { ImageCategory, TradeImage } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 import { deleteImage, MAX_IMAGE_BYTES, putImage, signedFileUrl } from '@/lib/storage';
 import { audit } from '@/lib/audit';
 
@@ -26,22 +25,23 @@ export function toImage(row: typeof tradeImages.$inferSelect): TradeImage {
 
 export async function storageUsage(userId: string): Promise<{ usedBytes: number; allowanceBytes: number }> {
   await db();
-  const dbc = getDb();
-  const [used, allowance] = await Promise.all([
-    dbc
-      .select({ bytes: sql<number>`coalesce(sum(${tradeImages.byteSize}), 0)::double precision` })
-      .from(tradeImages)
-      .where(eq(tradeImages.userId, userId)),
-    dbc
-      .select({ bytes: users.storageAllowanceBytes })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1),
-  ]);
-  return {
-    usedBytes: used[0]?.bytes ?? 0,
-    allowanceBytes: allowance[0]?.bytes ?? 2 * 1024 * 1024 * 1024,
-  };
+  return withTenant(userId, async (dbc) => {
+    const [used, allowance] = await Promise.all([
+      dbc
+        .select({ bytes: sql<number>`coalesce(sum(${tradeImages.byteSize}), 0)::double precision` })
+        .from(tradeImages)
+        .where(eq(tradeImages.userId, userId)),
+      dbc
+        .select({ bytes: users.storageAllowanceBytes })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1),
+    ]);
+    return {
+      usedBytes: used[0]?.bytes ?? 0,
+      allowanceBytes: allowance[0]?.bytes ?? 2 * 1024 * 1024 * 1024,
+    };
+  });
 }
 
 export interface AddImageInput {
@@ -59,12 +59,13 @@ export async function addTradeImage(
   input: AddImageInput
 ): Promise<TradeImage> {
   await db();
-  const dbc = getDb();
-  const trade = await dbc
-    .select({ id: trades.id })
-    .from(trades)
-    .where(and(eq(trades.userId, userId), eq(trades.id, input.tradeId)))
-    .limit(1);
+  const trade = await withTenant(userId, (dbc) =>
+    dbc
+      .select({ id: trades.id })
+      .from(trades)
+      .where(and(eq(trades.userId, userId), eq(trades.id, input.tradeId)))
+      .limit(1)
+  );
   if (!trade[0]) throw new Error('Trade not found.');
 
   const usage = await storageUsage(userId);
@@ -78,27 +79,31 @@ export async function addTradeImage(
       ? await putImage(userId, input.thumbData)
       : null;
   const thumbKey = thumbStored ? thumbStored.key : stored.key;
-  const order = await dbc
-    .select({ max: sql<number>`coalesce(max(${tradeImages.sortOrder}), -1)::int` })
-    .from(tradeImages)
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, input.tradeId)));
 
-  const rows = await dbc
-    .insert(tradeImages)
-    .values({
-      userId,
-      tradeId: input.tradeId,
-      storageKey: stored.key,
-      thumbKey,
-      caption: (input.caption ?? '').slice(0, 280),
-      category: input.category ?? 'other',
-      sortOrder: (order[0]?.max ?? -1) + 1,
-      byteSize: stored.byteSize,
-      contentType: stored.contentType,
-      width: input.width ?? null,
-      height: input.height ?? null,
-    })
-    .returning();
+  const rows = await withTenant(userId, async (dbc) => {
+    const order = await dbc
+      .select({ max: sql<number>`coalesce(max(${tradeImages.sortOrder}), -1)::int` })
+      .from(tradeImages)
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, input.tradeId)));
+
+    return dbc
+      .insert(tradeImages)
+      .values({
+        userId,
+        tradeId: input.tradeId,
+        storageKey: stored.key,
+        thumbKey,
+        caption: (input.caption ?? '').slice(0, 280),
+        category: input.category ?? 'other',
+        sortOrder: (order[0]?.max ?? -1) + 1,
+        byteSize: stored.byteSize,
+        contentType: stored.contentType,
+        width: input.width ?? null,
+        height: input.height ?? null,
+      })
+      .returning();
+  });
+
   await audit({
     actorId: userId,
     actorRole: 'customer',
@@ -112,11 +117,13 @@ export async function addTradeImage(
 
 export async function listTradeImages(userId: string, tradeId: string): Promise<TradeImage[]> {
   await db();
-  const rows = await getDb()
-    .select()
-    .from(tradeImages)
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, tradeId)))
-    .orderBy(tradeImages.sortOrder);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(tradeImages)
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, tradeId)))
+      .orderBy(tradeImages.sortOrder)
+  );
   return rows.map(toImage);
 }
 
@@ -127,22 +134,26 @@ export async function listAllImages(
   const limit = typeof options === 'number' ? options : (options.limit ?? 240);
   const offset = typeof options === 'number' ? 0 : (options.offset ?? 0);
   await db();
-  const rows = await getDb()
-    .select()
-    .from(tradeImages)
-    .where(eq(tradeImages.userId, userId))
-    .orderBy(desc(tradeImages.createdAt))
-    .limit(limit)
-    .offset(offset);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(tradeImages)
+      .where(eq(tradeImages.userId, userId))
+      .orderBy(desc(tradeImages.createdAt))
+      .limit(limit)
+      .offset(offset)
+  );
   return rows.map(toImage);
 }
 
 export async function countAllImages(userId: string): Promise<number> {
   await db();
-  const rows = await getDb()
-    .select({ count: sql<number>`count(*)::int` })
-    .from(tradeImages)
-    .where(eq(tradeImages.userId, userId));
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select({ count: sql<number>`count(*)::int` })
+      .from(tradeImages)
+      .where(eq(tradeImages.userId, userId))
+  );
   return rows[0]?.count ?? 0;
 }
 
@@ -152,31 +163,36 @@ export async function updateImage(
   patch: { caption?: string; category?: ImageCategory; sortOrder?: number }
 ): Promise<TradeImage> {
   await db();
-  const rows = await getDb()
-    .update(tradeImages)
-    .set({
-      caption: patch.caption?.slice(0, 280),
-      category: patch.category,
-      sortOrder: patch.sortOrder,
-    })
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)))
-    .returning();
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .update(tradeImages)
+      .set({
+        caption: patch.caption?.slice(0, 280),
+        category: patch.category,
+        sortOrder: patch.sortOrder,
+      })
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)))
+      .returning()
+  );
   if (!rows[0]) throw new Error('Screenshot not found.');
   return toImage(rows[0]);
 }
 
 export async function removeImage(userId: string, id: string): Promise<void> {
   await db();
-  const dbc = getDb();
-  const rows = await dbc
-    .select({ storageKey: tradeImages.storageKey, thumbKey: tradeImages.thumbKey })
-    .from(tradeImages)
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)))
-    .limit(1);
-  if (!rows[0]) return;
-  await dbc.delete(tradeImages).where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)));
-  await deleteImage(rows[0].storageKey);
-  if (rows[0].thumbKey && rows[0].thumbKey !== rows[0].storageKey) {
-    await deleteImage(rows[0].thumbKey);
+  const removed = await withTenant(userId, async (dbc) => {
+    const rows = await dbc
+      .select({ storageKey: tradeImages.storageKey, thumbKey: tradeImages.thumbKey })
+      .from(tradeImages)
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)))
+      .limit(1);
+    if (!rows[0]) return null;
+    await dbc.delete(tradeImages).where(and(eq(tradeImages.userId, userId), eq(tradeImages.id, id)));
+    return rows[0];
+  });
+  if (!removed) return;
+  await deleteImage(removed.storageKey);
+  if (removed.thumbKey && removed.thumbKey !== removed.storageKey) {
+    await deleteImage(removed.thumbKey);
   }
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, isNull, lte } from 'drizzle-orm';
 import { subscriptions, users } from '@htt/db/schema';
-import { db, getDb } from '@/lib/db';
+import { getSystemDb, systemDb } from '@/lib/db';
 import { sendEmail, trialEndingEmail, type EmailMessage, type SendResult } from '@/lib/email';
 
 export const TRIAL_DAYS = 14;
@@ -13,8 +13,8 @@ const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
  * subscribing later upserts the same row through the normal billing flow.
  */
 export async function startTrial(userId: string, now = new Date()): Promise<void> {
-  await db();
-  await getDb()
+  await systemDb();
+  await getSystemDb()
     .insert(subscriptions)
     .values({
       userId,
@@ -38,12 +38,12 @@ export async function sendTrialEndingReminders(options: {
   now?: Date;
   send?: TrialSender;
 } = {}): Promise<{ due: number; sent: number; failed: number }> {
-  await db();
+  await systemDb();
   const now = options.now ?? new Date();
   const cutoff = new Date(now.getTime() + REMINDER_WINDOW_MS);
   const sender = options.send ?? ((message) => sendEmail(message));
 
-  const due = await getDb()
+  const due = await getSystemDb()
     .select({
       userId: subscriptions.userId,
       email: users.email,
@@ -77,7 +77,7 @@ export async function sendTrialEndingReminders(options: {
       failed += 1;
       continue;
     }
-    await getDb()
+    await getSystemDb()
       .update(subscriptions)
       .set({ trialReminderSentAt: now, updatedAt: new Date() })
       .where(and(eq(subscriptions.userId, row.userId), isNull(subscriptions.trialReminderSentAt)));

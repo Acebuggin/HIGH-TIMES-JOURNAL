@@ -22,18 +22,25 @@ Generate distinct, cryptographically random secrets on the VDS (never reuse dev 
 ```bash
 openssl rand -hex 32   # AUTH_SECRET
 openssl rand -hex 32   # FILE_SIGNING_SECRET
-openssl rand -hex 24   # POSTGRES_PASSWORD
+openssl rand -hex 24   # POSTGRES_PASSWORD (schema owner / migrate / system role)
+openssl rand -hex 24   # POSTGRES_APP_PASSWORD (restricted htt_runtime role)
 openssl rand -hex 24   # CRON_SECRET
 ```
 Populate `/opt/htt/.env` from `.env.example` with `NODE_ENV=production` and `APP_ORIGIN=https://hightimestradings.com`.
 
-## 5. PostgreSQL Setup & Migrations
+## 5. PostgreSQL Setup, Restricted Runtime Role & Migrations
 - `infrastructure/docker/docker-compose.yml` provisions `postgres:16-alpine` on the private `internal` bridge (`pgdata` volume).
-- Run migrations explicitly before starting `app`:
+- Run migrations explicitly as the schema owner (`htt`) before starting `app`:
   ```bash
   docker compose -f infrastructure/docker/docker-compose.yml --profile tools run --rm migrate
   ```
-- Verify all 7 migrations (`0001_core` through `0007_htt_app_grants`) are recorded in `htt_migrations`.
+- Set the password for the restricted runtime role `htt_runtime` (created by `0008_restricted_runtime_role` as `NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`, member of `htt_app`):
+  ```bash
+  docker compose -f infrastructure/docker/docker-compose.yml exec db \
+    psql -U htt -d htt -c "ALTER ROLE htt_runtime WITH PASSWORD '<POSTGRES_APP_PASSWORD>';"
+  ```
+- `app` connects via `DATABASE_URL` as `htt_runtime` (all customer journal services run inside `withTenant(userId, ...)` enforcing PostgreSQL RLS), with `DATABASE_ADMIN_URL` (`htt`) reserved exclusively for migrations and global pre-auth/session/webhook/admin metadata lookups.
+- Verify all 8 migrations (`0001_core` through `0008_restricted_runtime_role`) are recorded in `htt_migrations`.
 
 ## 6. Private Storage (S3 / Cloudflare R2)
 - Create a **private** bucket (no public read ACLs, Block Public Access enabled).

@@ -1,6 +1,6 @@
 import 'server-only';
 import { auditLogs } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
 
 export interface AuditInput {
   actorId?: string | null;
@@ -19,7 +19,7 @@ export interface AuditInput {
  */
 export async function audit(input: AuditInput): Promise<void> {
   try {
-    await getDb()
+    await getSystemDb()
       .insert(auditLogs)
       .values({
         actorId: input.actorId ?? null,

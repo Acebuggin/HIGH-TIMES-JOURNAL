@@ -2,8 +2,7 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { instruments } from '@htt/db/schema';
 import { INSTRUMENTS, type Instrument } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 
 export function toInstrument(row: typeof instruments.$inferSelect): Instrument {
   return {
@@ -26,50 +25,58 @@ export function toInstrument(row: typeof instruments.$inferSelect): Instrument {
 
 /** Seeds the catalogue the first time a customer opens the terminal. */
 export async function ensureInstruments(userId: string): Promise<void> {
-  const dbc = getDb();
-  const existing = await dbc
-    .select({ id: instruments.id })
-    .from(instruments)
-    .where(eq(instruments.userId, userId))
-    .limit(1);
-  if (existing.length > 0) return;
-  await dbc.insert(instruments).values(
-    INSTRUMENTS.map((instrument) => ({
-      userId,
-      symbol: instrument.symbol,
-      name: instrument.name,
-      assetClass: instrument.assetClass,
-      tickSize: instrument.tickSize,
-      tickValue: instrument.tickValue,
-      pointValue: instrument.pointValue,
-      pipSize: instrument.pipSize ?? null,
-      lotSize: instrument.lotSize ?? null,
-      contractMultiplier: instrument.contractMultiplier ?? null,
-      currency: instrument.currency,
-      defaultFees: instrument.defaultFees,
-      sector: instrument.sector,
-      isCustom: false,
-    }))
-  ).onConflictDoNothing();
+  await withTenant(userId, async (dbc) => {
+    const existing = await dbc
+      .select({ id: instruments.id })
+      .from(instruments)
+      .where(eq(instruments.userId, userId))
+      .limit(1);
+    if (existing.length > 0) return;
+    await dbc
+      .insert(instruments)
+      .values(
+        INSTRUMENTS.map((instrument) => ({
+          userId,
+          symbol: instrument.symbol,
+          name: instrument.name,
+          assetClass: instrument.assetClass,
+          tickSize: instrument.tickSize,
+          tickValue: instrument.tickValue,
+          pointValue: instrument.pointValue,
+          pipSize: instrument.pipSize ?? null,
+          lotSize: instrument.lotSize ?? null,
+          contractMultiplier: instrument.contractMultiplier ?? null,
+          currency: instrument.currency,
+          defaultFees: instrument.defaultFees,
+          sector: instrument.sector,
+          isCustom: false,
+        }))
+      )
+      .onConflictDoNothing();
+  });
 }
 
 export async function listInstruments(userId: string): Promise<Instrument[]> {
   await db();
   await ensureInstruments(userId);
-  const rows = await getDb()
-    .select()
-    .from(instruments)
-    .where(eq(instruments.userId, userId))
-    .orderBy(instruments.symbol);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(instruments)
+      .where(eq(instruments.userId, userId))
+      .orderBy(instruments.symbol)
+  );
   return rows.map(toInstrument);
 }
 
 export async function findInstrument(userId: string, symbol: string): Promise<Instrument | null> {
-  const rows = await getDb()
-    .select()
-    .from(instruments)
-    .where(and(eq(instruments.userId, userId), eq(instruments.symbol, symbol.toUpperCase())))
-    .limit(1);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(instruments)
+      .where(and(eq(instruments.userId, userId), eq(instruments.symbol, symbol.toUpperCase())))
+      .limit(1)
+  );
   return rows[0] ? toInstrument(rows[0]) : null;
 }
 
@@ -115,32 +122,37 @@ export async function saveInstrument(userId: string, input: InstrumentInput): Pr
     isCustom: true,
   };
 
-  const rows = await getDb()
-    .insert(instruments)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [instruments.userId, instruments.symbol],
-      set: {
-        name: values.name,
-        assetClass: values.assetClass,
-        tickSize: values.tickSize,
-        tickValue: values.tickValue,
-        pointValue: values.pointValue,
-        pipSize: values.pipSize,
-        lotSize: values.lotSize,
-        contractMultiplier: values.contractMultiplier,
-        currency: values.currency,
-        defaultFees: values.defaultFees,
-        sector: values.sector,
-        notes: values.notes,
-      },
-    })
-    .returning();
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .insert(instruments)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [instruments.userId, instruments.symbol],
+        set: {
+          name: values.name,
+          assetClass: values.assetClass,
+          tickSize: values.tickSize,
+          tickValue: values.tickValue,
+          pointValue: values.pointValue,
+          pipSize: values.pipSize,
+          lotSize: values.lotSize,
+          contractMultiplier: values.contractMultiplier,
+          currency: values.currency,
+          defaultFees: values.defaultFees,
+          sector: values.sector,
+          notes: values.notes,
+        },
+      })
+      .returning()
+  );
   return toInstrument(rows[0]!);
 }
 
 export async function deleteInstrument(userId: string, symbol: string): Promise<void> {
-  await getDb()
-    .delete(instruments)
-    .where(and(eq(instruments.userId, userId), eq(instruments.symbol, symbol.toUpperCase())));
+  await db();
+  await withTenant(userId, (dbc) =>
+    dbc
+      .delete(instruments)
+      .where(and(eq(instruments.userId, userId), eq(instruments.symbol, symbol.toUpperCase())))
+  );
 }

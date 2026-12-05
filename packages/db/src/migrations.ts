@@ -420,6 +420,23 @@ export const MIGRATIONS: Migration[] = [
       END $$`,
     ],
   },
+  {
+    id: '0008_restricted_runtime_role',
+    statements: [
+      `DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'htt_runtime') THEN
+          CREATE ROLE htt_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'htt_app') THEN
+          GRANT htt_app TO htt_runtime;
+          GRANT USAGE ON SCHEMA public TO htt_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO htt_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO htt_app;
+        END IF;
+      END $$`,
+    ],
+  },
 ];
 
 export const MIGRATIONS_SQL = MIGRATIONS.map(

@@ -1,8 +1,8 @@
 import 'server-only';
 import { desc, eq } from 'drizzle-orm';
 import { supportMessages } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
+import { systemDb } from '@/lib/db';
 import { audit } from '@/lib/audit';
 import { sendEmail } from '@/lib/email';
 
@@ -14,8 +14,8 @@ export type SupportStatus = 'open' | 'resolved';
  * message. Nothing here is exposed to customers other than the reply email.
  */
 export async function listSupportMessages(status: 'open' | 'resolved' | 'all' = 'open', limit = 100) {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const bounded = Math.min(Math.max(limit, 1), 200);
   if (status === 'all') {
     return dbc.select().from(supportMessages).orderBy(desc(supportMessages.createdAt)).limit(bounded);
@@ -33,11 +33,11 @@ export async function replyToSupportMessage(
   messageId: string,
   reply: string
 ): Promise<{ delivered: boolean; provider: string }> {
-  await db();
+  await systemDb();
   const body = reply.trim().slice(0, 6000);
   if (!body) throw new Error('Write a reply before sending.');
 
-  const rows = await getDb().select().from(supportMessages).where(eq(supportMessages.id, messageId)).limit(1);
+  const rows = await getSystemDb().select().from(supportMessages).where(eq(supportMessages.id, messageId)).limit(1);
   const message = rows[0];
   if (!message) throw new Error('Support message not found.');
 
@@ -48,7 +48,7 @@ export async function replyToSupportMessage(
   });
 
   const now = new Date();
-  await getDb()
+  await getSystemDb()
     .update(supportMessages)
     .set({ adminReply: body, repliedAt: now, repliedBy: adminId, status: 'resolved', resolvedAt: now })
     .where(eq(supportMessages.id, messageId));
@@ -70,11 +70,11 @@ export async function setSupportStatus(
   messageId: string,
   status: SupportStatus
 ): Promise<void> {
-  await db();
-  const rows = await getDb().select({ id: supportMessages.id }).from(supportMessages).where(eq(supportMessages.id, messageId)).limit(1);
+  await systemDb();
+  const rows = await getSystemDb().select({ id: supportMessages.id }).from(supportMessages).where(eq(supportMessages.id, messageId)).limit(1);
   if (!rows[0]) throw new Error('Support message not found.');
 
-  await getDb()
+  await getSystemDb()
     .update(supportMessages)
     .set({ status, resolvedAt: status === 'resolved' ? new Date() : null })
     .where(eq(supportMessages.id, messageId));

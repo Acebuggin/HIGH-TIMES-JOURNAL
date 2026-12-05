@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { sessions, users } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
 
 export const SESSION_COOKIE = 'htt_session';
 const SESSION_DAYS = 30;
@@ -92,7 +92,7 @@ export interface SessionMeta {
 }
 
 export async function createSession(userId: string, meta: SessionMeta = {}): Promise<string> {
-  const db = getDb();
+  const db = getSystemDb();
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   await db.insert(sessions).values({
@@ -112,7 +112,7 @@ export async function destroyCurrentSession(): Promise<void> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (token) {
-    await getDb()
+    await getSystemDb()
       .update(sessions)
       .set({ revokedAt: new Date() })
       .where(eq(sessions.tokenHash, hashToken(token)));
@@ -124,7 +124,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const db = getDb();
+  const db = getSystemDb();
   const rows = await db
     .select({
       sessionId: sessions.id,
@@ -171,7 +171,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 }
 
 export async function listSessions(userId: string) {
-  const db = getDb();
+  const db = getSystemDb();
   return db
     .select()
     .from(sessions)

@@ -198,3 +198,15 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
 - **Queue 18 (`postgres-staging` CI job):** Added `postgres-staging` (`postgres:16-alpine` service container) to `.github/workflows/ci.yml` to run `npm run db:migrate`, `tests/tenant-isolation.test.ts`, `tests/security.test.ts`, `tests/export.test.ts`, `scripts/perf-benchmark.mjs`, and an isolated `pg_dump` / `pg_restore` drill (required because `docker`, `psql`, and `wsl` are absent on the local Windows host).
 - **Queue 19 (E2E Thumbnail/Viewer Hardening):** Updated `tests/e2e/acceptance.spec.ts` to assert distinct signed private URLs and 403 tamper protection for both the card thumbnail and the fullscreen annotated original.
 - **Queue 20 (Queue 00–20 & Agent Accounting Reconciliation):** Reconciled `docs/QUEUE_STATUS.md`, `docs/AGENT_ORCHESTRATION.md`, and `docs/OVERNIGHT_PROGRESS.md` to cover Queues 00–20 with the required classification/verification matrix and corrected total subagent accounting (`14 research + 6 self + 3 browser = 23`, peak concurrency: `7`).
+
+---
+
+## Queue 21 — Final Production Security Closure (2026-12-05)
+
+- **Restricted Runtime Role & Migration (`packages/db/src/migrations.ts`, `client.ts`, `apps/web/lib/db.ts`):**
+  - Added migration `0008_restricted_runtime_role` creating `htt_runtime` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`) as a member of `htt_app`.
+  - Added `getSystemDb()` / `systemDb()` using `DATABASE_ADMIN_URL` (falling back to `getDb()`) for migrations and global pre-auth/session/webhook/admin operations.
+  - Integrated `withTenant(userId, ...)` across all 9 customer journal services (`trades.ts`, `accounts.ts`, `strategies.ts`, `reviews.ts`, `notes.ts`, `images.ts`, `imports.ts`, `export.ts`, `instruments.ts`) while preserving explicit `userId` filters.
+- **Docker & CI Staging (`infrastructure/docker/docker-compose.yml`, `.github/workflows/ci.yml`):**
+  - Configured `app` to connect via `htt_runtime` (`DATABASE_URL`) while keeping `migrate` on `htt` (`DATABASE_ADMIN_URL`).
+  - Added `tests/pg-rls-staging.test.ts` (asserts non-superuser/non-BYPASSRLS `htt_runtime` role, cross-tenant isolation across all 9 customer tables, missing-context rejection, pool reuse, and concurrent isolation) and `scripts/ci-full-dr-drill.mjs` (multi-tenant DB + original/thumbnail upload backup & restore drill verifying counts, `netPnl`, ownership, and SHA-256 checksums), plus production `next start` + `npm run smoke` + CSP check against `htt_runtime` in CI `postgres-staging`.

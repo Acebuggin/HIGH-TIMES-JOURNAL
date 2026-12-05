@@ -20,7 +20,9 @@ export type Database = NodePgDatabase<typeof schema>;
  */
 const globalForDb = globalThis as unknown as {
   __httDb?: Database;
+  __httSystemDb?: Database;
   __httPool?: Pool;
+  __httSystemPool?: Pool;
   __httPglite?: PGlite;
   __httMigrated?: Promise<void>;
 };
@@ -74,8 +76,34 @@ export function getDb(): Database {
   return globalForDb.__httDb;
 }
 
+function createSystemDb(): Database {
+  const adminUrl = process.env.DATABASE_ADMIN_URL;
+  if (adminUrl && /^postgres(ql)?:\/\//i.test(adminUrl) && adminUrl !== databaseUrl()) {
+    const pool = new Pool({
+      connectionString: adminUrl,
+      max: Number(process.env.DATABASE_POOL_MAX ?? 10),
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+      ssl: process.env.DATABASE_SSL === 'require' ? { rejectUnauthorized: false } : undefined,
+    });
+    globalForDb.__httSystemPool = pool;
+    return drizzlePg(pool, { schema });
+  }
+  return getDb();
+}
+
+/**
+ * Returns a privileged database handle for global, pre-auth, and admin
+ * operations when DATABASE_URL is a restricted non-owner role (e.g. htt_runtime)
+ * and DATABASE_ADMIN_URL is configured. Falls back to getDb() otherwise.
+ */
+export function getSystemDb(): Database {
+  if (!globalForDb.__httSystemDb) globalForDb.__httSystemDb = createSystemDb();
+  return globalForDb.__httSystemDb;
+}
+
 /** Applies every migration exactly once per process. */
-export async function ensureSchema(db: Database = getDb()): Promise<void> {
+export async function ensureSchema(db: Database = getSystemDb()): Promise<void> {
   if (!globalForDb.__httMigrated) {
     globalForDb.__httMigrated = (async () => {
       await db.execute(sql`CREATE TABLE IF NOT EXISTS htt_migrations (
@@ -117,9 +145,12 @@ export async function withTenant<T>(
 
 export async function closeDb(): Promise<void> {
   await globalForDb.__httPool?.end();
+  await globalForDb.__httSystemPool?.end();
   await globalForDb.__httPglite?.close();
   globalForDb.__httDb = undefined;
+  globalForDb.__httSystemDb = undefined;
   globalForDb.__httPool = undefined;
+  globalForDb.__httSystemPool = undefined;
   globalForDb.__httPglite = undefined;
   globalForDb.__httMigrated = undefined;
 }

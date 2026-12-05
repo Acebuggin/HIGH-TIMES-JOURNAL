@@ -1,7 +1,7 @@
 import 'server-only';
 import { eq } from 'drizzle-orm';
 import { subscriptions } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/auth/session';
 
 export type PlanId = 'monthly' | 'annual';
@@ -133,7 +133,7 @@ export function evaluateEntitlement(
 }
 
 export async function getEntitlement(user: Pick<SessionUser, 'id' | 'suspended'>): Promise<Entitlement> {
-  const db = getDb();
+  const db = getSystemDb();
   const rows = await db
     .select({
       plan: subscriptions.plan,

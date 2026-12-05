@@ -10,8 +10,7 @@ import {
   type Trade,
   type TradeInput,
 } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 import { findInstrument, ensureInstruments } from '@/lib/services/instruments';
 import { deleteImage } from '@/lib/storage';
 import { csvCell } from '@/lib/csv';
@@ -142,13 +141,15 @@ function orderFor(sort: LedgerSort | undefined): SQL[] {
 export async function listTrades(userId: string, query: TradeQuery = {}): Promise<Trade[]> {
   await db();
   const limit = Math.min(Math.max(query.limit ?? 5000, 1), 20000);
-  const rows = await getDb()
-    .select()
-    .from(trades)
-    .where(buildWhere(userId, query))
-    .orderBy(...orderFor(query.sort))
-    .limit(limit)
-    .offset(query.offset ?? 0);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(trades)
+      .where(buildWhere(userId, query))
+      .orderBy(...orderFor(query.sort))
+      .limit(limit)
+      .offset(query.offset ?? 0)
+  );
   return rows.map(toTrade);
 }
 
@@ -157,18 +158,19 @@ export async function pageTrades(
   query: TradeQuery
 ): Promise<{ trades: Trade[]; total: number }> {
   await db();
-  const dbc = getDb();
   const where = buildWhere(userId, query);
-  const [rows, counted] = await Promise.all([
-    dbc
-      .select()
-      .from(trades)
-      .where(where)
-      .orderBy(...orderFor(query.sort))
-      .limit(Math.min(query.limit ?? 50, 500))
-      .offset(query.offset ?? 0),
-    dbc.select({ total: sql<number>`count(*)::int` }).from(trades).where(where),
-  ]);
+  const [rows, counted] = await withTenant(userId, (dbc) =>
+    Promise.all([
+      dbc
+        .select()
+        .from(trades)
+        .where(where)
+        .orderBy(...orderFor(query.sort))
+        .limit(Math.min(query.limit ?? 50, 500))
+        .offset(query.offset ?? 0),
+      dbc.select({ total: sql<number>`count(*)::int` }).from(trades).where(where),
+    ])
+  );
   return { trades: rows.map(toTrade), total: counted[0]?.total ?? 0 };
 }
 
@@ -177,20 +179,21 @@ export async function getTrade(
   id: string
 ): Promise<{ trade: Trade; images: (typeof tradeImages.$inferSelect)[] } | null> {
   await db();
-  const dbc = getDb();
-  const rows = await dbc
-    .select()
-    .from(trades)
-    .where(and(eq(trades.userId, userId), eq(trades.id, id)))
-    .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  const images = await dbc
-    .select()
-    .from(tradeImages)
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, id)))
-    .orderBy(asc(tradeImages.sortOrder), asc(tradeImages.createdAt));
-  return { trade: toTrade(row), images };
+  return withTenant(userId, async (dbc) => {
+    const rows = await dbc
+      .select()
+      .from(trades)
+      .where(and(eq(trades.userId, userId), eq(trades.id, id)))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    const images = await dbc
+      .select()
+      .from(tradeImages)
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, id)))
+      .orderBy(asc(tradeImages.sortOrder), asc(tradeImages.createdAt));
+    return { trade: toTrade(row), images };
+  });
 }
 
 export interface SaveTradeOptions {
@@ -288,29 +291,31 @@ export async function createTrade(
   const dedupeKey =
     options.dedupeKey ?? (source === 'import' ? baseKey : `${baseKey}~${randomUUID().slice(0, 8)}`);
 
-  const rows = await getDb()
-    .insert(trades)
-    .values({
-      userId,
-      importBatchId: options.importBatchId ?? null,
-      dedupeKey,
-      source,
-      ...tradeColumns(input, symbol, instrument, metrics),
-    })
-    .onConflictDoNothing()
-    .returning();
+  return withTenant(userId, async (dbc) => {
+    const rows = await dbc
+      .insert(trades)
+      .values({
+        userId,
+        importBatchId: options.importBatchId ?? null,
+        dedupeKey,
+        source,
+        ...tradeColumns(input, symbol, instrument, metrics),
+      })
+      .onConflictDoNothing()
+      .returning();
 
-  const row = rows[0];
-  if (!row) {
-    const existing = await getDb()
-      .select()
-      .from(trades)
-      .where(and(eq(trades.userId, userId), eq(trades.dedupeKey, dedupeKey)))
-      .limit(1);
-    if (existing[0]) return toTrade(existing[0]);
-    throw new Error('Could not save the trade.');
-  }
-  return toTrade(row);
+    const row = rows[0];
+    if (!row) {
+      const existing = await dbc
+        .select()
+        .from(trades)
+        .where(and(eq(trades.userId, userId), eq(trades.dedupeKey, dedupeKey)))
+        .limit(1);
+      if (existing[0]) return toTrade(existing[0]);
+      throw new Error('Could not save the trade.');
+    }
+    return toTrade(row);
+  });
 }
 
 export async function updateTrade(userId: string, id: string, input: TradeInput): Promise<Trade> {
@@ -329,14 +334,16 @@ export async function updateTrade(userId: string, id: string, input: TradeInput)
     instrument
   );
 
-  const rows = await getDb()
-    .update(trades)
-    .set({
-      ...tradeColumns(input, symbol, instrument, metrics),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(trades.userId, userId), eq(trades.id, id)))
-    .returning();
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .update(trades)
+      .set({
+        ...tradeColumns(input, symbol, instrument, metrics),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(trades.userId, userId), eq(trades.id, id)))
+      .returning()
+  );
 
   const row = rows[0];
   if (!row) throw new Error('Trade not found.');
@@ -345,12 +352,14 @@ export async function updateTrade(userId: string, id: string, input: TradeInput)
 
 export async function deleteTrade(userId: string, id: string): Promise<void> {
   await db();
-  const dbc = getDb();
-  const images = await dbc
-    .select({ storageKey: tradeImages.storageKey })
-    .from(tradeImages)
-    .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, id)));
-  await dbc.delete(trades).where(and(eq(trades.userId, userId), eq(trades.id, id)));
+  const images = await withTenant(userId, async (dbc) => {
+    const found = await dbc
+      .select({ storageKey: tradeImages.storageKey })
+      .from(tradeImages)
+      .where(and(eq(tradeImages.userId, userId), eq(tradeImages.tradeId, id)));
+    await dbc.delete(trades).where(and(eq(trades.userId, userId), eq(trades.id, id)));
+    return found;
+  });
   await Promise.all(images.map((image) => deleteImage(image.storageKey)));
 }
 
@@ -392,11 +401,13 @@ export async function duplicateTrade(userId: string, id: string): Promise<Trade>
 export async function setReviewed(userId: string, ids: string[], reviewed: boolean): Promise<number> {
   if (ids.length === 0) return 0;
   await db();
-  const rows = await getDb()
-    .update(trades)
-    .set({ reviewed, updatedAt: new Date() })
-    .where(and(eq(trades.userId, userId), inArray(trades.id, ids)))
-    .returning({ id: trades.id });
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .update(trades)
+      .set({ reviewed, updatedAt: new Date() })
+      .where(and(eq(trades.userId, userId), inArray(trades.id, ids)))
+      .returning({ id: trades.id })
+  );
   return rows.length;
 }
 

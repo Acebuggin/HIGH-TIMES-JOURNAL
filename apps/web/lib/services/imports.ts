@@ -3,19 +3,20 @@ import { and, desc, eq } from 'drizzle-orm';
 import { importBatches, importMappingTemplates, trades } from '@htt/db/schema';
 import type { ImportPreview, ImportResult, TradeInput } from '@htt/engine';
 import { roundMoney } from '@htt/engine';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { db, withTenant } from '@/lib/db';
 import { createTrade } from '@/lib/services/trades';
 import { assertAccountOwned } from '@/lib/services/accounts';
 
 export async function listImportBatches(userId: string) {
   await db();
-  return getDb()
-    .select()
-    .from(importBatches)
-    .where(eq(importBatches.userId, userId))
-    .orderBy(desc(importBatches.createdAt))
-    .limit(50);
+  return withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(importBatches)
+      .where(eq(importBatches.userId, userId))
+      .orderBy(desc(importBatches.createdAt))
+      .limit(50)
+  );
 }
 
 export async function commitImport(
@@ -39,25 +40,26 @@ export async function commitImport(
     await assertAccountOwned(userId, accountId);
   }
   await assertAccountOwned(userId, input.accountId);
-  const dbc = getDb();
 
-  const batchRows = await dbc
-    .insert(importBatches)
-    .values({
-      userId,
-      accountId: input.accountId,
-      filename: input.filename.slice(0, 240),
-      format: input.format,
-      kind: input.kind,
-      rowCount: input.rowsRead,
-      skippedCount: input.skipped,
-      status: 'committing',
-      mapping: input.mapping,
-      issues: input.issues,
-      originalPreview: input.trades.slice(0, 25),
-      committedAt: new Date(),
-    })
-    .returning({ id: importBatches.id });
+  const batchRows = await withTenant(userId, (dbc) =>
+    dbc
+      .insert(importBatches)
+      .values({
+        userId,
+        accountId: input.accountId,
+        filename: input.filename.slice(0, 240),
+        format: input.format,
+        kind: input.kind,
+        rowCount: input.rowsRead,
+        skippedCount: input.skipped,
+        status: 'committing',
+        mapping: input.mapping,
+        issues: input.issues,
+        originalPreview: input.trades.slice(0, 25),
+        committedAt: new Date(),
+      })
+      .returning({ id: importBatches.id })
+  );
   const batchId = batchRows[0]!.id;
 
   let imported = 0;
@@ -99,13 +101,15 @@ export async function commitImport(
     }
   }
 
-  await dbc
-    .update(importBatches)
-    .set({
-      tradeCount: imported,
-      status: imported > 0 ? 'committed' : 'empty',
-    })
-    .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)));
+  await withTenant(userId, (dbc) =>
+    dbc
+      .update(importBatches)
+      .set({
+        tradeCount: imported,
+        status: imported > 0 ? 'committed' : 'empty',
+      })
+      .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)))
+  );
 
   return {
     batchId,
@@ -121,25 +125,26 @@ export async function commitImport(
 /** Reverses a batch: removes only the trades created by that import. */
 export async function reverseImport(userId: string, batchId: string): Promise<number> {
   await db();
-  const dbc = getDb();
-  const owned = await dbc
-    .select({ id: importBatches.id })
-    .from(importBatches)
-    .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)))
-    .limit(1);
-  if (!owned[0]) throw new Error('Import batch not found.');
+  return withTenant(userId, async (dbc) => {
+    const owned = await dbc
+      .select({ id: importBatches.id })
+      .from(importBatches)
+      .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)))
+      .limit(1);
+    if (!owned[0]) throw new Error('Import batch not found.');
 
-  const removed = await dbc
-    .delete(trades)
-    .where(and(eq(trades.userId, userId), eq(trades.importBatchId, batchId)))
-    .returning({ id: trades.id });
+    const removed = await dbc
+      .delete(trades)
+      .where(and(eq(trades.userId, userId), eq(trades.importBatchId, batchId)))
+      .returning({ id: trades.id });
 
-  await dbc
-    .update(importBatches)
-    .set({ reversedAt: new Date(), status: 'reversed' })
-    .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)));
+    await dbc
+      .update(importBatches)
+      .set({ reversedAt: new Date(), status: 'reversed' })
+      .where(and(eq(importBatches.userId, userId), eq(importBatches.id, batchId)));
 
-  return removed.length;
+    return removed.length;
+  });
 }
 
 export interface MappingTemplate {
@@ -153,11 +158,13 @@ export interface MappingTemplate {
 /** Saved header mappings are per-customer and never shared between accounts. */
 export async function listMappingTemplates(userId: string): Promise<MappingTemplate[]> {
   await db();
-  const rows = await getDb()
-    .select()
-    .from(importMappingTemplates)
-    .where(eq(importMappingTemplates.userId, userId))
-    .orderBy(importMappingTemplates.name);
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .select()
+      .from(importMappingTemplates)
+      .where(eq(importMappingTemplates.userId, userId))
+      .orderBy(importMappingTemplates.name)
+  );
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -182,14 +189,16 @@ export async function saveMappingTemplate(
   );
   if (Object.keys(mapping).length === 0) throw new Error('The mapping is empty.');
 
-  const rows = await getDb()
-    .insert(importMappingTemplates)
-    .values({ userId, name, kind, mapping })
-    .onConflictDoUpdate({
-      target: [importMappingTemplates.userId, importMappingTemplates.name],
-      set: { kind, mapping, updatedAt: new Date() },
-    })
-    .returning();
+  const rows = await withTenant(userId, (dbc) =>
+    dbc
+      .insert(importMappingTemplates)
+      .values({ userId, name, kind, mapping })
+      .onConflictDoUpdate({
+        target: [importMappingTemplates.userId, importMappingTemplates.name],
+        set: { kind, mapping, updatedAt: new Date() },
+      })
+      .returning()
+  );
   const row = rows[0]!;
   return {
     id: row.id,
@@ -202,10 +211,12 @@ export async function saveMappingTemplate(
 
 export async function deleteMappingTemplate(userId: string, templateId: string): Promise<boolean> {
   await db();
-  const removed = await getDb()
-    .delete(importMappingTemplates)
-    .where(and(eq(importMappingTemplates.userId, userId), eq(importMappingTemplates.id, templateId)))
-    .returning({ id: importMappingTemplates.id });
+  const removed = await withTenant(userId, (dbc) =>
+    dbc
+      .delete(importMappingTemplates)
+      .where(and(eq(importMappingTemplates.userId, userId), eq(importMappingTemplates.id, templateId)))
+      .returning({ id: importMappingTemplates.id })
+  );
   return removed.length > 0;
 }
 

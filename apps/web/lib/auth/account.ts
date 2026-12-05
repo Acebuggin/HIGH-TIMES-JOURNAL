@@ -2,8 +2,8 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import { authTokens, securityEvents, sessions, tradingAccounts, users } from '@htt/db/schema';
-import { getDb } from '@/lib/db';
-import { db } from '@/lib/db';
+import { getSystemDb } from '@/lib/db';
+import { systemDb } from '@/lib/db';
 import { checkPasswordStrength, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { createSession, hashToken, type SessionMeta, type SessionUser } from '@/lib/auth/session';
 import { resetEmail, sendEmail, verificationEmail } from '@/lib/email';
@@ -30,7 +30,7 @@ function isAdminEmail(email: string): boolean {
 
 async function issueToken(userId: string, kind: 'verify' | 'reset', ttlMs: number): Promise<string> {
   const token = randomBytes(32).toString('base64url');
-  await getDb().insert(authTokens).values({
+  await getSystemDb().insert(authTokens).values({
     userId,
     kind,
     tokenHash: hashToken(token),
@@ -40,7 +40,7 @@ async function issueToken(userId: string, kind: 'verify' | 'reset', ttlMs: numbe
 }
 
 async function consumeToken(token: string, kind: 'verify' | 'reset'): Promise<string> {
-  const dbc = getDb();
+  const dbc = getSystemDb();
   const rows = await dbc
     .select()
     .from(authTokens)
@@ -66,7 +66,7 @@ async function logSecurity(
   userId?: string,
   severity = 'info'
 ): Promise<void> {
-  await getDb()
+  await getSystemDb()
     .insert(securityEvents)
     .values({
       userId: userId ?? null,
@@ -86,7 +86,7 @@ export interface RegisterInput {
 }
 
 export async function registerUser(input: RegisterInput, meta: SessionMeta): Promise<SessionUser> {
-  await db();
+  await systemDb();
   const email = normalizeEmail(input.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     throw new AuthError('Enter a valid email address.', 'email_invalid');
@@ -94,7 +94,7 @@ export async function registerUser(input: RegisterInput, meta: SessionMeta): Pro
   const strength = checkPasswordStrength(input.password);
   if (!strength.ok) throw new AuthError(strength.message ?? 'Choose a stronger password.', 'password_weak');
 
-  const dbc = getDb();
+  const dbc = getSystemDb();
   const existing = await dbc.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (existing.length > 0) {
     throw new AuthError('An account with that email already exists.', 'email_taken');
@@ -148,9 +148,9 @@ export async function loginUser(
   password: string,
   meta: SessionMeta
 ): Promise<LoginResult> {
-  await db();
+  await systemDb();
   const normalized = normalizeEmail(email);
-  const dbc = getDb();
+  const dbc = getSystemDb();
   const rows = await dbc.select().from(users).where(eq(users.email, normalized)).limit(1);
   const user = rows[0];
 
@@ -186,9 +186,9 @@ export async function loginUser(
 }
 
 export async function verifyEmail(token: string): Promise<void> {
-  await db();
+  await systemDb();
   const userId = await consumeToken(token, 'verify');
-  await getDb().update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId));
+  await getSystemDb().update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, userId));
 }
 
 /**
@@ -196,8 +196,8 @@ export async function verifyEmail(token: string): Promise<void> {
  * verify tokens are consumed so only the newest link works.
  */
 export async function resendVerification(userId: string, meta: SessionMeta): Promise<void> {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const rows = await dbc
     .select({ email: users.email, displayName: users.displayName, emailVerifiedAt: users.emailVerifiedAt })
     .from(users)
@@ -220,16 +220,16 @@ export async function resendVerification(userId: string, meta: SessionMeta): Pro
 async function revokeUserSessions(userId: string, exceptSessionId?: string): Promise<void> {
   const conditions = [eq(sessions.userId, userId), isNull(sessions.revokedAt)];
   if (exceptSessionId) conditions.push(ne(sessions.id, exceptSessionId));
-  await getDb()
+  await getSystemDb()
     .update(sessions)
     .set({ revokedAt: new Date() })
     .where(and(...conditions));
 }
 
 export async function requestPasswordReset(email: string, meta: SessionMeta): Promise<void> {
-  await db();
+  await systemDb();
   const normalized = normalizeEmail(email);
-  const dbc = getDb();
+  const dbc = getSystemDb();
   const rows = await dbc
     .select({ id: users.id, email: users.email, emailVerifiedAt: users.emailVerifiedAt })
     .from(users)
@@ -244,12 +244,12 @@ export async function requestPasswordReset(email: string, meta: SessionMeta): Pr
 }
 
 export async function resetPassword(token: string, password: string, meta: SessionMeta): Promise<void> {
-  await db();
+  await systemDb();
   const strength = checkPasswordStrength(password);
   if (!strength.ok) throw new AuthError(strength.message ?? 'Choose a stronger password.', 'password_weak');
   const userId = await consumeToken(token, 'reset');
   const passwordHash = await hashPassword(password);
-  await getDb().update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
+  await getSystemDb().update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
   await revokeUserSessions(userId);
   await logSecurity('password_reset_completed', 'Password reset completed', meta, userId);
 }
@@ -261,8 +261,8 @@ export async function changePassword(
   meta: SessionMeta,
   currentSessionId?: string
 ): Promise<void> {
-  await db();
-  const dbc = getDb();
+  await systemDb();
+  const dbc = getSystemDb();
   const rows = await dbc.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
   const user = rows[0];
   if (!user) throw new AuthError('Account not found.', 'not_found');
