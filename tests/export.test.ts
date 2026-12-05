@@ -26,7 +26,7 @@ let otherPng: Buffer;
 
 async function createUser(label: string) {
   const rows = await dbModule
-    .getDb()
+    .getSystemDb()
     .insert(dbModule.schema.users)
     .values({ email: `${label}-${randomUUID().slice(0, 8)}@example.test`, passwordHash: 'scrypt$16384$8$1$AA$AA' })
     .returning({ id: dbModule.schema.users.id });

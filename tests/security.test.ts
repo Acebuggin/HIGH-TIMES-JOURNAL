@@ -286,7 +286,7 @@ describe('auth and MFA security hardening', () => {
   });
 
   it('revokes all active sessions when resetPassword succeeds', async () => {
-    const db = dbModule.getDb();
+    const db = dbModule.getSystemDb();
     const [user] = await db
       .insert(dbModule.schema.users)
       .values({
@@ -330,7 +330,7 @@ describe('auth and MFA security hardening', () => {
   });
 
   it('rejects beginMfaEnrolment when MFA is already enabled', async () => {
-    const db = dbModule.getDb();
+    const db = dbModule.getSystemDb();
     const originalSecret = 'JBSWY3DPEHPK3PXP';
     const [user] = await db
       .insert(dbModule.schema.users)

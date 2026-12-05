@@ -35,7 +35,7 @@ beforeAll(async () => {
   images = await import('@/lib/services/images');
 
   await dbModule.ensureSchema();
-  const db = dbModule.getDb();
+  const db = dbModule.getSystemDb();
 
   for (const [id, email] of [
     [userA, `a-${userA.slice(0, 6)}@example.test`],
@@ -208,7 +208,7 @@ describe('tenant isolation', () => {
     );
     await images.addTradeImage(userA, png, { tradeId: trade.id, caption: 'Disposable chart' });
     const [stored] = await dbModule
-      .getDb()
+      .getSystemDb()
       .select({ key: dbModule.schema.tradeImages.storageKey })
       .from(dbModule.schema.tradeImages)
       .where(eq(dbModule.schema.tradeImages.tradeId, trade.id));
