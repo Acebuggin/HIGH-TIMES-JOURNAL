@@ -274,6 +274,42 @@ export default function FeaturesPage() {
         </div>
       </section>
 
+      <section className="py-8">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-blue-300)]">
+              Workspace captures
+            </p>
+            <h2 className="mt-1 text-[18px] font-semibold tracking-tight text-[color:var(--color-ink)]">
+              Inside the GLACIER glass workspace
+            </h2>
+          </div>
+          <span className="text-[11px] text-[color:var(--color-muted-dim)]">
+            Synthetic demo dataset · actual rendered routes
+          </span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { src: '/previews/dashboard-glacier.png', title: 'Command Center', note: 'KPI summary, equity pulse, today’s review status and floating dock.' },
+            { src: '/previews/calendar-glacier.png', title: 'Trading Calendar', note: 'Session-grouped month grid with day P&L, review state and trade panel.' },
+            { src: '/previews/analytics-glacier.png', title: 'Performance Lab', note: 'Cross-asset breakdowns, sample sizes, drawdown and weekday × hour heatmap.' },
+          ].map((shot) => (
+            <figure key={shot.src} className="surface overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={shot.src}
+                alt={`${shot.title} in GLACIER glass theme`}
+                className="aspect-[16/10] w-full border-b border-[color:var(--color-line-soft)] object-cover object-top"
+              />
+              <figcaption className="p-3.5">
+                <p className="text-[12.5px] font-semibold text-[color:var(--color-ink)]">{shot.title}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[color:var(--color-muted)]">{shot.note}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       <section className="grid gap-0 overflow-hidden rounded-md border border-[color:var(--color-line)] bg-[color:var(--color-panel)] sm:grid-cols-3">
         {[
           { icon: BarChart3, title: 'Built for volume', body: 'Pagination and indexed queries keep large histories usable.' },

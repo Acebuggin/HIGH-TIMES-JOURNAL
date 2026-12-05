@@ -175,3 +175,18 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
 - **Queue 00–14 Cross-Reference:** Added explicit cross-reference table in `docs/QUEUE_STATUS.md`.
 - **Multi-viewport Visual QA (`scripts/capture-glass.mjs`):** **29 checks, 0 errors** across `1280x800`, `1440x900`, `1920x1080`, `1920x1200`, `2560x1440`, `768x1024`, and `390x844` in GLACIER and MIDNIGHT (`docs/media/glass/`).
 - **Smoke & Load Verification:** `npm run smoke` (**10 passed, 0 failed**), `npm run load` (**200 requests, concurrency 10, 0 failures**).
+
+---
+
+## Queue 17 — Final Product Polish & Commercial Launch Prep (2026-12-05)
+
+- **Accessibility & Visual Polish:** Added `@media (prefers-reduced-transparency: reduce)` to `apps/web/app/globals.css` alongside `prefers-reduced-motion: reduce`; added 3 synthetic GLACIER workspace preview captures under `apps/web/public/previews/` and showcased them on `apps/web/app/(marketing)/features/page.tsx`.
+- **Workspace Organization & Launcher:** Created and isolated-tested `scripts/organize-workspace.ps1` (`-DryRun` & `-Execute`), updated `Launch High Times Tradings.bat` to support `HIGH-TIMES-JOURNAL\`, and created `docs/OWNER_DEPLOYMENT_GUIDE.md`.
+- **Verification:**
+  - Secret/private-data scan: `BAD_TRACKED_PATHS=0`, `SECRET_MATCHES=0`.
+  - `npx playwright test`: **28 passed (2.7m)** in one uninterrupted local run (`task-500`).
+  - `npm run typecheck`: **exit 0**.
+  - `npm test` (Vitest): **17 test files, 152 tests passed**.
+  - `npm run build` (Next.js 15.5.29): **exit 0**.
+  - `npm run db:migrate`: **7 migrations applied**.
+  - `npm run vds:preflight`: **29 passed, 0 failed**.

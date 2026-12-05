@@ -233,3 +233,26 @@ html[data-theme='midnight'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  html[data-theme='glacier'] {
+    --htt-rail: #f8fafc;
+    --htt-sidebar: #f1f5f9;
+    --htt-panel: #ffffff;
+    --htt-panel-hover: #f8fafc;
+  }
+
+  html[data-theme='midnight'] {
+    --htt-rail: #0b0d12;
+    --htt-sidebar: #0e1118;
+    --htt-panel: #131722;
+    --htt-panel-hover: #1a2130;
+  }
+
+  .surface,
+  .surface-soft {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

@@ -11,6 +11,7 @@ set "CLEAN_CACHE="
 
 rem This launcher works both inside the project folder and directly next to it.
 set "PROJECT=%~dp0"
+if not exist "%PROJECT%package.json" if exist "%PROJECT%HIGH-TIMES-JOURNAL\package.json" set "PROJECT=%PROJECT%HIGH-TIMES-JOURNAL\"
 if not exist "%PROJECT%package.json" if exist "%PROJECT%HIGH TIMES TRADINGS JOURNAL\package.json" set "PROJECT=%PROJECT%HIGH TIMES TRADINGS JOURNAL\"
 if not exist "%PROJECT%package.json" goto :noProject
 cd /d "%PROJECT%" || goto :noProject
