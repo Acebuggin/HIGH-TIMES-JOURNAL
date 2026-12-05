@@ -8,6 +8,7 @@ import { WorkspaceWindows } from '@/components/terminal/workspace-windows';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
 import { listAccounts } from '@/lib/services/accounts';
+import { listStrategies } from '@/lib/services/strategies';
 import { listTrades } from '@/lib/services/trades';
 import { listReviews } from '@/lib/services/reviews';
 import { storageUsage } from '@/lib/services/images';
@@ -26,10 +27,11 @@ export default async function DashboardPage({
   const params = await searchParams;
 
   const since = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000);
-  const [trades, accounts, reviews, usage, entitlement] = await Promise.all([
+  const [trades, accounts, reviews, strategies, usage, entitlement] = await Promise.all([
     listTrades(user.id, { from: since, limit: 4000 }),
     listAccounts(user.id),
     listReviews(user.id, 'daily'),
+    listStrategies(user.id),
     storageUsage(user.id),
     getEntitlement(user),
   ]);
@@ -363,6 +365,32 @@ export default async function DashboardPage({
         equityPulse={equityPulseContent}
         todaysSession={todaysSessionContent}
         recentTrades={recentTradesContent}
+        calendarDays={days.map((d) => ({
+          date: d.date,
+          pnl: d.pnl,
+          trades: d.trades,
+          wins: d.wins,
+          losses: Math.max(0, d.trades - d.wins),
+        }))}
+        strategies={strategies.map((s) => ({
+          id: s.id,
+          name: s.name,
+          entryRules: s.entryRules,
+          instruments: s.instruments,
+        }))}
+        currency={user.currency}
+        summaryStats={{
+          netPnl: summary.netPnl,
+          winRate: summary.winRate,
+          wins: summary.wins,
+          losses: summary.losses,
+          count: summary.count,
+          tradingDays: summary.tradingDays,
+          accountCount: accounts.length,
+          unreviewed,
+          reviewsThisMonth,
+          storageLabel: `${bytes(usage.usedBytes)} / ${bytes(usage.allowanceBytes)}`,
+        }}
       />
     </div>
   );
