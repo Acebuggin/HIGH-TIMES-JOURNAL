@@ -73,10 +73,11 @@ function assert(condition, message) {
   }
 }
 
-function hasCommand(cmd) {
+function hasPg16Tool(cmd) {
   try {
-    execFileSync(cmd, ['--version'], { stdio: 'ignore' });
-    return true;
+    const out = execFileSync(cmd, ['--version'], { encoding: 'utf8' });
+    const match = out.match(/(\d+)\./);
+    return match ? Number(match[1]) >= 16 : false;
   } catch {
     return false;
   }
@@ -89,7 +90,7 @@ function buildDbUrl(baseUrl, dbName) {
 }
 
 function dumpDatabase(urlStr, outPath) {
-  if (hasCommand('pg_dump')) {
+  if (hasPg16Tool('pg_dump')) {
     execFileSync('pg_dump', [urlStr, '--no-owner', '--no-acl', '-Fc', '-f', outPath], {
       stdio: 'inherit',
     });
@@ -130,7 +131,7 @@ function dumpDatabase(urlStr, outPath) {
 }
 
 function restoreDatabase(adminUrlStr, targetDb, inPath) {
-  if (hasCommand('pg_restore')) {
+  if (hasPg16Tool('pg_restore')) {
     const targetUrl = buildDbUrl(adminUrlStr, targetDb);
     execFileSync(
       'pg_restore',
