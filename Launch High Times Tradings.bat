@@ -26,6 +26,8 @@ set "HEALTH=function Test-Htt { try { $r = Invoke-WebRequest -UseBasicParsing -T
 rem One probe answers everything: no listener (2), already running (0), a stale
 rem server of this project holding the port without answering (10), a stranger (3),
 rem or our own server that would not stop (11).
+rem Only a Next.js process from this folder is ever stopped, so the "next" test
+rem has to stay in step with the "dev" script in apps/web/package.json.
 echo Checking for an instance on port %HTT_PORT%...
 powershell -NoProfile -Command "%HEALTH%$c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; $c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if (-not $p -or $p.Name -ne 'node.exe' -or -not $p.CommandLine -or $p.CommandLine.IndexOf($env:PROJECT, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $p.CommandLine -notmatch 'next') { exit 3 }; & taskkill /PID $p.ProcessId /T /F 2>&1 | Out-Null; for ($i = 0; $i -lt 30; $i++) { if (-not (Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue)) { exit 10 }; Start-Sleep -Milliseconds 500 }; exit 11"
 if not errorlevel 1 goto :running
