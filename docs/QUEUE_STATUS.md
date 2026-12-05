@@ -2,8 +2,8 @@
 
 **Repository:** `https://github.com/Acebuggin/HIGH-TIMES-JOURNAL.git`
 **Current Branch:** `main`
-**Latest Pushed Commit:** `78d0fab` (Queue 21)
-**Last Verified Green Remote CI Run:** GitHub Actions run `47532684260` on `78d0fab` (`Typecheck, test and build` + `Browser smoke (Playwright)` + `Real PostgreSQL 16 staging, RLS & DR drill`)
+**Latest Pushed Commit:** `5b6c90e` (Queue 22 release candidate)
+**Last Verified Green Remote CI Run:** GitHub Actions run `47535856716` on `5b6c90e` (`Typecheck, test and build` + `Browser smoke (Playwright)` + `Real PostgreSQL 16 staging, RLS & DR drill`)
 **Previous Checkpoints:** `95929b8` (baseline) → `a3c7af4` (takeover) → `4f20255` (OBSIDIAN) → `bd87137` (GLACIER/MIDNIGHT) → `23f9593` (CI recovery) → `b64b28e` (Vault thumbnails & multi-viewport QA) → `2842a9d` (Queue 17 polish)
 
 ---
@@ -58,3 +58,4 @@
 | **19** | E2E Thumbnail/Viewer Assertion Hardening | **Complete and independently verified** | Updated `tests/e2e/acceptance.spec.ts` (`f6b3a76`, `2d26e8b`) | `28/28` Playwright on clean disposable DB (`task-566`) | Diff & assertion audit | Yes (Run `47513758318` green) | None |
 | **20** | Queue 00–20 Reconciliation & Agent Accounting Fix | **Complete and independently verified** | Reconciled `docs/QUEUE_STATUS.md`, `docs/AGENT_ORCHESTRATION.md`, `docs/OVERNIGHT_PROGRESS.md` (`f6b3a76`, `2d26e8b`) | N/A (docs only) | Cross-checked against `git log` | Yes (Run `47513758318` green) | None |
 | **21** | Final Production Security Closure (`htt_runtime` + `withTenant()` + Full DR + Prod Smoke) | **Complete and independently verified** | `0008_restricted_runtime_role`, `getSystemDb()`, `withTenant()` across all 9 customer services, Compose `htt_runtime`, `tests/pg-rls-staging.test.ts`, `scripts/ci-full-dr-drill.mjs`, CI prod `next start` smoke (`78d0fab`) | `typecheck` exit 0, `152` Vitest, `28` Playwright, `pg-rls-staging` + `perf-benchmark` + `ci-full-dr-drill` + prod `next start` smoke/CSP | 3 parallel subagents (`6fa2d0b3`, `ed3fa738`, `2017e163`) + CI run `47532684260` | Yes (Run `47532684260` green) | None |
+| **22** | Release Freeze & Private Staging Preparation (`htt_system` + Staging Stack + Systemd Timers) | **Complete and independently verified** | `0009_system_runtime_role` (`htt_system`), `ensureSchema()` no-DDL fast path, Compose `htt_runtime`+`htt_system`, `infrastructure/staging/*`, `infrastructure/deployment/*.timer`, `vds-preflight.mjs`, `OWNER_DEPLOYMENT_GUIDE.md` + `VDS_RUNBOOK.md` (`5b6c90e`) | `typecheck` exit 0, `152` Vitest, `build` exit 0, `vds:preflight` 32/32, `smoke` 10/10, `28` Playwright, PG16 `htt_runtime`+`htt_system` privilege tests | 3 research + 3 implementation subagents + CI run `47535856716` | Yes (Run `47535856716` green) | Owner VDS, DNS/TLS, live Stripe, verified Resend domain, S3/R2 |
