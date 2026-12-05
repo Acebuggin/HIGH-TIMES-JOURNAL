@@ -523,7 +523,7 @@ Queue 07 remains blocked until the owner supplies:
 
 The scripts have been syntax-checked and dry-run locally, but the preparation host has
 no Docker, `age` or `rclone`. The first real execution must be staging. The local
-`npm run db:migrate` and the 143 unit/integration and 28 browser acceptance tests cover
+`npm run db:migrate` and the 147 unit/integration and 28 browser acceptance tests cover
 the application code; they do not prove the VDS, Docker image, nginx, TLS, backup target
 or restore path.
 

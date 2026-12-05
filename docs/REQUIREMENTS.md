@@ -129,7 +129,7 @@ cloud requirements and what actually exists. Status vocabulary:
 | Mandatory admin MFA | Built, Tested | Admin layout and admin server actions redirect to enrolment until TOTP is enabled; browser test signs in with a generated code |
 | Entitlement enforcement server-side | Built, Tested | `requireWriteAccess` on every mutation |
 | Read-only after expiry, export always | Built, Tested | Entitlement tests |
-| Account closure and export | Built, Tested | Type-email confirmation closes the account and revokes sessions; records remain under the documented retention policy, and the UI says so. JSON archive and trade CSV include read-only accounts (`tests/export.test.ts`); screenshot binaries are not bundled in the JSON archive |
+| Account closure and export | Built, Tested | Type-email confirmation closes the account and revokes sessions; records remain under the documented retention policy, and the UI says so. JSON archive and trade CSV include read-only accounts (`tests/export.test.ts`); the ZIP archive adds owner-scoped private screenshots with relative paths and SHA-256 hashes, without signed or public URLs |
 
 ## 10. Interface and visual system
 
@@ -163,13 +163,24 @@ cloud requirements and what actually exists. Status vocabulary:
 | Backup restore drill | Prepared (not executed) | `infrastructure/backups/restore-drill.sh` restores into a scratch DB and verifies migrations/counts/uploads; staging run pending |
 | Deployment smoke check | Prepared (not executed on a server) | `scripts/smoke-check.mjs` uses GET only; exercised against local dev |
 | Health checks | Built | `/api/health`; minimal `{status,timestamp}` body |
-| CI: install, typecheck, test, build, browser suite | Built, Tested locally; CI rerun pending | Last recorded GitHub run `46194029780` at `5b49bfd` was green with the then-current 17 browser tests. The current local suite is 143 unit/integration + 28 browser tests; rerun CI for this checkpoint |
+| CI: install, typecheck, test, build, browser suite | Built, Tested locally; CI rerun pending | Last recorded GitHub run `46194029780` at `5b49bfd` was green with the then-current 17 browser tests. The current local suite is 147 unit/integration + 28 browser tests; rerun CI for this checkpoint |
 | Staging then approved production deploy | Prepared (not run) | `.github/workflows/deploy.yml`, manual approval; backup, explicit migration, health, smoke and application-code rollback |
 | Load testing | Local probe built | `npm run load` sends read-only requests with configurable concurrency and reports p50/p95/p99. 120 requests at concurrency 8: 0 failures, p95 470 ms on the local dev server. No production capacity claim is made |
 
 ## 13. Documentation
 
 `README.md`, `CHANGELOG.md`, and
-`docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,VDS_RUNBOOK,SECURITY,RELEASE,OVERNIGHT_PROGRESS}.md`
+`docs/{ARCHITECTURE,DEVELOPMENT_PROGRESS,DEPLOYMENT,VDS_RUNBOOK,SECURITY,RELEASE,OVERNIGHT_PROGRESS,FREEBUFF_TAKEOVER,AGENT_ORCHESTRATION,SKILL_INVENTORY}.md`
 are current. Historical desktop decisions are recorded only in `CHANGELOG.md` and the
 archived branch.
+
+## 14. Gemini Takeover Tracking Status
+
+For the 14 queued assignments following takeover (`95929b8`), requirements are additionally tracked using:
+- **Existing and verified** — Freebuff implementation verified by tests/build/inspection (`typecheck`, 147 Vitest, `build`, Playwright E2E).
+- **Existing but unverified** — Present in code; not yet exercised end-to-end or missing dedicated coverage.
+- **Requires improvement** — Working baseline with documented gaps (e.g., GLACIER/MIDNIGHT glass theme evolution, `resetPassword` session revocation, `withTenant` runtime wiring, prop firm daily loss/consistency calculations, Vault thumbnails).
+- **Missing** — Not yet implemented (e.g., GLACIER light glass / MIDNIGHT dark glass themes, floating dock, optional movable/resizable workspace windows).
+- **Implemented by Gemini** — Added or updated after takeover checkpoint.
+- **Independently tested** — Verified after final edit via automated tests/build/browser run.
+- **Blocked by external requirements** — Waiting on live VDS, DNS/TLS, Stripe keys, Resend domain, or S3/R2 bucket credentials.

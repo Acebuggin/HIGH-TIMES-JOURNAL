@@ -74,9 +74,8 @@ The final audit found and this checkpoint fixed:
   retained records; the copy and Settings wording now match the shipped behaviour.
 
 Accepted gaps for a later pass: splitting the large demo component, replacing remaining
-hardcoded chart colours with semantic tokens, a caption editor, binary-inclusive export,
-and page-level query reduction for very large histories. These are documented as
-limitations rather than presented as complete.
+hardcoded chart colours with semantic tokens, and page-level query reduction for very
+large histories. These are documented as limitations rather than presented as complete.
 
 ## Evidence
 
@@ -110,8 +109,18 @@ tables were checked. Screenshots are in `docs/media/obsidian/`.
   filtering, sorting, column visibility, row selection, bulk review and filtered or
   selected CSV export. The private Vault gallery now supports caption editing and
   within-trade screenshot reordering for the owner, with read-only accounts able to view
-  but not change them. Remaining ledger/vault depth items are real thumbnail generation
-  and a binary-inclusive archive export. Account and trade deletion now
+  but not change them. The remaining ledger/vault depth item is real thumbnail generation.
+  Account and trade deletion now
   require an explicit second confirmation, and account deletion removes stored image
   objects before the database cascade.
 - The reference video and private stills must never be committed or used as marketing.
+
+---
+
+## Gemini Takeover Baseline (2026-12-04)
+
+- **Takeover starting commit:** `95929b820c967f0f803be0a40566f49471432528` (`main`, tagged `freebuff-takeover-baseline`; `origin/main` at `1d4c993b555b724021ada269bf624923b7d83287`).
+- **Preserved uncommitted work:** Portable ZIP archive export (`GET /api/export?format=archive`, `apps/web/lib/zip.ts`, `apps/web/lib/services/export.ts`, `apps/web/app/api/export/route.ts`, `apps/web/app/(app)/settings/page.tsx`, `tests/zip.ts`, `tests/export.test.ts`, `tests/export-archive-route.test.ts`).
+- **Takeover governance & tracking created:** `AGENTS.md`, `docs/FREEBUFF_TAKEOVER.md`, `docs/AGENT_ORCHESTRATION.md`, `docs/SKILL_INVENTORY.md`.
+- **Parallel audit wave:** 7 concurrent `research` subagents audited all 14 project areas (see `docs/AGENT_ORCHESTRATION.md`).
+- **Observed verification:** `npm run typecheck` (exit 0), `npm test` (17 files, 147 tests passed), `npm run build` (exit 0).

@@ -5,7 +5,7 @@ import { listTrades, tradesToCsv } from '@/lib/services/trades';
 import { listAccounts } from '@/lib/services/accounts';
 import { listStrategies } from '@/lib/services/strategies';
 import { listReviews } from '@/lib/services/reviews';
-import { buildDataExport } from '@/lib/services/export';
+import { buildDataExport, buildDataExportArchive } from '@/lib/services/export';
 import { compareLedgerIds, parseLedgerFilters } from '@/lib/ledger-query';
 import { audit } from '@/lib/audit';
 
@@ -22,6 +22,8 @@ const MAX_SELECTION = 500;
  * Optional query parameters narrow the CSV:
  *   ?ids=uuid,uuid             explicit bulk selection (max 500)
  *   ?q=&account=&symbol=&strategy=&result=&from=&to=&sort=   same filters as the ledger
+ *   ?format=json              complete JSON export
+ *   ?format=archive           complete JSON plus private screenshots in a ZIP
  */
 export async function GET(request: Request) {
   const user = await getSessionUser();
@@ -50,6 +52,30 @@ export async function GET(request: Request) {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="high-times-tradings-${new Date().toISOString().slice(0, 10)}.json"`,
         'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  if (params.get('format') === 'archive') {
+    const archive = await buildDataExportArchive(user.id);
+    await audit({
+      actorId: user.id,
+      actorRole: 'customer',
+      action: 'data.export',
+      targetType: 'user',
+      targetId: user.id,
+      metadata: {
+        format: 'archive',
+        screenshots: archive.screenshotCount,
+      },
+    });
+    return new NextResponse(archive.stream, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="${archive.filename}"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   }

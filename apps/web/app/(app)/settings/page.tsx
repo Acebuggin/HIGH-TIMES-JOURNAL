@@ -176,11 +176,14 @@ export default async function SettingsPage({
 
             <Panel title="Export" description="Available after cancellation too." className="sm:col-span-2">
               <p className="text-[11.5px] leading-relaxed text-[color:var(--color-muted)]">
-                Download every record as JSON, or the trade ledger as CSV.
+                Download every record and your private screenshots in one portable ZIP, or the trade ledger as CSV.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <ButtonLink href="/api/export?format=json" size="sm" variant="secondary" external>
-                  <Download size={13} /> Export all data
+                <ButtonLink href="/api/export?format=archive" size="sm" variant="secondary" external>
+                  <Download size={13} /> Export all data + screenshots
+                </ButtonLink>
+                <ButtonLink href="/api/export?format=json" size="sm" variant="ghost" external>
+                  <Download size={13} /> JSON only
                 </ButtonLink>
                 <ButtonLink href="/api/export" size="sm" variant="ghost" external>
                   <Download size={13} /> Trades CSV
@@ -499,7 +502,7 @@ export default async function SettingsPage({
               </Button>
             </form>
             <p className="mt-3 text-[10.5px] text-[color:var(--color-muted-dim)]">
-              Prefer a copy first? <Link href="/api/export?format=json" className="underline hover:text-white">Export all data</Link>.
+              Prefer a copy first? <Link href="/api/export?format=archive" className="underline hover:text-white">Export all data</Link>.
             </p>
           </Panel>
         </div>

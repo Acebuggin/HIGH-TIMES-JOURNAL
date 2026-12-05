@@ -23,6 +23,11 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 
 ### Added
 
+- Portable customer archive export at `GET /api/export?format=archive`: a streamed ZIP
+  containing the complete JSON manifest, a README and the owner-scoped private screenshot
+  bytes under relative `screenshots/<trade>/<image>` paths. Each manifest entry records a
+  SHA-256 and byte count; no signed, permanent or public URLs and no storage keys are
+  written. Settings and the account-closure prompt now offer this archive.
 - Queue-07 deployment preparation: a one-off `migrate` image stage and Compose
   service, an encrypted database/uploads backup with checksums, manifest and off-server
   rclone copy, a guarded restore drill into a scratch database, a read-only deployment
@@ -74,9 +79,9 @@ All notable changes to HIGH TIMES TRADINGS. Dates are UTC.
 - Customer data export as a single JSON archive covering profile,
   subscription, accounts, instruments, strategies, trades, reviews, notebook, import
   batches, screenshot metadata and support messages, alongside the existing trades CSV.
-  Screenshot binaries remain private objects and are not packed into the archive.
 - Cross-tenant export tests proving another customer's records never appear and
-  credentials are never serialized.
+  credentials are never serialized; archive tests cover every owned screenshot byte,
+  relative paths and SHA-256 values.
 - Financing, swap and funding are now first-class trade costs: entered manually,
   mapped from completed-trade CSV files, deducted separately from net P&L, shown on
   trade detail, and included in CSV and JSON exports.

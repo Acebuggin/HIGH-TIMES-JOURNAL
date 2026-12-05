@@ -7,7 +7,7 @@ Last updated: 2026-12-02. This file records what is true, not what is planned.
 | Layer | State |
 | --- | --- |
 | Local implementation | Complete for the modules listed below |
-| Automated tests | 143 unit/integration + 28 browser acceptance tests |
+| Automated tests | 147 unit/integration + 28 browser acceptance tests |
 | Production build | Passing |
 | Local run | Running at `http://127.0.0.1:3100` with a seeded demo account |
 | Staging | Not deployed — no server details or authorization |
@@ -28,7 +28,7 @@ all blocked on access rather than code.
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npx tsc --noEmit -p apps/web/tsconfig.json` | exit 0 |
-| Financial + analytics + security + tenancy + export + platform + legacy tests | `npx vitest run` | 143 passed, 0 failed |
+| Financial + analytics + security + tenancy + export + platform + legacy tests | `npx vitest run` | 147 passed, 0 failed |
 | Production build | `npm run build` | exit 0 |
 | Migrations on real PostgreSQL engine | `npm run db:migrate` | 6 migrations applied |
 | Seed | `npm run db:seed -- --demo` | owner + customer + 18 trades |
@@ -99,8 +99,10 @@ listing, reading by id, updating, deleting, posting into another customer's acco
   read captions but cannot edit or reorder.
 - Export: JSON archive (profile, subscription, accounts, instruments, strategies,
   trades, reviews, notebook, import batches, screenshot metadata, support messages) plus
-  the trade-ledger CSV, both available in read-only state. Screenshot binaries remain
-  private objects and are not bundled; CSV text is guarded against formula injection.
+  the trade-ledger CSV, both available in read-only state. `GET /api/export?format=archive`
+  streams a portable ZIP with the complete manifest, README and owner-scoped private
+  screenshot bytes under relative paths with SHA-256 and byte counts; it writes no signed,
+  permanent or public URLs and no storage keys. CSV text is guarded against formula injection.
 - Security boundaries: admin pages and actions re-check role and MFA, production fixture
   billing is hard-disabled, private attachments are owner-only with no admin bypass, and
   failed webhook events remain retryable instead of being treated as duplicates. Login
