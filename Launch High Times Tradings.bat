@@ -27,7 +27,7 @@ rem One probe answers everything: no listener (2), already running (0), a stale
 rem server of this project holding the port without answering (10), a stranger (3),
 rem or our own server that would not stop (11).
 echo Checking for an instance on port %HTT_PORT%...
-powershell -NoProfile -Command "%HEALTH%$c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; $c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if (-not $p -or $p.Name -ne 'node.exe' -or -not $p.CommandLine -or $p.CommandLine.IndexOf($env:PROJECT, [StringComparison]::OrdinalIgnoreCase) -lt 0) { exit 3 }; & taskkill /PID $p.ProcessId /T /F 2>&1 | Out-Null; for ($i = 0; $i -lt 30; $i++) { if (-not (Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue)) { exit 10 }; Start-Sleep -Milliseconds 500 }; exit 11"
+powershell -NoProfile -Command "%HEALTH%$c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; Start-Sleep -Seconds 2; if (Test-Htt) { exit 0 }; $c = Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $c) { exit 2 }; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess); if (-not $p -or $p.Name -ne 'node.exe' -or -not $p.CommandLine -or $p.CommandLine.IndexOf($env:PROJECT, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $p.CommandLine -notmatch 'next') { exit 3 }; & taskkill /PID $p.ProcessId /T /F 2>&1 | Out-Null; for ($i = 0; $i -lt 30; $i++) { if (-not (Get-NetTCPConnection -LocalPort ([int]$env:HTT_PORT) -State Listen -ErrorAction SilentlyContinue)) { exit 10 }; Start-Sleep -Milliseconds 500 }; exit 11"
 if not errorlevel 1 goto :running
 if errorlevel 11 goto :stuck
 if errorlevel 10 goto :reclaimed
@@ -35,7 +35,7 @@ if errorlevel 3 goto :busy
 goto :launch
 
 :reclaimed
-echo Stopped a stale HIGH TIMES TRADINGS server on port %HTT_PORT%.
+echo Stopped the previous HIGH TIMES TRADINGS server on port %HTT_PORT% and starting a fresh one.
 echo.
 set "CLEAN_CACHE=1"
 
