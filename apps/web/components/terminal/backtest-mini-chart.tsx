@@ -216,18 +216,22 @@ export function BacktestMiniChart({
               </option>
             ))}
           </select>
-          <select
-            aria-label="Secondary pane timeframe"
-            value={tf}
-            onChange={(e) => setTf(e.target.value as BacktestTimeframe)}
-            className="rounded-lg border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--color-ink)] dark:border-white/10 dark:bg-slate-900/90"
-          >
+          <div className="flex items-center gap-0.5 rounded-lg border border-black/10 bg-white/60 p-0.5 dark:border-white/10 dark:bg-slate-900/70">
             {MINI_TFS.map((t) => (
-              <option key={t} value={t}>
-                {t.toUpperCase()}
-              </option>
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTf(t)}
+                className={
+                  tf === t
+                    ? 'rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase bg-sky-500 text-white'
+                    : 'rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase opacity-70 hover:opacity-100'
+                }
+              >
+                {t}
+              </button>
             ))}
-          </select>
+          </div>
           {loading ? <span className="text-[10px] opacity-60">Loading…</span> : null}
         </div>
         {last ? (

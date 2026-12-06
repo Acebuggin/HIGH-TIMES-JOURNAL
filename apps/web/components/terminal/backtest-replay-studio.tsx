@@ -281,6 +281,7 @@ export function BacktestReplayStudio({
   // Chart Settings & Modals
   const [chartSettings, setChartSettings] = React.useState<BacktestChartSettings>(DEFAULT_CHART_SETTINGS);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [indicatorsOpen, setIndicatorsOpen] = React.useState(false);
   const [jumpModalOpen, setJumpModalOpen] = React.useState(false);
   const [jumpDateInput, setJumpDateInput] = React.useState('');
   const [domLadderOpen, setDomLadderOpen] = React.useState(false);
@@ -1056,8 +1057,11 @@ export function BacktestReplayStudio({
     const el = containerRef.current;
     if (!el) return;
 
-    const getChartHeight = () =>
-      isFullscreen ? Math.max(380, window.innerHeight - 195) : 540;
+    const getChartHeight = () => {
+      if (!isFullscreen) return 560;
+      const parentH = el.parentElement?.clientHeight ?? 0;
+      return parentH > 120 ? parentH : Math.max(320, window.innerHeight - 165);
+    };
 
     const chart = createChart(el, {
       width: el.clientWidth,
@@ -1517,7 +1521,7 @@ export function BacktestReplayStudio({
         recomputeOverlaysRef.current();
       }
     });
-    ro.observe(el);
+    ro.observe(el.parentElement ?? el);
 
     chartRef.current = chart;
     candleSeriesRef.current = candleSeries;
@@ -1551,13 +1555,16 @@ export function BacktestReplayStudio({
     const cs = candleSeriesRef.current;
     if (!chart || !cs) return;
     chart.applyOptions({
+      layout: {
+        background: { color: chartSettings.bgColor || 'transparent' },
+      },
       localization: {
         timeFormatter: (time: Time) =>
           typeof time === 'number' ? fmtEst(time, chartSettings.timezone) : String(time),
       },
       grid: {
-        vertLines: { visible: chartSettings.showGrid },
-        horzLines: { visible: chartSettings.showGrid },
+        vertLines: { visible: chartSettings.showVertGrid ?? chartSettings.showGrid },
+        horzLines: { visible: chartSettings.showHorzGrid ?? chartSettings.showGrid },
       },
       rightPriceScale: {
         mode:
@@ -1575,10 +1582,10 @@ export function BacktestReplayStudio({
     cs.applyOptions({
       upColor: chartSettings.upColor,
       downColor: chartSettings.downColor,
-      borderUpColor: chartSettings.upColor,
-      borderDownColor: chartSettings.downColor,
-      wickUpColor: chartSettings.upColor,
-      wickDownColor: chartSettings.downColor,
+      borderUpColor: chartSettings.borderUpColor ?? chartSettings.upColor,
+      borderDownColor: chartSettings.borderDownColor ?? chartSettings.downColor,
+      wickUpColor: chartSettings.wickUpColor ?? chartSettings.upColor,
+      wickDownColor: chartSettings.wickDownColor ?? chartSettings.downColor,
     });
   }, [chartSettings]);
 
@@ -2021,13 +2028,69 @@ export function BacktestReplayStudio({
     return diff * activeSymbolInfo.pointValue * position.contracts;
   }, [position, currentBar, activeSymbolInfo.pointValue]);
 
+  const startOrderPillDrag = React.useCallback(
+    (target: { kind: 'sl' | 'tp' } | { kind: 'order'; id: string }, e: React.PointerEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const el = containerRef.current;
+      const cs = candleSeriesRef.current;
+      const chart = chartRef.current;
+      if (!el || !cs || !chart) return;
+
+      chart.applyOptions({ handleScroll: false, handleScale: false });
+
+      const onMove = (ev: PointerEvent) => {
+        const rect = el.getBoundingClientRect();
+        const localY = Math.max(4, Math.min(rect.height - 4, ev.clientY - rect.top));
+        const rawPrice = cs.coordinateToPrice(localY);
+        if (rawPrice == null || !Number.isFinite(rawPrice)) return;
+        const snapped = roundToTick(rawPrice, activeSymbolInfo.tickSize);
+
+        if (target.kind === 'sl') {
+          setPosition((p) => (p ? { ...p, stopPrice: snapped } : null));
+        } else if (target.kind === 'tp') {
+          setPosition((p) => (p ? { ...p, targetPrice: snapped } : null));
+        } else if (target.kind === 'order') {
+          const orderId = target.id;
+          setPendingOrders((prev) =>
+            prev.map((o) => {
+              if (o.id !== orderId) return o;
+              const nextKind: 'limit' | 'stop' =
+                currentBar
+                  ? o.side === 'long'
+                    ? snapped <= currentBar.close
+                      ? 'limit'
+                      : 'stop'
+                    : snapped >= currentBar.close
+                      ? 'limit'
+                      : 'stop'
+                  : o.kind;
+              return { ...o, price: snapped, kind: nextKind };
+            })
+          );
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        chart.applyOptions({ handleScroll: true, handleScale: true });
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [activeSymbolInfo.tickSize, currentBar]
+  );
+
   React.useEffect(() => {
     const cs = candleSeriesRef.current;
-    if (!cs) {
+    const el = containerRef.current;
+    if (!cs || !el) {
       setOverlayPills([]);
       return;
     }
-    const maxH = isFullscreen ? window.innerHeight - 245 : 515;
+    const maxH = Math.max(120, el.clientHeight - 24);
     const nextPills: OverlayPill[] = [];
     const clampY = (y: number | null) =>
       y != null && y >= 8 && y <= maxH ? y : null;
@@ -2048,11 +2111,17 @@ export function BacktestReplayStudio({
       if (position.stopPrice != null) {
         const ySl = clampY(cs.priceToCoordinate(position.stopPrice));
         if (ySl != null) {
+          const slDiff =
+            position.side === 'long'
+              ? position.stopPrice - position.entryPrice
+              : position.entryPrice - position.stopPrice;
+          const slUsd = slDiff * activeSymbolInfo.pointValue * position.contracts;
           nextPills.push({
             key: 'sl',
             y: ySl,
             kind: 'sl',
             label: `SL ${position.stopPrice.toFixed(2)}`,
+            sublabel: `${money(slUsd, currency, true)} (${slDiff >= 0 ? '+' : ''}${slDiff.toFixed(2)} pts)`,
             onCancel: () => setPosition((p) => (p ? { ...p, stopPrice: null } : null)),
           });
         }
@@ -2060,11 +2129,17 @@ export function BacktestReplayStudio({
       if (position.targetPrice != null) {
         const yTp = clampY(cs.priceToCoordinate(position.targetPrice));
         if (yTp != null) {
+          const tpDiff =
+            position.side === 'long'
+              ? position.targetPrice - position.entryPrice
+              : position.entryPrice - position.targetPrice;
+          const tpUsd = tpDiff * activeSymbolInfo.pointValue * position.contracts;
           nextPills.push({
             key: 'tp',
             y: yTp,
             kind: 'tp',
             label: `TP ${position.targetPrice.toFixed(2)}`,
+            sublabel: `${money(tpUsd, currency, true)} (${tpDiff >= 0 ? '+' : ''}${tpDiff.toFixed(2)} pts)`,
             onCancel: () => setPosition((p) => (p ? { ...p, targetPrice: null } : null)),
           });
         }
@@ -2086,7 +2161,7 @@ export function BacktestReplayStudio({
       }
     }
     setOverlayPills(nextPills);
-  }, [position, pendingOrders, unrealizedPnl, currency, visibleBars, flattenPosition, isFullscreen]);
+  }, [position, pendingOrders, unrealizedPnl, currency, visibleBars, flattenPosition, isFullscreen, activeSymbolInfo.pointValue]);
 
   const handleChartContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -2237,58 +2312,210 @@ export function BacktestReplayStudio({
     <div
       ref={studioRef}
       className={cn(
-        'space-y-3',
+        'space-y-2',
         isFullscreen &&
-          'fixed inset-0 z-[200] flex h-screen w-screen flex-col gap-2 space-y-0 overflow-hidden bg-[color:var(--color-canvas)] p-2.5'
+          'fixed inset-0 z-[200] flex h-screen w-screen flex-col gap-1.5 space-y-0 overflow-hidden bg-[color:var(--color-canvas)] p-2'
       )}
     >
-      {/* Account Balance & Live Risk Strip */}
-      <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-5 font-mono text-[12px]">
-          <div>
-            <span className="mr-1.5 font-sans text-[10.5px] uppercase tracking-wider opacity-60">Balance</span>
-            <strong className="tabular-nums text-[color:var(--color-ink)]">{money(accountBalance, currency)}</strong>
+      {/* Compact TradingView Top Toolbar */}
+      <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-2 rounded-xl px-2.5 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <GlassSelect
+            ariaLabel="Backtest Symbol"
+            value={symbol}
+            onChange={(val) => setSymbol(val as CmeSymbol)}
+            options={catalog.symbols.map((s) => ({
+              value: s.symbol,
+              label: `${s.symbol} ($${s.pointValue}/pt)`,
+            }))}
+          />
+          <GlassSelect
+            ariaLabel="Backtest Month"
+            value={month}
+            onChange={setMonth}
+            options={activeSymbolInfo.months.map((m) => ({ value: m, label: m }))}
+          />
+          <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
+            {TIMEFRAMES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTf(t)}
+                style={tf === t ? { backgroundColor: accentColor } : undefined}
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase transition',
+                  tf === t ? 'text-white' : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
+                )}
+              >
+                {t}
+              </button>
+            ))}
           </div>
-          <div>
-            <span className="mr-1.5 font-sans text-[10.5px] uppercase tracking-wider opacity-60">Equity</span>
-            <strong
-              className={cn(
-                'tabular-nums',
-                accountEquity >= activeProp.startBalance ? 'text-emerald-500' : 'text-rose-500'
-              )}
+
+          {/* Compact Indicators + Pine Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIndicatorsOpen((v) => !v)}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[11px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
             >
-              {money(accountEquity, currency)}
-            </strong>
-          </div>
-          <div>
-            <span className="mr-1.5 font-sans text-[10.5px] uppercase tracking-wider opacity-60">Session P&amp;L</span>
-            <strong
-              className={cn(
-                'tabular-nums',
-                sessionStats.realized >= 0 ? 'text-emerald-500' : 'text-rose-500'
-              )}
-            >
-              {money(sessionStats.realized, currency, true)}
-            </strong>
-          </div>
-          {ddRemaining != null ? (
-            <div>
-              <span className="mr-1.5 font-sans text-[10.5px] uppercase tracking-wider opacity-60">DD Buffer</span>
-              <strong className={cn('tabular-nums', ddRemaining < 400 ? 'text-rose-500' : 'text-[color:var(--color-ink)]')}>
-                {money(ddRemaining, currency)}
-              </strong>
-            </div>
-          ) : null}
-          <div>
-            <span className="mr-1.5 font-sans text-[10.5px] uppercase tracking-wider opacity-60">Win / PF</span>
-            <strong className="tabular-nums">
-              {sessionStats.winRate}% · {sessionStats.pf.toFixed(2)}
-            </strong>
+              <Code2 className="h-3.5 w-3.5 text-sky-500" />
+              <span>Indicators</span>
+              <span className="rounded-full bg-current/10 px-1.5 text-[9.5px]">
+                {[showSessions, showPdhPdl, showEma20, showEma50, showVwap, showVolume].filter(Boolean).length +
+                  pineIndicators.filter((p) => p.enabled).length}
+              </span>
+            </button>
+
+            {indicatorsOpen ? (
+              <div
+                onMouseLeave={() => setIndicatorsOpen(false)}
+                className="sl-popover absolute top-9 left-0 z-[240] w-60 rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-2 text-[11.5px] shadow-2xl backdrop-blur-xl dark:bg-slate-900/95"
+              >
+                <div className="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-[color:var(--color-muted)]">
+                  Chart Overlays
+                </div>
+                <div className="space-y-0.5">
+                  {[
+                    { label: 'Sessions (Tokyo / LDN / NY)', active: showSessions, toggle: () => setShowSessions((v) => !v) },
+                    { label: 'PDH / PDL Levels', active: showPdhPdl, toggle: () => setShowPdhPdl((v) => !v) },
+                    { label: 'EMA 20', active: showEma20, toggle: () => setShowEma20((v) => !v) },
+                    { label: 'EMA 50', active: showEma50, toggle: () => setShowEma50((v) => !v) },
+                    { label: 'VWAP (Session Reset)', active: showVwap, toggle: () => setShowVwap((v) => !v) },
+                    { label: 'Volume Histogram', active: showVolume, toggle: () => setShowVolume((v) => !v) },
+                    { label: 'Scalp DOM Bar', active: showScalpBar, toggle: () => setShowScalpBar((v) => !v) },
+                  ].map((ind) => (
+                    <button
+                      key={ind.label}
+                      type="button"
+                      onClick={ind.toggle}
+                      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+                    >
+                      <span>{ind.label}</span>
+                      <span
+                        className={cn(
+                          'h-2.5 w-2.5 rounded-full',
+                          ind.active ? 'bg-emerald-500' : 'bg-slate-400/40'
+                        )}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-1.5 border-t border-[color:var(--color-line-soft)] pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIndicatorsOpen(false);
+                      setPineModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl bg-sky-500/10 px-2.5 py-1.5 font-semibold text-sky-500 hover:bg-sky-500/20"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Code2 className="h-3.5 w-3.5" /> Pine Script Studio…
+                    </span>
+                    <span>{pineIndicators.filter((p) => p.enabled).length}</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Multi-Chart Layout Switcher */}
+        {/* Replay Controls */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
+            <button
+              type="button"
+              title="Reset replay to start"
+              onClick={() => {
+                setPlaying(false);
+                setCursor(Math.min(60, bars.length));
+                setSubTick(TICKS_PER_BAR);
+                setPosition(null);
+                setPendingOrders([]);
+                setTrades([]);
+              }}
+              className="grid h-6 w-6 place-items-center rounded-full hover:bg-current/10"
+            >
+              <RotateCcw className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              title="Step -5 bars"
+              onClick={() => stepBack(5)}
+              className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5 text-[10px] font-semibold hover:bg-current/10"
+            >
+              <ChevronsLeft className="h-3 w-3" /> -5
+            </button>
+            <button
+              type="button"
+              title="Step -1 bar (Left Arrow)"
+              onClick={() => stepBack(1)}
+              className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5 text-[10px] font-semibold hover:bg-current/10"
+            >
+              <ChevronLeft className="h-3 w-3" /> -1
+            </button>
+            <button
+              type="button"
+              title="Play / Pause live replay (Space)"
+              onClick={() => setPlaying((p) => !p)}
+              style={{ backgroundColor: accentColor }}
+              className="grid h-6 w-6 place-items-center rounded-full text-white"
+            >
+              {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            </button>
+            <button
+              type="button"
+              title="Step +1 bar (Right Arrow)"
+              onClick={() => stepBars(1)}
+              className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
+            >
+              +1 <ChevronRight className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              title="Step +5 bars"
+              onClick={() => stepBars(5)}
+              className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
+            >
+              +5 <ChevronsRight className="h-3 w-3" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            title="Toggle Tick-by-Tick vs Bar-by-Bar replay"
+            onClick={() => setReplayMode((m) => (m === 'tick' ? 'bar' : 'tick'))}
+            className="h-7 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2 text-[10px] font-semibold uppercase hover:bg-[color:var(--color-panel-hover)]"
+          >
+            {replayMode === 'tick' ? 'Tick' : 'Bar'}
+          </button>
+
+          <button
+            type="button"
+            title="Jump to Date or Session Open"
+            onClick={() => setJumpModalOpen(true)}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2 text-[10.5px] font-semibold hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <CalendarClock className="h-3 w-3" />
+            <span>Go To</span>
+          </button>
+
+          <GlassSelect
+            ariaLabel="Replay speed"
+            value={String(speed)}
+            onChange={(v) => setSpeed(Number(v) as 1 | 2 | 5 | 10)}
+            options={[
+              { value: '1', label: '1x' },
+              { value: '2', label: '2x' },
+              { value: '5', label: '5x' },
+              { value: '10', label: '10x' },
+            ]}
+          />
+        </div>
+
+        {/* Layout, DOM Ladder, Snapshot, Settings, Fullscreen */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
             {[
               { id: 'single', label: '1 Chart', icon: Square },
@@ -2306,14 +2533,14 @@ export function BacktestReplayStudio({
                   onClick={() => setChartLayout(l.id as 'single' | 'split' | 'grid')}
                   style={active ? { backgroundColor: accentColor, color: '#ffffff' } : undefined}
                   className={cn(
-                    'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition',
+                    'inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition',
                     active
                       ? 'shadow-sm'
                       : 'text-[color:var(--color-muted)] hover:bg-current/10 hover:text-[color:var(--color-ink)]'
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{l.label}</span>
+                  <Icon className="h-3 w-3" />
+                  <span className="hidden 2xl:inline">{l.label}</span>
                 </button>
               );
             })}
@@ -2325,10 +2552,10 @@ export function BacktestReplayStudio({
             title="Toggle Vertical DOM Price Ladder"
             aria-label="Toggle DOM Ladder"
             style={domLadderOpen ? { backgroundColor: accentColor, color: '#ffffff' } : undefined}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[11px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2 text-[10.5px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
           >
-            <Layers className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Ladder</span>
+            <Layers className="h-3 w-3" />
+            <span className="hidden lg:inline">Ladder</span>
           </button>
 
           <button
@@ -2336,7 +2563,7 @@ export function BacktestReplayStudio({
             onClick={captureSnapshot}
             title="Download Chart PNG Snapshot"
             aria-label="Chart snapshot"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
           >
             <Camera className="h-3.5 w-3.5" />
           </button>
@@ -2344,9 +2571,9 @@ export function BacktestReplayStudio({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            title="Chart & Execution Settings"
+            title="Chart & Candle Settings"
             aria-label="Chart settings"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
           >
             <Settings2 className="h-3.5 w-3.5" />
           </button>
@@ -2356,207 +2583,67 @@ export function BacktestReplayStudio({
             onClick={() => void toggleFullscreen()}
             aria-label={isFullscreen ? 'Exit full screen' : 'Full screen chart'}
             title={isFullscreen ? 'Exit full screen (Esc / F)' : 'Full screen chart (F)'}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-3 text-[11.5px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[10.5px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
           >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            <span>{isFullscreen ? 'Exit Fullscreen' : 'Full Screen'}</span>
+            {isFullscreen ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full Screen'}</span>
           </button>
         </div>
       </div>
 
-      {/* Top Replay & Market Toolbar */}
-      <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <GlassSelect
-            ariaLabel="Backtest Symbol"
-            value={symbol}
-            onChange={(val) => setSymbol(val as CmeSymbol)}
-            options={catalog.symbols.map((s) => ({
-              value: s.symbol,
-              label: `${s.symbol} ($${s.pointValue}/pt)`,
-            }))}
-          />
-          <GlassSelect
-            ariaLabel="Backtest Month"
-            value={month}
-            onChange={setMonth}
-            options={activeSymbolInfo.months.map((m) => ({ value: m, label: m }))}
-          />
-          <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
-            {TIMEFRAMES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTf(t)}
-                style={tf === t ? { backgroundColor: accentColor } : undefined}
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase transition',
-                  tf === t ? 'text-white' : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-1 text-[10.5px] font-semibold',
-              dataSource === 'cme-newdata'
-                ? 'bg-emerald-500/15 text-emerald-500'
-                : 'bg-amber-500/15 text-amber-500'
-            )}
-          >
-            {dataSource === 'cme-newdata' ? 'CME Parquet Live' : 'Sample Pack'}
+      {/* Slim Balance + Replay Scrubber Strip */}
+      <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-1 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-4">
+          <span>
+            <span className="mr-1 font-sans text-[10px] uppercase opacity-60">Bal</span>
+            <strong className="tabular-nums text-[color:var(--color-ink)]">{money(accountBalance, currency)}</strong>
+          </span>
+          <span>
+            <span className="mr-1 font-sans text-[10px] uppercase opacity-60">Eq</span>
+            <strong className={cn('tabular-nums', accountEquity >= activeProp.startBalance ? 'text-emerald-500' : 'text-rose-500')}>
+              {money(accountEquity, currency)}
+            </strong>
+          </span>
+          <span>
+            <span className="mr-1 font-sans text-[10px] uppercase opacity-60">P&amp;L</span>
+            <strong className={cn('tabular-nums', sessionStats.realized >= 0 ? 'text-emerald-500' : 'text-rose-500')}>
+              {money(sessionStats.realized, currency, true)}
+            </strong>
+          </span>
+          {ddRemaining != null ? (
+            <span>
+              <span className="mr-1 font-sans text-[10px] uppercase opacity-60">DD</span>
+              <strong className={cn('tabular-nums', ddRemaining < 400 ? 'text-rose-500' : 'text-[color:var(--color-ink)]')}>
+                {money(ddRemaining, currency)}
+              </strong>
+            </span>
+          ) : null}
+          <span>
+            <span className="mr-1 font-sans text-[10px] uppercase opacity-60">Win/PF</span>
+            <strong className="tabular-nums">
+              {sessionStats.winRate}% · {sessionStats.pf.toFixed(2)}
+            </strong>
           </span>
         </div>
 
-        {/* Indicators + Replay Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 text-[11px]">
-            {[
-              { label: 'Sessions', active: showSessions, toggle: () => setShowSessions((v) => !v) },
-              { label: 'PDH/PDL', active: showPdhPdl, toggle: () => setShowPdhPdl((v) => !v) },
-              { label: 'EMA 20', active: showEma20, toggle: () => setShowEma20((v) => !v) },
-              { label: 'EMA 50', active: showEma50, toggle: () => setShowEma50((v) => !v) },
-              { label: 'VWAP', active: showVwap, toggle: () => setShowVwap((v) => !v) },
-              { label: 'Vol', active: showVolume, toggle: () => setShowVolume((v) => !v) },
-              { label: 'DOM', active: showScalpBar, toggle: () => setShowScalpBar((v) => !v) },
-            ].map((ind) => (
-              <button
-                key={ind.label}
-                type="button"
-                onClick={ind.toggle}
-                className={cn(
-                  'rounded-full border px-2.5 py-1 font-medium transition',
-                  ind.active
-                    ? 'border-[color:var(--color-blue-400)]/40 bg-[color:var(--color-blue-500)]/15 text-[color:var(--color-ink)]'
-                    : 'border-[color:var(--color-line)] text-[color:var(--color-muted)]'
-                )}
-              >
-                {ind.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPineModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 font-medium text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
-            >
-              <Code2 className="h-3 w-3" />
-              <span>Pine ({pineIndicators.filter((p) => p.enabled).length})</span>
-            </button>
+        {bars.length > 20 ? (
+          <div className="flex min-w-[180px] flex-1 max-w-md items-center gap-2 text-[10px]">
+            <span className="shrink-0 opacity-60">{dataSource === 'cme-newdata' ? 'CME' : 'SIM'}</span>
+            <input
+              type="range"
+              aria-label="Replay bar scrubber"
+              min={10}
+              max={bars.length}
+              value={cursor}
+              onChange={(e) => jumpToBar(Number(e.target.value))}
+              className="h-1 w-full cursor-pointer accent-sky-500"
+            />
+            <span className="shrink-0 tabular-nums opacity-75">
+              {cursor}/{bars.length}
+            </span>
           </div>
-
-          <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-1">
-            <button
-              type="button"
-              title="Reset replay to start"
-              onClick={() => {
-                setPlaying(false);
-                setCursor(Math.min(60, bars.length));
-                setSubTick(TICKS_PER_BAR);
-                setPosition(null);
-                setPendingOrders([]);
-                setTrades([]);
-              }}
-              className="grid h-7 w-7 place-items-center rounded-full hover:bg-current/10"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Step -5 bars"
-              onClick={() => stepBack(5)}
-              className="inline-flex h-7 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
-            >
-              <ChevronsLeft className="h-3.5 w-3.5" /> -5
-            </button>
-            <button
-              type="button"
-              title="Step -1 bar (Left Arrow)"
-              onClick={() => stepBack(1)}
-              className="inline-flex h-7 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" /> -1
-            </button>
-            <button
-              type="button"
-              title="Play / Pause live replay (Space)"
-              onClick={() => setPlaying((p) => !p)}
-              style={{ backgroundColor: accentColor }}
-              className="grid h-7 w-7 place-items-center rounded-full text-white"
-            >
-              {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              title="Step +1 bar (Right Arrow)"
-              onClick={() => stepBars(1)}
-              className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold hover:bg-current/10"
-            >
-              +1 <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              title="Step +5 bars"
-              onClick={() => stepBars(5)}
-              className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold hover:bg-current/10"
-            >
-              +5 <ChevronsRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            title="Toggle Tick-by-Tick vs Bar-by-Bar replay"
-            onClick={() => setReplayMode((m) => (m === 'tick' ? 'bar' : 'tick'))}
-            className="rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-[10.5px] font-semibold uppercase hover:bg-[color:var(--color-panel-hover)]"
-          >
-            {replayMode === 'tick' ? 'Tick Mode' : 'Bar Mode'}
-          </button>
-
-          <button
-            type="button"
-            title="Jump to Date or Session Open"
-            onClick={() => setJumpModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-[11px] font-semibold hover:bg-[color:var(--color-panel-hover)]"
-          >
-            <CalendarClock className="h-3.5 w-3.5" />
-            <span>Go To</span>
-          </button>
-
-          <GlassSelect
-            ariaLabel="Replay speed"
-            value={String(speed)}
-            onChange={(v) => setSpeed(Number(v) as 1 | 2 | 5 | 10)}
-            options={[
-              { value: '1', label: '1x' },
-              { value: '2', label: '2x' },
-              { value: '5', label: '5x' },
-              { value: '10', label: '10x' },
-            ]}
-          />
-        </div>
+        ) : null}
       </div>
-
-      {/* Timeline Scrubber */}
-      {bars.length > 20 ? (
-        <div className="sl-win-secondary flex items-center gap-3 rounded-xl px-3 py-1.5 text-[10.5px] font-mono">
-          <span className="shrink-0 opacity-70">Replay Scrubber</span>
-          <input
-            type="range"
-            aria-label="Replay bar scrubber"
-            min={10}
-            max={bars.length}
-            value={cursor}
-            onChange={(e) => jumpToBar(Number(e.target.value))}
-            className="h-1.5 w-full cursor-pointer accent-sky-500"
-          />
-          <span className="shrink-0 tabular-nums opacity-75">
-            {cursor}/{bars.length}
-          </span>
-        </div>
-      ) : null}
 
       {/* Main Chart Grid + Order Ticket */}
       <div
@@ -2728,48 +2815,122 @@ export function BacktestReplayStudio({
                     />
                   ) : null}
 
+                {/* TradingView-style Floating Top-Left Buy / Sell Buttons */}
+                {!loading && !error && currentBar ? (
+                  <div className="pointer-events-auto absolute top-11 left-2 z-20 flex items-center gap-1 rounded-lg border border-[color:var(--color-line)] bg-white/90 p-0.5 font-mono text-[10px] shadow-md backdrop-blur-md dark:bg-slate-900/90">
+                    <button
+                      type="button"
+                      onClick={() => openMarketOrder('short')}
+                      className="flex flex-col items-start rounded-md bg-rose-600 px-2 py-0.5 text-white transition hover:bg-rose-500"
+                    >
+                      <span className="font-bold leading-tight tabular-nums">{bidPrice.toFixed(2)}</span>
+                      <span className="text-[8.5px] uppercase opacity-90">SELL</span>
+                    </button>
+                    <input
+                      type="number"
+                      aria-label="Chart order quantity"
+                      min={1}
+                      max={50}
+                      value={contracts}
+                      onChange={(e) => setContracts(Math.max(1, Number(e.target.value) || 1))}
+                      className="h-7 w-9 rounded bg-transparent text-center font-bold text-[color:var(--color-ink)] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openMarketOrder('long')}
+                      className="flex flex-col items-end rounded-md bg-sky-600 px-2 py-0.5 text-white transition hover:bg-sky-500"
+                    >
+                      <span className="font-bold leading-tight tabular-nums">{askPrice.toFixed(2)}</span>
+                      <span className="text-[8.5px] uppercase opacity-90">BUY</span>
+                    </button>
+                  </div>
+                ) : null}
+
                 {!loading && !error ? (
                   <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-                    {overlayPills.map((pill) => (
-                      <div
-                        key={pill.key}
-                        style={{ top: pill.y }}
-                        className="pointer-events-auto absolute right-20 -translate-y-1/2"
-                      >
+                    {overlayPills.map((pill) => {
+                      const isDraggable = pill.kind === 'sl' || pill.kind === 'tp' || pill.kind === 'order';
+                      return (
                         <div
-                          className={cn(
-                            'inline-flex items-center overflow-hidden rounded-md border text-[10.5px] font-mono font-semibold shadow-md backdrop-blur-md',
-                            pill.kind === 'pos' &&
-                              (pill.side === 'long'
-                                ? 'border-emerald-500/60 bg-emerald-600 text-white'
-                                : 'border-rose-500/60 bg-rose-600 text-white'),
-                            pill.kind === 'sl' && 'border-rose-500/60 bg-rose-950/90 text-rose-200',
-                            pill.kind === 'tp' && 'border-emerald-500/60 bg-emerald-950/90 text-emerald-200',
-                            pill.kind === 'order' &&
-                              (pill.side === 'long'
-                                ? 'border-sky-400/60 bg-sky-600 text-white'
-                                : 'border-amber-400/60 bg-amber-600 text-white')
-                          )}
+                          key={pill.key}
+                          style={{ top: pill.y }}
+                          className="pointer-events-auto absolute right-20 -translate-y-1/2"
                         >
-                          <span className="px-2 py-0.5">{pill.label}</span>
-                          {pill.sublabel ? (
-                            <span className="border-l border-white/20 bg-black/20 px-2 py-0.5 tabular-nums">
-                              {pill.sublabel}
-                            </span>
-                          ) : null}
-                          {pill.onCancel ? (
-                            <button
-                              type="button"
-                              onClick={pill.onCancel}
-                              aria-label={`Cancel ${pill.label}`}
-                              className="border-l border-white/20 px-1.5 py-0.5 hover:bg-black/30"
+                          <div className="flex items-center gap-1">
+                            {pill.kind === 'pos' ? (
+                              <div className="inline-flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  title="Drag up/down to set Take Profit"
+                                  onPointerDown={(e) => startOrderPillDrag({ kind: 'tp' }, e)}
+                                  className="cursor-ns-resize rounded border border-emerald-400/60 bg-emerald-600/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white shadow hover:bg-emerald-500"
+                                >
+                                  TP
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Drag up/down to set Stop Loss"
+                                  onPointerDown={(e) => startOrderPillDrag({ kind: 'sl' }, e)}
+                                  className="cursor-ns-resize rounded border border-rose-400/60 bg-rose-600/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white shadow hover:bg-rose-500"
+                                >
+                                  SL
+                                </button>
+                              </div>
+                            ) : null}
+
+                            <div
+                              onPointerDown={
+                                isDraggable
+                                  ? (e) => {
+                                      if ((e.target as HTMLElement).closest('button')) return;
+                                      if (pill.kind === 'sl') startOrderPillDrag({ kind: 'sl' }, e);
+                                      else if (pill.kind === 'tp') startOrderPillDrag({ kind: 'tp' }, e);
+                                      else if (pill.kind === 'order') {
+                                        startOrderPillDrag({ kind: 'order', id: pill.key.replace(/^ord-/, '') }, e);
+                                      }
+                                    }
+                                  : undefined
+                              }
+                              title={isDraggable ? 'Drag vertically to adjust price & live $ P&L' : undefined}
+                              className={cn(
+                                'inline-flex items-center overflow-hidden rounded-md border text-[10.5px] font-mono font-semibold shadow-md backdrop-blur-md select-none',
+                                isDraggable && 'cursor-ns-resize',
+                                pill.kind === 'pos' &&
+                                  (pill.side === 'long'
+                                    ? 'border-emerald-500/60 bg-emerald-600 text-white'
+                                    : 'border-rose-500/60 bg-rose-600 text-white'),
+                                pill.kind === 'sl' && 'border-rose-500/70 bg-rose-950/95 text-rose-100',
+                                pill.kind === 'tp' && 'border-emerald-500/70 bg-emerald-950/95 text-emerald-100',
+                                pill.kind === 'order' &&
+                                  (pill.side === 'long'
+                                    ? 'border-sky-400/60 bg-sky-600 text-white'
+                                    : 'border-amber-400/60 bg-amber-600 text-white')
+                              )}
                             >
-                              ×
-                            </button>
-                          ) : null}
+                              {isDraggable ? (
+                                <span className="border-r border-white/15 px-1.5 py-0.5 opacity-75">⋮⋮</span>
+                              ) : null}
+                              <span className="px-2 py-0.5">{pill.label}</span>
+                              {pill.sublabel ? (
+                                <span className="border-l border-white/20 bg-black/25 px-2 py-0.5 tabular-nums">
+                                  {pill.sublabel}
+                                </span>
+                              ) : null}
+                              {pill.onCancel ? (
+                                <button
+                                  type="button"
+                                  onClick={pill.onCancel}
+                                  aria-label={`Cancel ${pill.label}`}
+                                  className="border-l border-white/20 px-1.5 py-0.5 hover:bg-black/30"
+                                >
+                                  ×
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : null}
 
