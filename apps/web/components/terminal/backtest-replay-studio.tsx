@@ -171,24 +171,31 @@ function computeVwap(bars: OhlcvBar[]): { time: UTCTimestamp; value: number }[] 
   });
 }
 
+const NY_PARTS_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const nyPartsCache = new Map<number, { dateKey: string; mins: number }>();
+
 function getNyParts(ts: number): { dateKey: string; mins: number } {
-  const d = new Date(ts * 1000);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
+  const cached = nyPartsCache.get(ts);
+  if (cached) return cached;
+  const parts = NY_PARTS_FMT.formatToParts(new Date(ts * 1000));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
   const hour = Number(get('hour')) % 24;
   const minute = Number(get('minute'));
-  return {
+  const res = {
     dateKey: `${get('year')}-${get('month')}-${get('day')}`,
     mins: hour * 60 + minute,
   };
+  if (nyPartsCache.size > 6000) nyPartsCache.clear();
+  nyPartsCache.set(ts, res);
+  return res;
 }
 
 function fmtEst(ts: number, timeZone = 'America/New_York'): string {
@@ -1037,6 +1044,7 @@ export function BacktestReplayStudio({
   }, [visibleBars, showSessions]);
 
   const syncRafRef = React.useRef<number>(0);
+  const lastHoverTimeRef = React.useRef<number | null>(null);
   const lastPreviewRef = React.useRef<{ logical: number; price: number } | null>(null);
   const lastSnapRef = React.useRef<{ x: number; y: number } | null>(null);
 
@@ -1204,22 +1212,28 @@ export function BacktestReplayStudio({
       }
 
       if (!param.time) {
-        setHoverBar(null);
+        if (lastHoverTimeRef.current !== null) {
+          lastHoverTimeRef.current = null;
+          setHoverBar(null);
+        }
         return;
       }
-      const data = param.seriesData.get(candleSeries) as
-        | { open: number; high: number; low: number; close: number }
-        | undefined;
-      if (data && typeof param.time === 'number') {
-        const matched = visibleBarsRef.current.find((b) => b.time === param.time);
-        setHoverBar({
-          time: param.time,
-          open: data.open,
-          high: data.high,
-          low: data.low,
-          close: data.close,
-          volume: matched?.volume ?? 0,
-        });
+      if (typeof param.time === 'number' && lastHoverTimeRef.current !== param.time) {
+        const data = param.seriesData.get(candleSeries) as
+          | { open: number; high: number; low: number; close: number }
+          | undefined;
+        if (data) {
+          lastHoverTimeRef.current = param.time;
+          const matched = visibleBarsRef.current.find((b) => b.time === param.time);
+          setHoverBar({
+            time: param.time,
+            open: data.open,
+            high: data.high,
+            low: data.low,
+            close: data.close,
+            volume: matched?.volume ?? 0,
+          });
+        }
       }
     });
 
@@ -2370,7 +2384,10 @@ export function BacktestReplayStudio({
             {indicatorsOpen ? (
               <div
                 onMouseLeave={() => setIndicatorsOpen(false)}
-                className="sl-popover absolute top-9 left-0 z-[240] w-60 rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-2 text-[11.5px] shadow-2xl backdrop-blur-xl dark:bg-slate-900/95"
+                className={cn(
+                  'sl-popover absolute top-9 left-0 z-[240] w-60 rounded-2xl border border-[color:var(--color-line)] p-2 text-[11.5px] shadow-2xl backdrop-blur-xl',
+                  isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+                )}
               >
                 <div className="mb-1 px-2 text-[10px] font-bold uppercase tracking-wider text-[color:var(--color-muted)]">
                   Chart Overlays
@@ -2591,7 +2608,7 @@ export function BacktestReplayStudio({
         </div>
       </div>
 
-      {/* Slim Balance + Replay Scrubber Strip */}
+      {/* Slim Account Balance Strip */}
       <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-1 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-4">
           <span>
@@ -2626,23 +2643,9 @@ export function BacktestReplayStudio({
           </span>
         </div>
 
-        {bars.length > 20 ? (
-          <div className="flex min-w-[180px] flex-1 max-w-md items-center gap-2 text-[10px]">
-            <span className="shrink-0 opacity-60">{dataSource === 'cme-newdata' ? 'CME' : 'SIM'}</span>
-            <input
-              type="range"
-              aria-label="Replay bar scrubber"
-              min={10}
-              max={bars.length}
-              value={cursor}
-              onChange={(e) => jumpToBar(Number(e.target.value))}
-              className="h-1 w-full cursor-pointer accent-sky-500"
-            />
-            <span className="shrink-0 tabular-nums opacity-75">
-              {cursor}/{bars.length}
-            </span>
-          </div>
-        ) : null}
+        <span className="text-[10px] opacity-65">
+          {dataSource === 'cme-newdata' ? 'CME Parquet Live' : 'Sample Pack'} · Bar {cursor}/{bars.length}
+        </span>
       </div>
 
       {/* Main Chart Grid + Order Ticket */}
@@ -2686,6 +2689,7 @@ export function BacktestReplayStudio({
                 }}
                 hasDrawings={drawings.length > 0}
                 accentColor={accentColor}
+                isDark={isDark}
               />
 
               <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -2732,6 +2736,7 @@ export function BacktestReplayStudio({
                       setPendingPoints([]);
                     }}
                     accentColor={accentColor}
+                    isDark={isDark}
                   />
 
                   {selectedDrawingId ? (() => {
@@ -2740,6 +2745,7 @@ export function BacktestReplayStudio({
                     return (
                       <DrawingPropertiesBar
                         drawing={sel}
+                        isDark={isDark}
                         onUpdate={(patch) =>
                           setDrawings((prev) =>
                             prev.map((d) => (d.id === sel.id ? { ...d, ...patch } : d))
@@ -2817,7 +2823,12 @@ export function BacktestReplayStudio({
 
                 {/* TradingView-style Floating Top-Left Buy / Sell Buttons */}
                 {!loading && !error && currentBar ? (
-                  <div className="pointer-events-auto absolute top-11 left-2 z-20 flex items-center gap-1 rounded-lg border border-[color:var(--color-line)] bg-white/90 p-0.5 font-mono text-[10px] shadow-md backdrop-blur-md dark:bg-slate-900/90">
+                  <div
+                    className={cn(
+                      'pointer-events-auto absolute top-11 left-2 z-20 flex items-center gap-1 rounded-lg border border-[color:var(--color-line)] p-0.5 font-mono text-[10px] shadow-md backdrop-blur-md',
+                      isDark ? 'bg-slate-900/90 text-slate-100' : 'bg-white/95 text-slate-900'
+                    )}
+                  >
                     <button
                       type="button"
                       onClick={() => openMarketOrder('short')}
@@ -3316,7 +3327,10 @@ export function BacktestReplayStudio({
           style={{ top: contextMenu.y, left: contextMenu.x }}
           role="menu"
           aria-label="Chart order menu"
-          className="sl-popover fixed z-[230] w-60 rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-1.5 text-[12px] shadow-2xl backdrop-blur-xl dark:bg-slate-900/95"
+          className={cn(
+            'sl-popover fixed z-[230] w-60 rounded-2xl border border-[color:var(--color-line)] p-1.5 text-[12px] shadow-2xl backdrop-blur-xl',
+            isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+          )}
         >
           <div className="border-b border-[color:var(--color-line-soft)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[color:var(--color-muted)]">
             {symbol} @ {contextMenu.price.toFixed(2)}
@@ -3456,7 +3470,10 @@ export function BacktestReplayStudio({
       {isFullscreen && showScalpBar && !loading && !error && currentBar ? (
         <div
           aria-label="Scalp DOM Bar"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--color-line)] bg-white/95 px-4 py-2 shadow-xl backdrop-blur-xl dark:bg-slate-900/95"
+          className={cn(
+            'flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--color-line)] px-4 py-2 shadow-xl backdrop-blur-xl',
+            isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+          )}
         >
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
@@ -3801,7 +3818,12 @@ export function BacktestReplayStudio({
       ) : null}
 
       {toast ? (
-        <div className="sl-popover fixed right-5 bottom-4 z-[240] rounded-xl border border-[color:var(--color-line)] bg-white/95 px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl dark:bg-slate-900/95">
+        <div
+          className={cn(
+            'sl-popover fixed right-5 bottom-4 z-[240] rounded-xl border border-[color:var(--color-line)] px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl',
+            isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+          )}
+        >
           {toast}
         </div>
       ) : null}

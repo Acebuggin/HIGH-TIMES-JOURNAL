@@ -145,7 +145,7 @@ const GROUPS: { id: 'lines' | 'fib' | 'projection' | 'shapes' | 'annotate'; labe
 const FIB_LEVELS = [0, 0.382, 0.5, 0.618, 0.786, 1];
 const SWATCHES = ['#38bdf8', '#10b981', '#f43f5e', '#f59e0b', '#a855f7', '#94a3b8'];
 
-export function DrawingToolRail({
+export const DrawingToolRail = React.memo(function DrawingToolRail({
   tool,
   setTool,
   favorites,
@@ -162,6 +162,7 @@ export function DrawingToolRail({
   onClear,
   hasDrawings,
   accentColor,
+  isDark = false,
 }: {
   tool: DrawingTool;
   setTool: (t: DrawingTool) => void;
@@ -179,6 +180,7 @@ export function DrawingToolRail({
   onClear: () => void;
   hasDrawings: boolean;
   accentColor: string;
+  isDark?: boolean;
 }) {
   const [openGroup, setOpenGroup] = React.useState<string | null>(null);
   const railRef = React.useRef<HTMLDivElement | null>(null);
@@ -250,7 +252,12 @@ export function DrawingToolRail({
             </button>
 
             {isOpen ? (
-              <div className="sl-popover absolute top-0 left-11 z-50 w-56 rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:bg-slate-900/95">
+              <div
+                className={cn(
+                  'sl-popover absolute top-0 left-11 z-50 w-56 rounded-2xl border border-[color:var(--color-line)] p-1.5 shadow-2xl backdrop-blur-xl',
+                  isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+                )}
+              >
                 <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
                   {g.label}
                 </div>
@@ -385,24 +392,29 @@ export function DrawingToolRail({
       </button>
     </div>
   );
-}
+});
 
-export function FavoritesFloatingBar({
+export const FavoritesFloatingBar = React.memo(function FavoritesFloatingBar({
   favorites,
   tool,
   setTool,
   accentColor,
+  isDark = false,
 }: {
   favorites: DrawingTool[];
   tool: DrawingTool;
   setTool: (t: DrawingTool) => void;
   accentColor: string;
+  isDark?: boolean;
 }) {
   if (favorites.length === 0) return null;
   return (
     <div
       aria-label="Favorite drawing tools"
-      className="pointer-events-auto absolute top-2 left-2 z-20 flex items-center gap-1 rounded-xl border border-[color:var(--color-line)] bg-white/95 px-1.5 py-1 shadow-lg backdrop-blur-md dark:bg-slate-900/95"
+      className={cn(
+        'pointer-events-auto absolute top-2 left-2 z-20 flex items-center gap-1 rounded-xl border border-[color:var(--color-line)] px-1.5 py-1 shadow-lg backdrop-blur-md',
+        isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+      )}
     >
       <Star className="mr-0.5 h-3 w-3 fill-amber-400 text-amber-400" />
       {favorites.map((id) => {
@@ -426,7 +438,7 @@ export function FavoritesFloatingBar({
       })}
     </div>
   );
-}
+});
 
 export function DrawingPropertiesBar({
   drawing,
@@ -435,6 +447,7 @@ export function DrawingPropertiesBar({
   onEditText,
   onExecuteRr,
   onDelete,
+  isDark = false,
 }: {
   drawing: ChartDrawing;
   onUpdate: (patch: DrawingStyle) => void;
@@ -442,6 +455,7 @@ export function DrawingPropertiesBar({
   onEditText?: () => void;
   onExecuteRr?: () => void;
   onDelete: () => void;
+  isDark?: boolean;
 }) {
   const activeColor = drawing.color ?? '#38bdf8';
   const strokeWidth = drawing.strokeWidth ?? 1.5;
@@ -450,7 +464,10 @@ export function DrawingPropertiesBar({
   return (
     <div
       aria-label="Selected drawing toolbar"
-      className="pointer-events-auto absolute top-2 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-[color:var(--color-line)] bg-white/95 px-2.5 py-1.5 text-[11px] shadow-xl backdrop-blur-xl dark:bg-slate-900/95"
+      className={cn(
+        'pointer-events-auto absolute top-2 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 text-[11px] shadow-xl backdrop-blur-xl',
+        isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+      )}
     >
       <div className="flex items-center gap-1">
         {SWATCHES.map((c) => (

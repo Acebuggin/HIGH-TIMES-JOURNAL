@@ -12,7 +12,7 @@ export interface DomWorkingOrder {
   qty: number;
 }
 
-export function BacktestDomLadder({
+export const BacktestDomLadder = React.memo(function BacktestDomLadder({
   symbol,
   currentPrice,
   tickSize,
@@ -45,7 +45,7 @@ export function BacktestDomLadder({
   return (
     <div
       aria-label="DOM Price Ladder"
-      className="flex w-52 shrink-0 flex-col rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-2 text-[10.5px] shadow-xl backdrop-blur-xl dark:bg-slate-900/95"
+      className="flex w-52 shrink-0 flex-col rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/95 p-2 text-[10.5px] shadow-xl backdrop-blur-xl"
     >
       <div className="mb-1.5 flex items-center justify-between border-b border-[color:var(--color-line)] pb-1.5">
         <span className="inline-flex items-center gap-1 font-mono font-bold text-[color:var(--color-ink)]">
@@ -112,4 +112,4 @@ export function BacktestDomLadder({
       </div>
     </div>
   );
-}
+});

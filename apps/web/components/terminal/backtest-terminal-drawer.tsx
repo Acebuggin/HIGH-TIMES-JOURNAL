@@ -41,7 +41,7 @@ export interface TerminalAlert {
   triggered: boolean;
 }
 
-export function BacktestTerminalDrawer({
+export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer({
   currency,
   symbol,
   currentPrice,
@@ -421,4 +421,4 @@ export function BacktestTerminalDrawer({
       ) : null}
     </div>
   );
-}
+});

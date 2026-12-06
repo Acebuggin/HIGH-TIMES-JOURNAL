@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   SlidersHorizontal,
@@ -190,11 +191,27 @@ export function SpatialCustomizeMenu({
   const reduceMotion = mounted && Boolean(rawReducedMotion);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = React.useState<{ top: number; right: number }>({ top: 48, right: 12 });
 
   React.useEffect(() => {
     if (!open) return;
+    const updatePos = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const top = Math.min(window.innerHeight - 120, Math.max(12, r.bottom + 8));
+      const right = Math.max(12, window.innerWidth - r.right);
+      setMenuPos({ top, right });
+    };
+    updatePos();
     const handlePointerDown = (event: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -205,9 +222,11 @@ export function SpatialCustomizeMenu({
     };
     window.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', updatePos);
     return () => {
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', updatePos);
     };
   }, [open]);
 
@@ -252,25 +271,32 @@ export function SpatialCustomizeMenu({
         />
       </button>
 
-      <AnimatePresence>
-        {open ? (
-          <motion.div
-            role="dialog"
-            aria-label="Customize Studio"
-            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
-            transition={
-              reduceMotion
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 420, damping: 32 }
-            }
-            style={{
-              transformOrigin: 'top right',
-              backgroundColor: value.dark ? '#0f172a' : '#ffffff',
-            }}
-            className="sl-popover fixed top-12 right-3 z-50 w-[min(344px,calc(100vw-24px))] max-h-[calc(100vh-72px)] overflow-y-auto rounded-2xl border border-slate-200 p-3.5 shadow-2xl dark:border-slate-700"
-          >
+      {mounted
+        ? createPortal(
+            <AnimatePresence>
+              {open ? (
+                <motion.div
+                  ref={menuRef}
+                  role="dialog"
+                  aria-label="Customize Studio"
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 32 }
+                  }
+                  style={{
+                    top: menuPos.top,
+                    right: menuPos.right,
+                    transformOrigin: 'top right',
+                    backgroundColor: value.dark ? '#0f172a' : '#ffffff',
+                    color: value.dark ? '#f8fafc' : '#0f172a',
+                    borderColor: value.dark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(15, 23, 42, 0.14)',
+                  }}
+                  className="sl-popover fixed z-[300] w-[min(344px,calc(100vw-24px))] max-h-[calc(100vh-80px)] overflow-y-auto rounded-2xl border p-3.5 shadow-2xl"
+                >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-current/10 pb-2.5">
               <div className="flex items-center gap-1.5">
@@ -555,9 +581,12 @@ export function SpatialCustomizeMenu({
                 ) : null}
               </div>
             </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
