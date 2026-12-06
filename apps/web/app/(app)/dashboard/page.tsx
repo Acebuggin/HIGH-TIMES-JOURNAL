@@ -42,6 +42,7 @@ export default async function DashboardPage({
 
   const dashboardTrades: DashboardTradeItem[] = trades.map((trade) => ({
     id: trade.id,
+    accountId: trade.accountId ?? null,
     symbol: trade.symbol,
     direction: trade.direction,
     quantity: trade.quantity,
@@ -54,6 +55,18 @@ export default async function DashboardPage({
     setupName: trade.strategyId ? (strategyNameById.get(trade.strategyId) ?? null) : null,
     grade: trade.grade,
     reviewed: trade.reviewed,
+  }));
+
+  const dashboardAccounts = accounts.map((acc) => ({
+    id: acc.id,
+    name: acc.name,
+    firm: acc.firm,
+    type: acc.type,
+    startingBalance: acc.startingBalance,
+    profitTarget: acc.profitTarget,
+    maxLoss: acc.maxLoss,
+    dailyLossLimit: acc.dailyLossLimit,
+    consistencyPct: acc.consistencyPct,
   }));
 
   const streakText =
@@ -96,6 +109,7 @@ export default async function DashboardPage({
         timezone={user.timezone}
         todayKey={todayKey}
         trades={dashboardTrades}
+        accounts={dashboardAccounts}
         accountsCount={accounts.length}
         strategiesCount={strategies.length}
         unreviewedCount={unreviewed}

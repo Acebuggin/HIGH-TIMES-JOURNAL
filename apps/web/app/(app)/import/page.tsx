@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Badge, Button, Card, Notice } from '@/components/ui';
 import { PageHeader, Panel } from '@/components/terminal/widgets';
 import { ImportWizard } from '@/components/terminal/import-wizard';
+import { CustomCsvMapper } from '@/components/terminal/custom-csv-mapper';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
 import { listAccounts } from '@/lib/services/accounts';
@@ -75,6 +76,8 @@ export default async function ImportPage({
               }))}
             />
           </Card>
+
+          <CustomCsvMapper />
 
           <Panel
             title="Import history"

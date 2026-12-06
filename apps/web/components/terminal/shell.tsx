@@ -55,6 +55,7 @@ const SECTIONS: Section[] = [
     items: [
       { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/review', label: 'Review Room', icon: Target },
+      { href: '/economic-calendar', label: 'Economic Calendar', icon: CalendarDays },
     ],
   },
   {
