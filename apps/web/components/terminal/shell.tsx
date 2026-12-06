@@ -45,6 +45,7 @@ const SECTIONS: Section[] = [
       { href: '/dashboard', label: 'Journal', icon: LayoutDashboard },
       { href: '/calendar', label: 'Calendar', icon: CalendarDays },
       { href: '/ledger', label: 'Trades', icon: ClipboardList },
+      { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/vault', label: 'Trade Vault', icon: Camera },
     ],
   },
@@ -53,7 +54,6 @@ const SECTIONS: Section[] = [
     label: 'Analysis',
     icon: Gauge,
     items: [
-      { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/review', label: 'Review Room', icon: Target },
       { href: '/playbook', label: 'Playbook', icon: BookOpen },
       { href: '/notebook', label: 'Notebook', icon: Notebook },
