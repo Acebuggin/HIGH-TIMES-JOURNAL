@@ -150,7 +150,28 @@ export function BacktestMiniChart({
       chartRef.current = null;
       seriesRef.current = null;
     };
-  }, [isDark, height, timezone, upColor, downColor]);
+  }, [isDark]);
+
+  React.useEffect(() => {
+    const chart = chartRef.current;
+    const series = seriesRef.current;
+    if (!chart || !series) return;
+    chart.applyOptions({
+      height,
+      timeScale: {
+        tickMarkFormatter: (time: Time, tickType: TickMarkType) =>
+          typeof time === 'number' ? fmtTick(time, tickType, timezone) : String(time),
+      },
+    });
+    series.applyOptions({
+      upColor,
+      downColor,
+      borderUpColor: upColor,
+      borderDownColor: downColor,
+      wickUpColor: upColor,
+      wickDownColor: downColor,
+    });
+  }, [height, timezone, upColor, downColor]);
 
   const targetCount = React.useMemo(() => {
     if (bars.length === 0) return 0;
@@ -208,7 +229,11 @@ export function BacktestMiniChart({
             aria-label="Secondary pane symbol"
             value={symbol}
             onChange={(e) => setSymbol(e.target.value as CmeSymbol)}
-            className="rounded-lg border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10.5px] font-bold text-[color:var(--color-ink)] dark:border-white/10 dark:bg-slate-900/90"
+            className={
+              isDark
+                ? 'rounded-lg border border-white/10 bg-slate-900/90 px-1.5 py-0.5 text-[10.5px] font-bold text-slate-100'
+                : 'rounded-lg border border-black/10 bg-white/90 px-1.5 py-0.5 text-[10.5px] font-bold text-slate-900'
+            }
           >
             {MINI_SYMBOLS.map((s) => (
               <option key={s} value={s}>
@@ -216,7 +241,13 @@ export function BacktestMiniChart({
               </option>
             ))}
           </select>
-          <div className="flex items-center gap-0.5 rounded-lg border border-black/10 bg-white/60 p-0.5 dark:border-white/10 dark:bg-slate-900/70">
+          <div
+            className={
+              isDark
+                ? 'flex items-center gap-0.5 rounded-lg border border-white/10 bg-slate-900/70 p-0.5'
+                : 'flex items-center gap-0.5 rounded-lg border border-black/10 bg-white/80 p-0.5'
+            }
+          >
             {MINI_TFS.map((t) => (
               <button
                 key={t}
@@ -224,7 +255,7 @@ export function BacktestMiniChart({
                 onClick={() => setTf(t)}
                 className={
                   tf === t
-                    ? 'rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase bg-sky-500 text-white'
+                    ? 'rounded bg-sky-500 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-white'
                     : 'rounded px-1.5 py-0.5 text-[9.5px] font-semibold uppercase opacity-70 hover:opacity-100'
                 }
               >
@@ -232,6 +263,17 @@ export function BacktestMiniChart({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            title="Auto-fit price scale"
+            onClick={() => {
+              seriesRef.current?.priceScale().applyOptions({ autoScale: true });
+              chartRef.current?.timeScale().scrollToRealTime();
+            }}
+            className="rounded px-1.5 py-0.5 text-[9.5px] font-semibold opacity-70 hover:bg-current/10 hover:opacity-100"
+          >
+            auto
+          </button>
           {loading ? <span className="text-[10px] opacity-60">Loading…</span> : null}
         </div>
         {last ? (

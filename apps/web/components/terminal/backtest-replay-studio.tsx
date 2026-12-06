@@ -347,6 +347,8 @@ export function BacktestReplayStudio({
   const [sessionsModalOpen, setSessionsModalOpen] = React.useState(false);
   const [savedSessions, setSavedSessions] = React.useState<SavedBacktestSession[]>([]);
   const [sessionNameInput, setSessionNameInput] = React.useState('');
+  const pendingResumeRef = React.useRef<{ cursor: number; trades: SimTrade[] } | null>(null);
+  const indicatorsWrapRef = React.useRef<HTMLDivElement | null>(null);
 
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
@@ -493,11 +495,18 @@ export function BacktestReplayStudio({
         if (controller.signal.aborted) return;
         setBars(data.bars);
         setDataSource(data.source);
-        setCursor(Math.min(120, Math.max(20, Math.floor(data.bars.length * 0.25))));
+        if (pendingResumeRef.current) {
+          const resume = pendingResumeRef.current;
+          pendingResumeRef.current = null;
+          setCursor(Math.max(10, Math.min(data.bars.length, resume.cursor)));
+          setTrades(resume.trades);
+        } else {
+          setCursor(Math.min(120, Math.max(20, Math.floor(data.bars.length * 0.25))));
+          setTrades([]);
+        }
         setSubTick(TICKS_PER_BAR);
         setPosition(null);
         setPendingOrders([]);
-        setTrades([]);
         setPendingPoints([]);
         setLoading(false);
       })
@@ -786,8 +795,10 @@ export function BacktestReplayStudio({
       if (e.key === 'Escape') {
         if (inlineTextPrompt) setInlineTextPrompt(null);
         else if (settingsOpen) setSettingsOpen(false);
+        else if (sessionsModalOpen) setSessionsModalOpen(false);
         else if (jumpModalOpen) setJumpModalOpen(false);
         else if (pineModalOpen) setPineModalOpen(false);
+        else if (indicatorsOpen) setIndicatorsOpen(false);
         else if (contextMenu) setContextMenu(null);
         else if (pendingPoints.length > 0) {
           setPendingPoints([]);
@@ -836,9 +847,22 @@ export function BacktestReplayStudio({
     selectedDrawingId,
     inlineTextPrompt,
     settingsOpen,
+    sessionsModalOpen,
     jumpModalOpen,
     pineModalOpen,
+    indicatorsOpen,
   ]);
+
+  React.useEffect(() => {
+    if (!indicatorsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (indicatorsWrapRef.current && !indicatorsWrapRef.current.contains(e.target as Node)) {
+        setIndicatorsOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [indicatorsOpen]);
 
   React.useEffect(() => {
     if (!contextMenu) return;
@@ -878,6 +902,7 @@ export function BacktestReplayStudio({
   pendingPointsRef.current = pendingPoints;
   const notifyRef = React.useRef(notify);
   notifyRef.current = notify;
+  const recomputeOverlayPillsRef = React.useRef<() => void>(() => {});
   const dragHandleRef = React.useRef<{ id: string; target: DragHandleTarget; startY: number; startPrice: number; startLogical: number } | null>(null);
   const brushPointsRef = React.useRef<ChartAnchor[]>([]);
   const brushActiveRef = React.useRef(false);
@@ -1043,6 +1068,7 @@ export function BacktestReplayStudio({
       });
     }
     setProjectedDrawings(out);
+    recomputeOverlayPillsRef.current();
   }, [drawings, pendingPoints, previewAnchor, tool]);
 
   // Update synchronous canvas SessionsKillzonePrimitive whenever visibleBars or showSessions changes
@@ -1642,7 +1668,7 @@ export function BacktestReplayStudio({
       wickUpColor: chartSettings.wickUpColor ?? chartSettings.upColor,
       wickDownColor: chartSettings.wickDownColor ?? chartSettings.downColor,
     });
-  }, [chartSettings]);
+  }, [chartSettings, isDark, isFullscreen]);
 
   React.useEffect(() => {
     const chart = chartRef.current;
@@ -2138,7 +2164,7 @@ export function BacktestReplayStudio({
     [activeSymbolInfo.tickSize, currentBar]
   );
 
-  React.useEffect(() => {
+  const recomputeOverlayPills = React.useCallback(() => {
     const cs = candleSeriesRef.current;
     const el = containerRef.current;
     if (!cs || !el) {
@@ -2216,7 +2242,13 @@ export function BacktestReplayStudio({
       }
     }
     setOverlayPills(nextPills);
-  }, [position, pendingOrders, unrealizedPnl, currency, visibleBars, flattenPosition, isFullscreen, activeSymbolInfo.pointValue]);
+  }, [position, pendingOrders, unrealizedPnl, currency, flattenPosition, activeSymbolInfo.pointValue]);
+
+  recomputeOverlayPillsRef.current = recomputeOverlayPills;
+
+  React.useEffect(() => {
+    recomputeOverlayPills();
+  }, [recomputeOverlayPills, visibleBars, isFullscreen]);
 
   const handleChartContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -2408,7 +2440,7 @@ export function BacktestReplayStudio({
           </div>
 
           {/* Compact Indicators + Pine Dropdown */}
-          <div className="relative">
+          <div ref={indicatorsWrapRef} className="relative">
             <button
               type="button"
               onClick={() => setIndicatorsOpen((v) => !v)}
@@ -2424,9 +2456,8 @@ export function BacktestReplayStudio({
 
             {indicatorsOpen ? (
               <div
-                onMouseLeave={() => setIndicatorsOpen(false)}
                 className={cn(
-                  'sl-popover absolute top-9 left-0 z-[240] w-60 rounded-2xl border border-[color:var(--color-line)] p-2 text-[11.5px] shadow-2xl backdrop-blur-xl',
+                  'sl-popover absolute top-8 left-0 z-[240] w-60 rounded-2xl border border-[color:var(--color-line)] p-2 text-[11.5px] shadow-2xl backdrop-blur-xl',
                   isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
                 )}
               >
@@ -2484,6 +2515,7 @@ export function BacktestReplayStudio({
           <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
             <button
               type="button"
+              aria-label="Reset replay"
               title="Reset replay to start"
               onClick={() => {
                 setPlaying(false);
@@ -2515,6 +2547,7 @@ export function BacktestReplayStudio({
             </button>
             <button
               type="button"
+              aria-label={playing ? 'Pause replay' : 'Play replay'}
               title="Play / Pause live replay (Space)"
               onClick={() => setPlaying((p) => !p)}
               style={{ backgroundColor: accentColor }}
@@ -2753,7 +2786,10 @@ export function BacktestReplayStudio({
                 setLockDrawings={setLockDrawings}
                 hideDrawings={hideDrawings}
                 setHideDrawings={setHideDrawings}
-                onUndo={() => setDrawings((prev) => prev.slice(0, -1))}
+                onUndo={() => {
+                  setDrawings((prev) => prev.slice(0, -1));
+                  setSelectedDrawingId(null);
+                }}
                 onClear={() => {
                   setDrawings([]);
                   setPendingPoints([]);
@@ -2799,7 +2835,7 @@ export function BacktestReplayStudio({
                   </div>
                 ) : null}
 
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-0 flex-1 overflow-hidden">
                   <FavoritesFloatingBar
                     favorites={favorites}
                     tool={tool}
@@ -2898,7 +2934,7 @@ export function BacktestReplayStudio({
                 {!loading && !error && currentBar ? (
                   <div
                     className={cn(
-                      'pointer-events-auto absolute top-11 left-2 z-20 flex items-center gap-1 rounded-lg border border-[color:var(--color-line)] p-0.5 font-mono text-[10px] shadow-md backdrop-blur-md',
+                      'pointer-events-auto absolute top-2 left-2 z-20 flex items-center gap-1 rounded-lg border border-[color:var(--color-line)] p-0.5 font-mono text-[10px] shadow-md backdrop-blur-md',
                       isDark ? 'bg-slate-900/90 text-slate-100' : 'bg-white/95 text-slate-900'
                     )}
                   >
@@ -3017,6 +3053,7 @@ export function BacktestReplayStudio({
                     })}
                   </div>
                 ) : null}
+                </div>
 
                 {/* Floating Scalp DOM Bar (inline when normal; rendered fixed at bottom-center when Full Screen) */}
                 {showScalpBar && !isFullscreen && !loading && !error && currentBar ? (
@@ -3160,7 +3197,6 @@ export function BacktestReplayStudio({
                 ) : null}
               </div>
             </div>
-          </div>
 
             {domLadderOpen && currentBar ? (
               <BacktestDomLadder
@@ -3944,14 +3980,16 @@ export function BacktestReplayStudio({
                       <button
                         type="button"
                         onClick={() => {
+                          pendingResumeRef.current = { cursor: s.cursor, trades: s.trades };
                           setSymbol(s.symbol);
                           setMonth(s.month);
                           setTf(s.tf);
                           setPropMode(s.propMode);
-                          window.setTimeout(() => {
-                            setCursor(s.cursor);
+                          if (s.symbol === symbol && s.month === month && s.tf === tf) {
+                            pendingResumeRef.current = null;
+                            setCursor(Math.max(10, Math.min(bars.length, s.cursor)));
                             setTrades(s.trades);
-                          }, 450);
+                          }
                           setSessionsModalOpen(false);
                           notify(`Resumed "${s.name}"`);
                         }}
@@ -3986,6 +4024,7 @@ export function BacktestReplayStudio({
         settings={chartSettings}
         onChange={updateChartSettings}
         onClose={() => setSettingsOpen(false)}
+        isDark={isDark}
       />
 
       {/* Jump to Date / Session Modal */}
@@ -3997,7 +4036,10 @@ export function BacktestReplayStudio({
           <div
             role="dialog"
             aria-label="Jump Replay to Date or Session"
-            className="w-full max-w-md rounded-2xl border border-[color:var(--color-line)] bg-white p-5 text-[color:var(--color-ink)] shadow-2xl dark:bg-slate-900"
+            className={cn(
+              'w-full max-w-md rounded-2xl border border-[color:var(--color-line)] p-5 shadow-2xl',
+              isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+            )}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between border-b border-[color:var(--color-line)] pb-2.5">
@@ -4049,9 +4091,13 @@ export function BacktestReplayStudio({
                 <div className="flex gap-2">
                   <input
                     type="date"
+                    aria-label="Jump to date"
                     value={jumpDateInput}
                     onChange={(e) => setJumpDateInput(e.target.value)}
-                    className="h-9 flex-1 rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 font-mono text-[12px] dark:bg-slate-800"
+                    className={cn(
+                      'h-9 flex-1 rounded-xl border border-[color:var(--color-line)] px-2.5 font-mono text-[12px]',
+                      isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+                    )}
                   />
                   <button
                     type="button"
@@ -4111,17 +4157,24 @@ export function BacktestReplayStudio({
               setInlineTextPrompt(null);
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-[color:var(--color-line)] bg-white p-4 text-[color:var(--color-ink)] shadow-2xl dark:bg-slate-900"
+            className={cn(
+              'w-full max-w-sm rounded-2xl border border-[color:var(--color-line)] p-4 shadow-2xl',
+              isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+            )}
           >
             <h3 className="mb-2 text-[13px] font-bold">
               {inlineTextPrompt.mode === 'edit' ? 'Edit Chart Note' : 'Add Chart Note'}
             </h3>
             <input
               autoFocus
+              aria-label="Chart note text"
               type="text"
               value={inlineTextPrompt.value}
               onChange={(e) => setInlineTextPrompt({ ...inlineTextPrompt, value: e.target.value })}
-              className="h-9 w-full rounded-xl border border-[color:var(--color-line)] bg-white px-3 text-[12.5px] dark:bg-slate-800"
+              className={cn(
+                'h-9 w-full rounded-xl border border-[color:var(--color-line)] px-3 text-[12.5px]',
+                isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+              )}
             />
             <div className="mt-3 flex justify-end gap-2">
               <button

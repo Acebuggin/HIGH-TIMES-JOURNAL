@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -182,13 +183,19 @@ export const DrawingToolRail = React.memo(function DrawingToolRail({
   accentColor: string;
   isDark?: boolean;
 }) {
-  const [openGroup, setOpenGroup] = React.useState<string | null>(null);
+  const [openGroup, setOpenGroup] = React.useState<{ id: string; top: number; left: number } | null>(null);
   const railRef = React.useRef<HTMLDivElement | null>(null);
+  const popoverRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (!openGroup) return;
     const onDown = (e: MouseEvent) => {
-      if (railRef.current && !railRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        railRef.current &&
+        !railRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
         setOpenGroup(null);
       }
     };
@@ -227,7 +234,7 @@ export const DrawingToolRail = React.memo(function DrawingToolRail({
         const activeInGroup = items.find((d) => d.id === tool) ?? items[0]!;
         const Icon = activeInGroup.icon;
         const isGroupActive = items.some((d) => d.id === tool);
-        const isOpen = openGroup === g.id;
+        const isOpen = openGroup?.id === g.id;
 
         return (
           <div key={g.id} className="relative flex shrink-0 items-center">
@@ -245,66 +252,82 @@ export const DrawingToolRail = React.memo(function DrawingToolRail({
               type="button"
               title={`Open ${g.label} menu`}
               aria-label={`Open ${g.label} menu`}
-              onClick={() => setOpenGroup(isOpen ? null : g.id)}
+              onClick={(e) => {
+                if (isOpen) {
+                  setOpenGroup(null);
+                } else {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setOpenGroup({
+                    id: g.id,
+                    top: Math.min(window.innerHeight - 220, Math.max(12, r.top - 16)),
+                    left: r.right + 8,
+                  });
+                }
+              }}
               className="absolute -right-1 bottom-0.5 grid h-3.5 w-3.5 place-items-center rounded bg-[color:var(--color-surface-elevated)] text-[8px] leading-none text-[color:var(--color-muted)] shadow hover:text-[color:var(--color-ink)]"
             >
               ▸
             </button>
 
-            {isOpen ? (
-              <div
-                className={cn(
-                  'sl-popover absolute top-0 left-11 z-50 w-56 rounded-2xl border border-[color:var(--color-line)] p-1.5 shadow-2xl backdrop-blur-xl',
-                  isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
-                )}
-              >
-                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
-                  {g.label}
-                </div>
-                <div className="space-y-0.5">
-                  {items.map((item) => {
-                    const ItemIcon = item.icon;
-                    const starred = favorites.includes(item.id);
-                    const active = tool === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className={cn(
-                          'flex items-center justify-between rounded-xl px-2 py-1.5 text-[12px] transition',
-                          active
-                            ? 'bg-[color:var(--color-accent-soft)] font-semibold text-[color:var(--color-ink)]'
-                            : 'text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-line-soft)]'
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTool(item.id);
-                            setOpenGroup(null);
-                          }}
-                          className="flex flex-1 items-center gap-2 text-left"
-                        >
-                          <ItemIcon className="h-3.5 w-3.5 shrink-0" />
-                          <span>{item.label}</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Star ${item.label}`}
-                          title={starred ? 'Remove from favorites' : 'Add to favorites bar'}
-                          onClick={() => toggleFavorite(item.id)}
-                          className={cn(
-                            'rounded p-1 transition',
-                            starred ? 'text-amber-400' : 'text-[color:var(--color-muted-dim)] hover:text-amber-400'
-                          )}
-                        >
-                          <Star className={cn('h-3.5 w-3.5', starred && 'fill-amber-400')} />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
+            {isOpen && typeof document !== 'undefined'
+              ? createPortal(
+                  <div
+                    ref={popoverRef}
+                    style={{ top: openGroup.top, left: openGroup.left }}
+                    className={cn(
+                      'sl-popover fixed z-[260] w-56 rounded-2xl border border-[color:var(--color-line)] p-1.5 shadow-2xl backdrop-blur-xl',
+                      isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
+                    )}
+                  >
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
+                      {g.label}
+                    </div>
+                    <div className="space-y-0.5">
+                      {items.map((item) => {
+                        const ItemIcon = item.icon;
+                        const starred = favorites.includes(item.id);
+                        const active = tool === item.id;
+                        return (
+                          <div
+                            key={item.id}
+                            className={cn(
+                              'flex items-center justify-between rounded-xl px-2 py-1.5 text-[12px] transition',
+                              active
+                                ? 'bg-[color:var(--color-accent-soft)] font-semibold text-[color:var(--color-ink)]'
+                                : 'hover:bg-current/5'
+                            )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTool(item.id);
+                                setOpenGroup(null);
+                              }}
+                              className="flex flex-1 items-center gap-2 text-left"
+                            >
+                              <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span>{item.label}</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Star ${item.label}`}
+                              title={starred ? 'Remove from favorites' : 'Add to favorites bar'}
+                              onClick={() => toggleFavorite(item.id)}
+                              className={cn(
+                                'rounded p-1 transition',
+                                starred ? 'text-amber-400' : 'opacity-45 hover:text-amber-400 hover:opacity-100'
+                              )}
+                            >
+                              <Star className={cn('h-3.5 w-3.5', starred && 'fill-amber-400')} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>,
+                  document.body
+                )
+              : null}
           </div>
         );
       })}
@@ -412,7 +435,7 @@ export const FavoritesFloatingBar = React.memo(function FavoritesFloatingBar({
     <div
       aria-label="Favorite drawing tools"
       className={cn(
-        'pointer-events-auto absolute top-2 left-2 z-20 flex items-center gap-1 rounded-xl border border-[color:var(--color-line)] px-1.5 py-1 shadow-lg backdrop-blur-md',
+        'pointer-events-auto absolute bottom-8 left-2 z-20 flex items-center gap-1 rounded-xl border border-[color:var(--color-line)] px-1.5 py-1 shadow-lg backdrop-blur-md',
         isDark ? 'bg-slate-900/95 text-slate-100' : 'bg-white/95 text-slate-900'
       )}
     >
@@ -572,6 +595,7 @@ export function DrawingPropertiesBar({
 
       <button
         type="button"
+        aria-label={drawing.locked ? 'Unlock drawing' : 'Lock drawing'}
         title={drawing.locked ? 'Unlock drawing' : 'Lock drawing'}
         onClick={() => onUpdate({ locked: !drawing.locked })}
         className={cn(
@@ -584,6 +608,7 @@ export function DrawingPropertiesBar({
 
       <button
         type="button"
+        aria-label="Clone drawing"
         title="Clone drawing"
         onClick={onClone}
         className="rounded-md p-1 text-[color:var(--color-muted)] transition hover:bg-current/10 hover:text-[color:var(--color-ink)]"

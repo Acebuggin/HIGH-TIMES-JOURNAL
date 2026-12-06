@@ -56,11 +56,13 @@ export function BacktestSettingsModal({
   settings,
   onChange,
   onClose,
+  isDark = false,
 }: {
   open: boolean;
   settings: BacktestChartSettings;
   onChange: (next: BacktestChartSettings) => void;
   onClose: () => void;
+  isDark?: boolean;
 }) {
   const [tab, setTab] = React.useState<SettingsTab>('symbol');
 
@@ -90,7 +92,10 @@ export function BacktestSettingsModal({
       <div
         role="dialog"
         aria-label="Chart & Execution Settings"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-white text-[color:var(--color-ink)] shadow-2xl dark:bg-slate-900"
+        className={cn(
+          'w-full max-w-2xl overflow-hidden rounded-2xl border border-[color:var(--color-line)] shadow-2xl',
+          isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[color:var(--color-line)] px-5 py-3.5">
@@ -110,7 +115,12 @@ export function BacktestSettingsModal({
 
         <div className="grid min-h-[300px] sm:grid-cols-[165px_1fr]">
           {/* TradingView Left Sidebar Tabs */}
-          <div className="border-b border-[color:var(--color-line)] bg-slate-50/70 p-2 sm:border-r sm:border-b-0 dark:bg-slate-950/50">
+          <div
+            className={cn(
+              'border-b border-[color:var(--color-line)] p-2 sm:border-r sm:border-b-0',
+              isDark ? 'bg-slate-950/60' : 'bg-slate-50/90'
+            )}
+          >
             {(
               [
                 { id: 'symbol', label: 'Symbol', icon: TrendingUp },
@@ -259,9 +269,13 @@ export function BacktestSettingsModal({
                     Timezone
                   </label>
                   <select
+                    aria-label="Timezone"
                     value={settings.timezone}
                     onChange={(e) => onChange({ ...settings, timezone: e.target.value })}
-                    className="w-full rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 py-1.5 text-[12px] dark:bg-slate-800"
+                    className={cn(
+                      'w-full rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 text-[12px]',
+                      isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+                    )}
                   >
                     {TIMEZONE_OPTIONS.map((tz) => (
                       <option key={tz.value} value={tz.value}>
@@ -280,9 +294,13 @@ export function BacktestSettingsModal({
                     Price Scale Mode
                   </label>
                   <select
+                    aria-label="Price Scale Mode"
                     value={settings.scaleMode}
                     onChange={(e) => onChange({ ...settings, scaleMode: e.target.value as ChartScaleMode })}
-                    className="w-full rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 py-1.5 text-[12px] dark:bg-slate-800"
+                    className={cn(
+                      'w-full rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 text-[12px]',
+                      isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+                    )}
                   >
                     <option value="normal">Normal</option>
                     <option value="log">Logarithmic</option>
@@ -307,6 +325,7 @@ export function BacktestSettingsModal({
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
+                      aria-label="Chart Background Color"
                       value={settings.bgColor || '#0f172a'}
                       onChange={(e) => onChange({ ...settings, bgColor: e.target.value })}
                       className="h-7 w-9 cursor-pointer rounded border border-[color:var(--color-line)] bg-transparent"
@@ -363,11 +382,15 @@ export function BacktestSettingsModal({
                   </label>
                   <input
                     type="number"
+                    aria-label="Bid/Ask Spread (Ticks)"
                     min={0}
                     max={10}
                     value={settings.spreadTicks}
                     onChange={(e) => onChange({ ...settings, spreadTicks: Math.max(0, Number(e.target.value) || 0) })}
-                    className="w-full rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 py-1.5 font-mono text-[12px] dark:bg-slate-800"
+                    className={cn(
+                      'w-full rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 font-mono text-[12px]',
+                      isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+                    )}
                   />
                 </div>
                 <div>
@@ -376,11 +399,15 @@ export function BacktestSettingsModal({
                   </label>
                   <input
                     type="number"
+                    aria-label="Market Slippage (Ticks)"
                     min={0}
                     max={10}
                     value={settings.slippageTicks}
                     onChange={(e) => onChange({ ...settings, slippageTicks: Math.max(0, Number(e.target.value) || 0) })}
-                    className="w-full rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 py-1.5 font-mono text-[12px] dark:bg-slate-800"
+                    className={cn(
+                      'w-full rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 font-mono text-[12px]',
+                      isDark ? 'bg-slate-800 text-slate-100' : 'bg-white text-slate-900'
+                    )}
                   />
                 </div>
               </div>

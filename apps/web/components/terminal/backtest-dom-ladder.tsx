@@ -91,7 +91,7 @@ export const BacktestDomLadder = React.memo(function BacktestDomLadder({
                 type="button"
                 title={`Buy ${qty} ${lvl <= currentPrice ? 'Limit' : 'Stop'} @ ${lvl.toFixed(2)}`}
                 onClick={() => onPlaceOrder('long', lvl <= currentPrice ? 'limit' : 'stop', lvl)}
-                className="rounded bg-emerald-500/10 py-0.5 text-center font-semibold text-emerald-600 transition hover:bg-emerald-500/25 dark:text-emerald-400"
+                className="rounded bg-emerald-500/15 py-0.5 text-center font-semibold text-emerald-500 transition hover:bg-emerald-500/25"
               >
                 {buyOrders.length > 0 ? `B${buyOrders.reduce((s, o) => s + o.qty, 0)}` : 'Bid'}
               </button>
@@ -102,7 +102,7 @@ export const BacktestDomLadder = React.memo(function BacktestDomLadder({
                 type="button"
                 title={`Sell ${qty} ${lvl >= currentPrice ? 'Limit' : 'Stop'} @ ${lvl.toFixed(2)}`}
                 onClick={() => onPlaceOrder('short', lvl >= currentPrice ? 'limit' : 'stop', lvl)}
-                className="rounded bg-rose-500/10 py-0.5 text-center font-semibold text-rose-600 transition hover:bg-rose-500/25 dark:text-rose-400"
+                className="rounded bg-rose-500/15 py-0.5 text-center font-semibold text-rose-500 transition hover:bg-rose-500/25"
               >
                 {sellOrders.length > 0 ? `S${sellOrders.reduce((s, o) => s + o.qty, 0)}` : 'Ask'}
               </button>

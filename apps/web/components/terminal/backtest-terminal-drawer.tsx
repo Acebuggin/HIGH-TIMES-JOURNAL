@@ -99,7 +99,7 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
     let peak = startingBalance;
     let maxDd = 0;
     const curve = [startingBalance];
-    for (const t of trades) {
+    for (const t of [...trades].reverse()) {
       eq += t.pnlUsd;
       if (eq > peak) peak = eq;
       const dd = peak - eq;
@@ -282,6 +282,7 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
                     </div>
                     <button
                       type="button"
+                      aria-label={`Cancel ${o.side} ${o.type} order`}
                       onClick={() => onCancelOrder(o.id)}
                       className="rounded-lg p-1 text-rose-500 hover:bg-rose-500/15"
                     >
@@ -448,6 +449,7 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
                     </div>
                     <button
                       type="button"
+                      aria-label={`Delete alert at ${a.price.toFixed(2)}`}
                       onClick={() => onDeleteAlert(a.id)}
                       className="rounded-lg p-1 text-rose-500 hover:bg-rose-500/15"
                     >
