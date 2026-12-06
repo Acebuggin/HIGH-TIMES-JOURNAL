@@ -157,7 +157,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   return (
     <select
       className={cn(
-        'h-9 w-full appearance-none rounded-md border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-2.5 text-[13px] text-[color:var(--color-ink)]',
+        'h-auto w-full rounded-md border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-2.5 py-2 text-[13px] leading-tight text-[color:var(--color-ink)]',
         'focus:border-[color:var(--color-blue-400)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-blue-400)]/20',
         className
       )}

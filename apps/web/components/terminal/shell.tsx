@@ -29,7 +29,6 @@ import { ThemeToggle, useTheme } from '@/components/theme-provider';
 import '@/components/design/spatial-materials.css';
 import { SpatialArtwork } from '@/components/design/spatial-artwork';
 import {
-  SpatialCustomizeMenu,
   DEFAULT_PERSONALIZATION,
 } from '@/components/design/spatial-customize-menu';
 import { cn, initials } from '@/lib/utils';
@@ -40,12 +39,13 @@ type Section = { id: string; label: string; icon: LucideIcon; items: NavItem[] }
 const SECTIONS: Section[] = [
   {
     id: 'command',
-    label: 'Command',
+    label: 'Journal',
     icon: LayoutDashboard,
     items: [
-      { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
-      { href: '/calendar', label: 'Trading Calendar', icon: CalendarDays },
-      { href: '/ledger', label: 'Trade Ledger', icon: ClipboardList },
+      { href: '/dashboard', label: 'Journal', icon: LayoutDashboard },
+      { href: '/calendar', label: 'Calendar', icon: CalendarDays },
+      { href: '/ledger', label: 'Trades', icon: ClipboardList },
+      { href: '/vault', label: 'Trade Vault', icon: Camera },
     ],
   },
   {
@@ -55,37 +55,22 @@ const SECTIONS: Section[] = [
     items: [
       { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/review', label: 'Review Room', icon: Target },
-      { href: '/economic-calendar', label: 'Economic Calendar', icon: CalendarDays },
-    ],
-  },
-  {
-    id: 'records',
-    label: 'Records',
-    icon: Wallet,
-    items: [
-      { href: '/vault', label: 'Trade Vault', icon: Camera },
-      { href: '/accounts', label: 'Account Center', icon: Wallet },
       { href: '/playbook', label: 'Playbook', icon: BookOpen },
       { href: '/notebook', label: 'Notebook', icon: Notebook },
-    ],
-  },
-  {
-    id: 'data',
-    label: 'Data',
-    icon: Upload,
-    items: [
-      { href: '/import', label: 'Import Center', icon: Upload },
+      { href: '/economic-calendar', label: 'Economic Calendar', icon: CalendarDays },
       { href: '/backtest', label: 'Backtesting', icon: History },
     ],
   },
   {
     id: 'account',
-    label: 'Account',
+    label: 'Accounts & Settings',
     icon: Settings,
     items: [
+      { href: '/accounts', label: 'Accounts', icon: Wallet },
+      { href: '/import', label: 'Import', icon: Upload },
+      { href: '/settings', label: 'Settings', icon: Settings },
       { href: '/billing', label: 'Billing', icon: CreditCard },
       { href: '/sessions', label: 'Active sessions', icon: ShieldCheck },
-      { href: '/settings', label: 'Settings', icon: Settings },
     ],
   },
 ];
@@ -220,7 +205,7 @@ export function TerminalShell({
   }, [mobileOpen]);
 
   const openSection = SECTIONS.find((section) => section.id === openSectionId) ?? current;
-  const { theme, personalization, setPersonalization, resetPersonalization } = useTheme();
+  const { theme, personalization } = useTheme();
   const isDark = theme === 'midnight';
   const isCustomized =
     personalization.presetId !== 'silver-glacier' ||
@@ -450,17 +435,12 @@ export function TerminalShell({
               <span className="truncate font-medium text-[color:var(--color-ink)]">
                 {[...SECTIONS.flatMap((section) => section.items)]
                   .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-                  .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Command Center'}
+                  .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Journal'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <SpatialCustomizeMenu
-              value={personalization}
-              onChange={setPersonalization}
-              onResetAll={resetPersonalization}
-            />
             {user.role === 'admin' ? (
               <Link
                 href="/admin"

@@ -138,6 +138,84 @@ export async function registerUser(input: RegisterInput, meta: SessionMeta): Pro
   return toSessionUser(user);
 }
 
+export async function signInWithOAuthProvider(
+  input: { provider: 'google' | 'apple'; email: string; displayName?: string },
+  meta: SessionMeta
+): Promise<SessionUser> {
+  await systemDb();
+  const email = normalizeEmail(input.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    throw new AuthError('Provider did not return a valid email address.', 'email_invalid');
+  }
+  const dbc = getSystemDb();
+  const existingRows = await dbc.select().from(users).where(eq(users.email, email)).limit(1);
+  let user = existingRows[0];
+
+  if (user) {
+    if (user.deletedAt) throw new AuthError('This account has been closed.', 'account_closed');
+    if (user.suspendedAt) throw new AuthError('This account is suspended.', 'account_suspended');
+    if (!user.emailVerifiedAt) {
+      const updated = await dbc
+        .update(users)
+        .set({ emailVerifiedAt: new Date(), updatedAt: new Date() })
+        .where(eq(users.id, user.id))
+        .returning();
+      user = updated[0] ?? user;
+    }
+    await logSecurity('oauth_login', `Signed in with ${input.provider}`, meta, user.id);
+    await audit({
+      actorId: user.id,
+      actorRole: user.role,
+      action: `user.oauth_${input.provider}`,
+      targetType: 'user',
+      targetId: user.id,
+      ip: meta.ip,
+    });
+    await createSession(user.id, meta);
+    return toSessionUser(user);
+  }
+
+  const randomSecret = randomBytes(32).toString('base64url') + 'A1!';
+  const passwordHash = await hashPassword(randomSecret);
+  const rows = await dbc
+    .insert(users)
+    .values({
+      email,
+      passwordHash,
+      displayName: (input.displayName ?? email.split('@')[0] ?? '').trim().slice(0, 80),
+      role: isAdminEmail(email) ? 'admin' : 'customer',
+      emailVerifiedAt: new Date(),
+      timezone: 'America/New_York',
+    })
+    .returning();
+  user = rows[0];
+  if (!user) throw new AuthError('Could not create the account.', 'create_failed');
+
+  await startTrial(user.id);
+  await dbc.insert(tradingAccounts).values({
+    userId: user.id,
+    name: 'Main Account',
+    firm: '',
+    type: 'personal',
+    startingBalance: 0,
+    currency: 'USD',
+    notes: `Created via ${input.provider}.`,
+  });
+
+  await logSecurity('account_created', `New ${input.provider} account ${email}`, meta, user.id);
+  await audit({
+    actorId: user.id,
+    actorRole: user.role,
+    action: `user.oauth_register_${input.provider}`,
+    targetType: 'user',
+    targetId: user.id,
+    ip: meta.ip,
+  });
+
+  await createSession(user.id, meta);
+  return toSessionUser(user);
+}
+
 export interface LoginResult {
   user: SessionUser;
   mfaRequired: boolean;

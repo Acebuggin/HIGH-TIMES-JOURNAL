@@ -83,22 +83,36 @@ const TIMEFRAME_OPTIONS: { id: TimeframeKey; label: string }[] = [
 
 const TOUR_STEPS = [
   {
-    title: 'Log a trade in ten seconds.',
-    body: 'Instrument, side, result. Paste any chart screenshot with Ctrl+V anywhere on the page.',
+    target: 'toolbar',
+    title: 'Account Switcher & Filters',
+    body: 'Switch between All Accounts or an individual prop/live account, filter by timeframe, or import broker CSVs in one click.',
   },
   {
-    title: 'Prop Risk & Consistency Guard.',
-    body: 'Track Daily Loss Limit (DLL), max drawdown buffer, and the 30% consistency rule in real time.',
+    target: 'capture',
+    title: 'Quick Capture & Ctrl+V Paste',
+    body: 'Log a trade by hand, upload a broker CSV, or press Ctrl+V anywhere on the page to paste a chart screenshot straight into your Vault.',
   },
   {
-    title: 'The Trading Calendar.',
-    body: 'Green days, red days, macro news flags, and daily W/L/B. Click any day to write your journal & attach images.',
+    target: 'prop-guard',
+    title: 'Prop Risk & Consistency Guard',
+    body: 'Monitor Daily Loss Limit headroom, max drawdown buffer, profit target progress, and the 30% consistency rule in real time.',
   },
   {
-    title: 'Pro Trader Intelligence.',
-    body: 'Inspect Asia/London/NY session edges, tilt flags, playbook A/B splits, and position sizing.',
+    target: 'calendar',
+    title: 'Trading Calendar & Macro News',
+    body: 'Green/red P&L days, W/L/BE counts, and yellow Zap badges for FOMC/CPI/NFP days. Click any day box to write your daily review & attach images.',
   },
-];
+  {
+    target: 'pro-tools',
+    title: 'Pro Trader Intelligence',
+    body: 'Explore Asia/London/NY session breakdowns, Tilt & Mistake tagging, Playbook A/B comparison, Position Size Calc, and Shareable P&L cards.',
+  },
+  {
+    target: 'recent-trades',
+    title: 'Recent Trades Ledger',
+    body: 'Click any row to open the full trade execution details, chart notes, and R-multiple breakdown.',
+  },
+] as const;
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const GOAL_STORAGE_KEY = 'htt.dashboard.goal.v1';
@@ -185,8 +199,49 @@ export function JournalDashboardClient({
   const [uploadingDayImg, setUploadingDayImg] = React.useState(false);
   const [balanceRange, setBalanceRange] = React.useState<AccountBalanceRange>('30D');
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+  const [tourRect, setTourRect] = React.useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
   const timeframeRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!tourOpen) {
+      setTourRect(null);
+      return;
+    }
+    const step = TOUR_STEPS[tourStep];
+    if (!step) return;
+    const el = document.querySelector(`[data-tour-target="${step.target}"]`) as HTMLElement | null;
+    if (!el) {
+      setTourRect(null);
+      return;
+    }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      setTourRect({
+        top: Math.max(8, r.top - 6),
+        left: Math.max(8, r.left - 6),
+        width: r.width + 12,
+        height: r.height + 12,
+      });
+    };
+    update();
+    const t1 = window.setTimeout(update, 260);
+    const t2 = window.setTimeout(update, 520);
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [tourOpen, tourStep]);
 
   React.useEffect(() => {
     try {
@@ -445,7 +500,7 @@ export function JournalDashboardClient({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour-target="toolbar" className="flex flex-wrap items-center gap-2">
           {/* Account Switcher */}
           {accounts.length > 0 ? (
             <GlassSelect
@@ -563,65 +618,81 @@ export function JournalDashboardClient({
         </div>
       </div>
 
-      {/* 4-Step Interactive Walkthrough */}
+      {/* Interactive Spotlight Walkthrough */}
       <AnimatePresence>
         {tourOpen ? (
-          <motion.div
-            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            style={{ backgroundColor: modalBg }}
-            className="sl-popover rounded-2xl border border-[color:var(--color-line)] p-4 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-[10.5px] font-semibold tracking-wider uppercase opacity-55">
-                  Guided Walkthrough · {tourStep + 1} / {TOUR_STEPS.length}
+          <>
+            {tourRect ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  top: tourRect.top,
+                  left: tourRect.left,
+                  width: tourRect.width,
+                  height: tourRect.height,
+                  borderColor: accentColor,
+                  boxShadow: '0 0 0 9999px rgba(8, 12, 20, 0.52)',
+                }}
+                className="pointer-events-none fixed z-[90] rounded-2xl border-2 transition-all duration-200"
+              />
+            ) : null}
+            <motion.div
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              style={{ backgroundColor: modalBg }}
+              className="sl-popover fixed bottom-6 left-1/2 z-[100] w-[min(92vw,440px)] -translate-x-1/2 rounded-2xl border border-[color:var(--color-line)] p-4 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="text-[10.5px] font-semibold tracking-wider uppercase opacity-55">
+                    Guided Tour · {tourStep + 1} / {TOUR_STEPS.length}
+                  </div>
+                  <h2 className="mt-1 text-[14px] font-semibold">{TOUR_STEPS[tourStep]?.title}</h2>
+                  <p className="mt-1 text-[12px] opacity-75">{TOUR_STEPS[tourStep]?.body}</p>
                 </div>
-                <h2 className="mt-1 text-[14px] font-semibold">{TOUR_STEPS[tourStep]?.title}</h2>
-                <p className="mt-1 text-[12px] opacity-75">{TOUR_STEPS[tourStep]?.body}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTourOpen(false)}
-                aria-label="Close tour"
-                className="rounded-lg p-1 opacity-60 hover:bg-current/10 hover:opacity-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-3 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setTourOpen(false)}
-                className="text-[11px] font-medium opacity-65 hover:opacity-100"
-              >
-                Skip
-              </button>
-              <div className="flex items-center gap-2">
-                {tourStep > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setTourStep((s) => s - 1)}
-                    className="rounded-lg border border-current/15 px-2.5 py-1 text-[11px] font-medium hover:bg-current/10"
-                  >
-                    Back
-                  </button>
-                ) : null}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (tourStep < TOUR_STEPS.length - 1) setTourStep((s) => s + 1);
-                    else setTourOpen(false);
-                  }}
-                  style={{ backgroundColor: accentColor }}
-                  className="rounded-lg px-3 py-1 text-[11px] font-semibold text-white"
+                  onClick={() => setTourOpen(false)}
+                  aria-label="Close tour"
+                  className="rounded-lg p-1 opacity-60 hover:bg-current/10 hover:opacity-100"
                 >
-                  {tourStep < TOUR_STEPS.length - 1 ? 'Next' : 'Done'}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-          </motion.div>
+              <div className="mt-3 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setTourOpen(false)}
+                  className="text-[11px] font-medium opacity-65 hover:opacity-100"
+                >
+                  Skip tour
+                </button>
+                <div className="flex items-center gap-2">
+                  {tourStep > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setTourStep((s) => s - 1)}
+                      className="rounded-lg border border-current/15 px-2.5 py-1 text-[11px] font-medium hover:bg-current/10"
+                    >
+                      Back
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (tourStep < TOUR_STEPS.length - 1) setTourStep((s) => s + 1);
+                      else setTourOpen(false);
+                    }}
+                    style={{ backgroundColor: accentColor }}
+                    className="rounded-lg px-3 py-1 text-[11px] font-semibold text-white"
+                  >
+                    {tourStep < TOUR_STEPS.length - 1 ? 'Next' : 'Finish'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
         ) : null}
       </AnimatePresence>
 
@@ -698,7 +769,7 @@ export function JournalDashboardClient({
       ) : null}
 
       {/* Top Capture Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div data-tour-target="capture" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="sl-win-secondary flex flex-col items-center justify-center rounded-2xl border border-dashed border-current/20 p-5 text-center lg:col-span-8">
           <ImagePlus className="h-5 w-5 opacity-55" strokeWidth={1.75} />
           <div className="mt-2 text-[13px] font-semibold">
@@ -825,14 +896,16 @@ export function JournalDashboardClient({
       </div>
 
       {/* Live Prop Risk & Consistency Guard */}
-      <PropRiskGuardBanner
-        snapshot={propRiskSnapshot}
-        currency={currency}
-        accentColor={accentColor}
-      />
+      <div data-tour-target="prop-guard">
+        <PropRiskGuardBanner
+          snapshot={propRiskSnapshot}
+          currency={currency}
+          accentColor={accentColor}
+        />
+      </div>
 
       {/* Full-Width Calendar Section (PnL, Total Trades, W/L/BE, Macro News Flag) */}
-      <section className="sl-win-primary sl-win-active rounded-2xl p-4 sm:p-5">
+      <section data-tour-target="calendar" className="sl-win-primary sl-win-active rounded-2xl p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-[14px] font-semibold">{monthLabel}</h2>
@@ -1025,16 +1098,18 @@ export function JournalDashboardClient({
       />
 
       {/* Pro Trader Intelligence (Sessions, Macro News, Tilt, Playbook A/B, Calc, Share) */}
-      <ProTraderTools
-        trades={filteredTrades}
-        currency={currency}
-        timezone={timezone}
-        accentColor={accentColor}
-        kpis={kpis}
-      />
+      <div data-tour-target="pro-tools">
+        <ProTraderTools
+          trades={filteredTrades}
+          currency={currency}
+          timezone={timezone}
+          accentColor={accentColor}
+          kpis={kpis}
+        />
+      </div>
 
       {/* Recent Trades Table */}
-      <section className="sl-win-secondary rounded-2xl p-4 sm:p-5">
+      <section data-tour-target="recent-trades" className="sl-win-secondary rounded-2xl p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[14px] font-semibold">Recent trades</h2>
           <Link

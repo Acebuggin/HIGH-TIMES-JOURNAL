@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Button, Card, Field, Input, Notice } from '@/components/ui';
+import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { getSessionUser } from '@/lib/auth/session';
 import { loginAction } from '../actions';
 
@@ -14,6 +15,8 @@ const ERRORS: Record<string, string> = {
   rate: 'Too many attempts. Wait a few minutes and try again.',
   mfa_expired: 'Your verification window expired. Sign in again.',
   invalid: 'Enter your email address and password.',
+  oauth_failed: 'Social sign-in could not be completed. Please try again.',
+  oauth_unconfigured: 'Social sign-in is ready once provider client credentials are added to your environment.',
   unexpected: 'Something went wrong. Please try again.',
 };
 
@@ -48,7 +51,9 @@ export default async function LoginPage({
         </div>
       ) : null}
 
-      <form action={loginAction} className="mt-5 space-y-4">
+      <OAuthButtons mode="login" />
+
+      <form action={loginAction} className="mt-3 space-y-4">
         <input type="hidden" name="next" value={params.next ?? ''} />
         <Field label="Email" htmlFor="email">
           <Input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" />

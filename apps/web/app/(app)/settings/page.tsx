@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Download, ShieldCheck } from 'lucide-react';
 import { Badge, Button, ButtonLink, Field, Input, Notice, Select } from '@/components/ui';
 import { PageHeader, Panel } from '@/components/terminal/widgets';
+import { SettingsAppearanceCard } from '@/components/design/settings-appearance-card';
 import { requireUser } from '@/lib/auth/session';
 import { getEntitlement } from '@/lib/entitlement';
 import { getMfaState, readRecoveryCodesCookie } from '@/lib/auth/mfa';
@@ -17,6 +18,7 @@ import {
   disableMfaAction,
   dismissRecoveryCodesAction,
   resendVerificationAction,
+  resetJournalAction,
   saveInstrumentAction,
   saveSettingsAction,
 } from '@/app/(app)/actions';
@@ -43,6 +45,7 @@ export default async function SettingsPage({
     error?: string;
     mfa?: string;
     verification?: string;
+    reset?: string;
   }>;
 }) {
   const user = await requireUser();
@@ -105,14 +108,19 @@ export default async function SettingsPage({
             </Notice>
           ) : null}
           {params.saved ? <Notice tone="success">Settings saved.</Notice> : null}
+          {params.reset === '1' ? <Notice tone="success">Journal reset complete. All trades, screenshots, reviews, and notes have been cleared.</Notice> : null}
           {params.updated === 'password' ? <Notice tone="success">Password updated.</Notice> : null}
           {params.error === 'credentials_invalid' ? <Notice tone="danger">Current password is incorrect.</Notice> : null}
           {params.error === 'password_weak' ? <Notice tone="danger">Choose a stronger password: 10+ characters with a letter and a number.</Notice> : null}
           {params.error === 'invalid' ? <Notice tone="danger">Check the values and try again.</Notice> : null}
           {params.error === 'confirm' ? <Notice tone="danger">Type your email exactly to confirm deletion.</Notice> : null}
+          {params.error === 'reset_confirm' ? <Notice tone="danger">Type RESET in all caps to confirm resetting your journal.</Notice> : null}
 
       {section === 'preferences' ? (
         <div className="space-y-4">
+          <Panel title="Appearance" description="Customize your workspace theme, frosted glass, corner radius, and accent color.">
+            <SettingsAppearanceCard />
+          </Panel>
           <Panel title="Preferences" description="Applied to new trades, the calendar and every report.">
             <form action={saveSettingsAction}>
               <div className="divide-y divide-[color:var(--color-line-soft)] border-t border-[color:var(--color-line-soft)]">
@@ -486,15 +494,34 @@ export default async function SettingsPage({
       ) : null}
 
       {section === 'danger' ? (
-        <div>
+        <div className="space-y-4">
           <Panel
-            title="Close account"
+            title="Reset journal"
+            description="Start fresh with a clean slate while keeping your account and subscription."
+            className="border-amber-500/30"
+          >
+            <Notice tone="warn" title="Clears all journal history">
+              Resetting your journal permanently deletes all logged trades, chart screenshots, daily/weekly reviews,
+              notebook entries, and import history. Your login, settings, and trading accounts remain intact.
+            </Notice>
+            <form action={resetJournalAction} className="mt-4 space-y-3">
+              <Field label="Type RESET to confirm" htmlFor="confirmReset">
+                <Input id="confirmReset" name="confirmReset" placeholder="RESET" autoComplete="off" />
+              </Field>
+              <Button type="submit" variant="danger">
+                Reset journal
+              </Button>
+            </form>
+          </Panel>
+
+          <Panel
+            title="Delete account"
             description="Irreversible access change. Export your data first."
             className="border-[color:var(--color-loss)]/25"
           >
-            <Notice tone="danger" title="This closes your account">
-              Closing the account revokes every session and anonymises sign-in. Your journal records are retained in the
-              production database under the documented retention policy and are not shown after closure. This is not an
+            <Notice tone="danger" title="This deletes and closes your account">
+              Deleting your account revokes every session and anonymises sign-in. Your journal records are retained in the
+              production database under the documented retention policy and are not shown after deletion. This is not an
               immediate erasure of backups; export first and contact support if you need a deletion request recorded.
             </Notice>
             <form action={deleteMyAccountAction} className="mt-4 space-y-3">
@@ -502,7 +529,7 @@ export default async function SettingsPage({
                 <Input id="confirm" name="confirm" placeholder={user.email} autoComplete="off" />
               </Field>
               <Button type="submit" variant="danger">
-                Close my account
+                Delete my account
               </Button>
             </form>
             <p className="mt-3 text-[10.5px] text-[color:var(--color-muted-dim)]">

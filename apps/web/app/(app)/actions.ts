@@ -11,7 +11,15 @@ import {
   tradeSchema,
   reviewSchema,
 } from '@htt/validation';
-import { sessions, users } from '@htt/db/schema';
+import {
+  importBatches,
+  notebookEntries,
+  reviews,
+  sessions,
+  tradeImages,
+  trades,
+  users,
+} from '@htt/db/schema';
 import { getSessionUser, type SessionUser } from '@/lib/auth/session';
 import { requireWriteAccess } from '@/lib/entitlement';
 import { getDb } from '@/lib/db';
@@ -549,6 +557,35 @@ export async function resendVerificationAction(): Promise<void> {
     redirect('/settings?section=security&verification=error');
   }
   redirect('/settings?section=security&verification=sent');
+}
+
+export async function resetJournalAction(formData: FormData): Promise<void> {
+  const user = await guardWrite();
+  if (text(formData, 'confirmReset') !== 'RESET') {
+    redirect('/settings?section=danger&error=reset_confirm');
+  }
+  await db();
+  const headerList = await headers();
+  const database = getDb();
+  await database.delete(tradeImages).where(eq(tradeImages.userId, user.id));
+  await database.delete(trades).where(eq(trades.userId, user.id));
+  await database.delete(reviews).where(eq(reviews.userId, user.id));
+  await database.delete(notebookEntries).where(eq(notebookEntries.userId, user.id));
+  await database.delete(importBatches).where(eq(importBatches.userId, user.id));
+  await audit({
+    actorId: user.id,
+    actorRole: 'customer',
+    action: 'journal.reset',
+    targetType: 'user',
+    targetId: user.id,
+    ip: clientIp(headerList),
+  });
+  revalidatePath('/dashboard');
+  revalidatePath('/ledger');
+  revalidatePath('/calendar');
+  revalidatePath('/analytics');
+  revalidatePath('/vault');
+  redirect('/settings?section=danger&reset=1');
 }
 
 export async function deleteMyAccountAction(formData: FormData): Promise<void> {

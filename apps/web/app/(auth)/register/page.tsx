@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Button, Card, Field, Input, Notice } from '@/components/ui';
+import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { getSessionUser } from '@/lib/auth/session';
 import { registerAction } from '../actions';
 
@@ -13,6 +14,8 @@ const ERRORS: Record<string, string> = {
   password_weak: 'Use at least 10 characters with at least one letter and one number.',
   rate: 'Too many accounts created from this connection. Try again later.',
   invalid: 'Check your email and password.',
+  oauth_failed: 'Social sign-up could not be completed. Please try again.',
+  oauth_unconfigured: 'Social sign-up is ready once provider client credentials are added to your environment.',
   unexpected: 'Something went wrong. Please try again.',
 };
 
@@ -47,7 +50,9 @@ export default async function RegisterPage({
         </div>
       ) : null}
 
-      <form action={registerAction} className="mt-5 space-y-4">
+      <OAuthButtons mode="register" />
+
+      <form action={registerAction} className="mt-3 space-y-4">
         <Field label="Name" htmlFor="displayName" hint="optional">
           <Input id="displayName" name="displayName" autoComplete="name" maxLength={80} placeholder="How should we address you?" />
         </Field>

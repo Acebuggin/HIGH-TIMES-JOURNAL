@@ -162,7 +162,7 @@ export default async function AnalyticsPage({
           aria-label="Filter by account"
           name="account"
           defaultValue={accountId === 'all' ? '' : accountId}
-          className="h-7 w-auto min-w-[115px] text-[11px]"
+          className="h-auto w-auto min-w-[125px] py-1 text-[11.5px] leading-tight"
         >
           <option value="">All accounts</option>
           {accounts.map((account) => (
@@ -175,7 +175,7 @@ export default async function AnalyticsPage({
           aria-label="Filter by instrument"
           name="symbol"
           defaultValue={instrument === 'all' ? '' : instrument}
-          className="h-7 w-auto min-w-[115px] text-[11px]"
+          className="h-auto w-auto min-w-[125px] py-1 text-[11.5px] leading-tight"
         >
           <option value="">All instruments</option>
           {symbolOptions.map((symbol) => (
@@ -188,7 +188,7 @@ export default async function AnalyticsPage({
           aria-label="Filter by strategy"
           name="strategy"
           defaultValue={strategyId === 'all' ? '' : strategyId}
-          className="h-7 w-auto min-w-[115px] text-[11px]"
+          className="h-auto w-auto min-w-[125px] py-1 text-[11.5px] leading-tight"
         >
           <option value="">All strategies</option>
           {strategies.map((strategy) => (
