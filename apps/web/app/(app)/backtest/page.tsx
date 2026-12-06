@@ -4,6 +4,8 @@ import { History } from 'lucide-react';
 import { Badge, ButtonLink, EmptyState } from '@/components/ui';
 import { EquityChart } from '@/components/charts';
 import { PageHeader, Panel, StatGrid } from '@/components/terminal/widgets';
+import { BacktestReplayStudio } from '@/components/terminal/backtest-replay-studio';
+import { listAvailableCmeCatalog } from '@/lib/cme-data';
 import { requireUser } from '@/lib/auth/session';
 import { listAccounts } from '@/lib/services/accounts';
 import { listTrades } from '@/lib/services/trades';
@@ -15,6 +17,7 @@ export const metadata: Metadata = { title: 'Backtesting Journal' };
 
 export default async function BacktestPage() {
   const user = await requireUser();
+  const catalog = listAvailableCmeCatalog();
   const [accounts, trades] = await Promise.all([
     listAccounts(user.id),
     listTrades(user.id, { limit: 20000 }),
@@ -34,10 +37,14 @@ export default async function BacktestPage() {
   return (
     <div>
       <PageHeader
-        title="Backtesting Journal"
-        description="Simulated and backtested results are kept in their own books so they never flatter live performance."
+        title="Backtesting Replay Studio"
+        description="Bar-by-bar CME futures candlestick replay powered by your cme-newdata pack, plus simulated books."
         actions={<ButtonLink href="/accounts" size="sm" variant="secondary">Create a backtest account</ButtonLink>}
       />
+
+      <div className="mb-6">
+        <BacktestReplayStudio catalog={catalog} currency={user.currency} />
+      </div>
 
       {backtestAccounts.length === 0 ? (
         <EmptyState

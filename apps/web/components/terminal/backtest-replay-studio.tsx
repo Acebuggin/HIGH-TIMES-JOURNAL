@@ -1,0 +1,982 @@
+'use client';
+
+import * as React from 'react';
+import {
+  CandlestickSeries,
+  CrosshairMode,
+  HistogramSeries,
+  LineSeries,
+  createChart,
+  createSeriesMarkers,
+  type IChartApi,
+  type IPriceLine,
+  type ISeriesApi,
+  type SeriesMarker,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts';
+import {
+  ChevronRight,
+  ChevronsRight,
+  Download,
+  Pause,
+  Play,
+  RotateCcw,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { useTheme } from '@/components/theme-provider';
+import { GlassSelect } from '@/components/terminal/glass-select';
+import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
+import { cn, money } from '@/lib/utils';
+
+type OpenPosition = {
+  side: 'long' | 'short';
+  contracts: number;
+  entryPrice: number;
+  entryTime: number;
+  stopPrice: number | null;
+  targetPrice: number | null;
+};
+
+type SimTrade = {
+  id: string;
+  symbol: CmeSymbol;
+  side: 'long' | 'short';
+  contracts: number;
+  entryPrice: number;
+  exitPrice: number;
+  entryTime: number;
+  exitTime: number;
+  pnl: number;
+  reason: 'manual' | 'sl' | 'tp';
+};
+
+const TIMEFRAMES: BacktestTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+
+const PROP_MODES = [
+  { id: 'free', label: 'Free Practice', maxDd: Infinity, target: Infinity },
+  { id: 'eval-50k', label: '50K Eval ($2k DD / $3k Target)', maxDd: 2000, target: 3000 },
+  { id: 'eval-100k', label: '100K Eval ($3k DD / $6k Target)', maxDd: 3000, target: 6000 },
+  { id: 'eval-150k', label: '150K Eval ($5k DD / $9k Target)', maxDd: 5000, target: 9000 },
+];
+
+function computeEma(bars: OhlcvBar[], period: number): { time: UTCTimestamp; value: number }[] {
+  if (bars.length === 0) return [];
+  const k = 2 / (period + 1);
+  let ema = bars[0]!.close;
+  return bars.map((b, i) => {
+    ema = i === 0 ? b.close : b.close * k + ema * (1 - k);
+    return { time: b.time as UTCTimestamp, value: Number(ema.toFixed(2)) };
+  });
+}
+
+function fmtUtc(ts: number): string {
+  return new Date(ts * 1000).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'America/New_York',
+  });
+}
+
+export function BacktestReplayStudio({
+  catalog,
+  currency,
+}: {
+  catalog: { available: boolean; symbols: CmeSymbolInfo[] };
+  currency: string;
+}) {
+  const { theme, personalization } = useTheme();
+  const isDark = theme === 'midnight';
+  const accentColor = personalization.accentColor;
+
+  const [symbol, setSymbol] = React.useState<CmeSymbol>(catalog.symbols[0]?.symbol ?? 'NQ');
+  const activeSymbolInfo = React.useMemo(
+    () => catalog.symbols.find((s) => s.symbol === symbol) ?? catalog.symbols[0]!,
+    [catalog.symbols, symbol]
+  );
+
+  const [month, setMonth] = React.useState<string>(activeSymbolInfo.months[0] ?? '2026-08');
+  const [tf, setTf] = React.useState<BacktestTimeframe>('5m');
+  const [bars, setBars] = React.useState<OhlcvBar[]>([]);
+  const [dataSource, setDataSource] = React.useState<'cme-newdata' | 'sample'>('cme-newdata');
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  // Replay cursor (number of bars currently revealed)
+  const [cursor, setCursor] = React.useState<number>(120);
+  const [playing, setPlaying] = React.useState(false);
+  const [speed, setSpeed] = React.useState<1 | 2 | 5 | 10>(2);
+
+  // Indicators
+  const [showEma20, setShowEma20] = React.useState(true);
+  const [showEma50, setShowEma50] = React.useState(false);
+  const [showVolume, setShowVolume] = React.useState(true);
+
+  // Paper Trading State
+  const [propMode, setPropMode] = React.useState('eval-50k');
+  const [contracts, setContracts] = React.useState(2);
+  const [slPts, setSlPts] = React.useState('20');
+  const [tpPts, setTpPts] = React.useState('40');
+  const [position, setPosition] = React.useState<OpenPosition | null>(null);
+  const [trades, setTrades] = React.useState<SimTrade[]>([]);
+  const [hoverBar, setHoverBar] = React.useState<OhlcvBar | null>(null);
+
+  // Ensure month stays valid when symbol changes
+  React.useEffect(() => {
+    if (!activeSymbolInfo.months.includes(month)) {
+      setMonth(activeSymbolInfo.months[0] ?? '2026-08');
+    }
+  }, [activeSymbolInfo, month]);
+
+  // Fetch OHLCV bars from /api/backtest/candles
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setPlaying(false);
+    fetch(`/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Failed to load CME data');
+        return (await res.json()) as {
+          source: 'cme-newdata' | 'sample';
+          bars: OhlcvBar[];
+        };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setBars(data.bars);
+        setDataSource(data.source);
+        setCursor(Math.min(120, Math.max(20, Math.floor(data.bars.length * 0.25))));
+        setPosition(null);
+        setTrades([]);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Unable to load chart data');
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, month, tf]);
+
+  const visibleBars = React.useMemo(() => bars.slice(0, Math.max(1, cursor)), [bars, cursor]);
+  const currentBar = visibleBars[visibleBars.length - 1] ?? null;
+  const displayBar = hoverBar ?? currentBar;
+
+  // Check SL / TP fills whenever currentBar advances
+  const evaluateBarBracket = React.useCallback(
+    (bar: OhlcvBar, pos: OpenPosition | null): { nextPos: OpenPosition | null; closed: SimTrade | null } => {
+      if (!pos) return { nextPos: null, closed: null };
+      const pv = activeSymbolInfo.pointValue;
+      if (pos.side === 'long') {
+        if (pos.stopPrice != null && bar.low <= pos.stopPrice) {
+          const pnl = (pos.stopPrice - pos.entryPrice) * pv * pos.contracts;
+          return {
+            nextPos: null,
+            closed: {
+              id: `${Date.now()}-${Math.random()}`,
+              symbol,
+              side: pos.side,
+              contracts: pos.contracts,
+              entryPrice: pos.entryPrice,
+              exitPrice: pos.stopPrice,
+              entryTime: pos.entryTime,
+              exitTime: bar.time,
+              pnl,
+              reason: 'sl',
+            },
+          };
+        }
+        if (pos.targetPrice != null && bar.high >= pos.targetPrice) {
+          const pnl = (pos.targetPrice - pos.entryPrice) * pv * pos.contracts;
+          return {
+            nextPos: null,
+            closed: {
+              id: `${Date.now()}-${Math.random()}`,
+              symbol,
+              side: pos.side,
+              contracts: pos.contracts,
+              entryPrice: pos.entryPrice,
+              exitPrice: pos.targetPrice,
+              entryTime: pos.entryTime,
+              exitTime: bar.time,
+              pnl,
+              reason: 'tp',
+            },
+          };
+        }
+      } else {
+        if (pos.stopPrice != null && bar.high >= pos.stopPrice) {
+          const pnl = (pos.entryPrice - pos.stopPrice) * pv * pos.contracts;
+          return {
+            nextPos: null,
+            closed: {
+              id: `${Date.now()}-${Math.random()}`,
+              symbol,
+              side: pos.side,
+              contracts: pos.contracts,
+              entryPrice: pos.entryPrice,
+              exitPrice: pos.stopPrice,
+              entryTime: pos.entryTime,
+              exitTime: bar.time,
+              pnl,
+              reason: 'sl',
+            },
+          };
+        }
+        if (pos.targetPrice != null && bar.low <= pos.targetPrice) {
+          const pnl = (pos.entryPrice - pos.targetPrice) * pv * pos.contracts;
+          return {
+            nextPos: null,
+            closed: {
+              id: `${Date.now()}-${Math.random()}`,
+              symbol,
+              side: pos.side,
+              contracts: pos.contracts,
+              entryPrice: pos.entryPrice,
+              exitPrice: pos.targetPrice,
+              entryTime: pos.entryTime,
+              exitTime: bar.time,
+              pnl,
+              reason: 'tp',
+            },
+          };
+        }
+      }
+      return { nextPos: pos, closed: null };
+    },
+    [activeSymbolInfo.pointValue, symbol]
+  );
+
+  const stepBars = React.useCallback(
+    (count: number) => {
+      const prev = cursor;
+      const next = Math.min(bars.length, prev + count);
+      if (next <= prev) {
+        setPlaying(false);
+        return;
+      }
+      let activePos = position;
+      const newlyClosed: SimTrade[] = [];
+      for (let i = prev; i < next; i++) {
+        const bar = bars[i];
+        if (!bar || !activePos) break;
+        const res = evaluateBarBracket(bar, activePos);
+        activePos = res.nextPos;
+        if (res.closed) newlyClosed.push(res.closed);
+      }
+      setCursor(next);
+      if (newlyClosed.length > 0) {
+        setPosition(activePos);
+        setTrades((t) => [...newlyClosed, ...t]);
+      }
+      if (next >= bars.length) setPlaying(false);
+    },
+    [bars, cursor, position, evaluateBarBracket]
+  );
+
+  // Playback timer
+  React.useEffect(() => {
+    if (!playing) return;
+    const intervalMs = speed === 1 ? 750 : speed === 2 ? 380 : speed === 5 ? 160 : 75;
+    const id = window.setInterval(() => stepBars(1), intervalMs);
+    return () => window.clearInterval(id);
+  }, [playing, speed, stepBars]);
+
+  // Keyboard shortcuts (Space = Play/Pause, ArrowRight = Step +1)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stepBars(1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepBars]);
+
+  // Chart refs
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const chartRef = React.useRef<IChartApi | null>(null);
+  const candleSeriesRef = React.useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const volumeSeriesRef = React.useRef<ISeriesApi<'Histogram'> | null>(null);
+  const ema20SeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
+  const ema50SeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
+  const markersPluginRef = React.useRef<ReturnType<typeof createSeriesMarkers<Time>> | null>(null);
+  const priceLinesRef = React.useRef<IPriceLine[]>([]);
+
+  // Initialize lightweight-charts instance
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const chart = createChart(el, {
+      width: el.clientWidth,
+      height: 500,
+      layout: {
+        background: { color: 'transparent' },
+        textColor: isDark ? '#cbd5e1' : '#334155',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: 11,
+      },
+      grid: {
+        vertLines: { color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)' },
+        horzLines: { color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)' },
+      },
+      crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: {
+        borderColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.14)',
+      },
+      timeScale: {
+        borderColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.14)',
+        timeVisible: true,
+        secondsVisible: false,
+      },
+    });
+
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: '#10b981',
+      downColor: '#f43f5e',
+      borderUpColor: '#10b981',
+      borderDownColor: '#f43f5e',
+      wickUpColor: '#10b981',
+      wickDownColor: '#f43f5e',
+    });
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: 'volume' },
+      priceScaleId: '',
+    });
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
+    });
+
+    const ema20Series = chart.addSeries(LineSeries, {
+      color: '#38bdf8',
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+
+    const ema50Series = chart.addSeries(LineSeries, {
+      color: '#f59e0b',
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+
+    const markersPlugin = createSeriesMarkers(candleSeries, []);
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param.time) {
+        setHoverBar(null);
+        return;
+      }
+      const data = param.seriesData.get(candleSeries) as
+        | { open: number; high: number; low: number; close: number }
+        | undefined;
+      if (data && typeof param.time === 'number') {
+        setHoverBar({
+          time: param.time,
+          open: data.open,
+          high: data.high,
+          low: data.low,
+          close: data.close,
+          volume: 0,
+        });
+      }
+    });
+
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth > 0) chart.applyOptions({ width: el.clientWidth });
+    });
+    ro.observe(el);
+
+    chartRef.current = chart;
+    candleSeriesRef.current = candleSeries;
+    volumeSeriesRef.current = volumeSeries;
+    ema20SeriesRef.current = ema20Series;
+    ema50SeriesRef.current = ema50Series;
+    markersPluginRef.current = markersPlugin;
+
+    return () => {
+      ro.disconnect();
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [isDark]);
+
+  // Update series data when visibleBars / indicators / trades / position change
+  React.useEffect(() => {
+    const cs = candleSeriesRef.current;
+    const vs = volumeSeriesRef.current;
+    const e20 = ema20SeriesRef.current;
+    const e50 = ema50SeriesRef.current;
+    const mp = markersPluginRef.current;
+    if (!cs || !vs || !e20 || !e50) return;
+
+    cs.setData(
+      visibleBars.map((b) => ({
+        time: b.time as UTCTimestamp,
+        open: b.open,
+        high: b.high,
+        low: b.low,
+        close: b.close,
+      }))
+    );
+
+    vs.setData(
+      showVolume
+        ? visibleBars.map((b) => ({
+            time: b.time as UTCTimestamp,
+            value: b.volume,
+            color: b.close >= b.open ? 'rgba(16,185,129,0.28)' : 'rgba(244,63,94,0.28)',
+          }))
+        : []
+    );
+
+    e20.setData(showEma20 ? computeEma(visibleBars, 20) : []);
+    e50.setData(showEma50 ? computeEma(visibleBars, 50) : []);
+
+    // Update entry/SL/TP price lines
+    for (const pl of priceLinesRef.current) {
+      cs.removePriceLine(pl);
+    }
+    priceLinesRef.current = [];
+    if (position) {
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: position.entryPrice,
+          color: position.side === 'long' ? '#10b981' : '#f43f5e',
+          lineWidth: 2,
+          lineStyle: 0,
+          axisLabelVisible: true,
+          title: `${position.side.toUpperCase()} ${position.contracts}`,
+        })
+      );
+      if (position.stopPrice != null) {
+        priceLinesRef.current.push(
+          cs.createPriceLine({
+            price: position.stopPrice,
+            color: '#ef4444',
+            lineWidth: 1,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: 'SL',
+          })
+        );
+      }
+      if (position.targetPrice != null) {
+        priceLinesRef.current.push(
+          cs.createPriceLine({
+            price: position.targetPrice,
+            color: '#22c55e',
+            lineWidth: 1,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: 'TP',
+          })
+        );
+      }
+    }
+
+    // Update entry/exit markers
+    if (mp) {
+      const markers: SeriesMarker<Time>[] = [];
+      for (const t of trades) {
+        markers.push({
+          time: t.entryTime as UTCTimestamp,
+          position: t.side === 'long' ? 'belowBar' : 'aboveBar',
+          color: t.side === 'long' ? '#10b981' : '#f43f5e',
+          shape: t.side === 'long' ? 'arrowUp' : 'arrowDown',
+          text: `${t.side === 'long' ? 'B' : 'S'}${t.contracts}`,
+        });
+        markers.push({
+          time: t.exitTime as UTCTimestamp,
+          position: t.side === 'long' ? 'aboveBar' : 'belowBar',
+          color: t.pnl >= 0 ? '#10b981' : '#f43f5e',
+          shape: 'circle',
+          text: `${t.pnl >= 0 ? '+' : ''}$${Math.round(t.pnl)}`,
+        });
+      }
+      if (position) {
+        markers.push({
+          time: position.entryTime as UTCTimestamp,
+          position: position.side === 'long' ? 'belowBar' : 'aboveBar',
+          color: position.side === 'long' ? '#10b981' : '#f43f5e',
+          shape: position.side === 'long' ? 'arrowUp' : 'arrowDown',
+          text: `${position.side === 'long' ? 'B' : 'S'}${position.contracts}`,
+        });
+      }
+      markers.sort((a, b) => Number(a.time) - Number(b.time));
+      mp.setMarkers(markers);
+    }
+  }, [visibleBars, showVolume, showEma20, showEma50, position, trades]);
+
+  // Paper Execution Handlers
+  const openMarketOrder = (side: 'long' | 'short') => {
+    if (!currentBar) return;
+    const sl = Number(slPts);
+    const tp = Number(tpPts);
+    const stopPrice =
+      Number.isFinite(sl) && sl > 0
+        ? side === 'long'
+          ? currentBar.close - sl
+          : currentBar.close + sl
+        : null;
+    const targetPrice =
+      Number.isFinite(tp) && tp > 0
+        ? side === 'long'
+          ? currentBar.close + tp
+          : currentBar.close - tp
+        : null;
+
+    if (position) {
+      // Flatten existing position first
+      flattenPosition();
+    }
+    setPosition({
+      side,
+      contracts: Math.max(1, contracts),
+      entryPrice: currentBar.close,
+      entryTime: currentBar.time,
+      stopPrice,
+      targetPrice,
+    });
+  };
+
+  const flattenPosition = () => {
+    if (!position || !currentBar) return;
+    const pv = activeSymbolInfo.pointValue;
+    const diff =
+      position.side === 'long'
+        ? currentBar.close - position.entryPrice
+        : position.entryPrice - currentBar.close;
+    const pnl = diff * pv * position.contracts;
+    setTrades((prev) => [
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        symbol,
+        side: position.side,
+        contracts: position.contracts,
+        entryPrice: position.entryPrice,
+        exitPrice: currentBar.close,
+        entryTime: position.entryTime,
+        exitTime: currentBar.time,
+        pnl,
+        reason: 'manual',
+      },
+      ...prev,
+    ]);
+    setPosition(null);
+  };
+
+  const unrealizedPnl = React.useMemo(() => {
+    if (!position || !currentBar) return 0;
+    const diff =
+      position.side === 'long'
+        ? currentBar.close - position.entryPrice
+        : position.entryPrice - currentBar.close;
+    return diff * activeSymbolInfo.pointValue * position.contracts;
+  }, [position, currentBar, activeSymbolInfo.pointValue]);
+
+  const sessionStats = React.useMemo(() => {
+    const realized = trades.reduce((acc, t) => acc + t.pnl, 0);
+    const wins = trades.filter((t) => t.pnl > 0).length;
+    const winRate = trades.length > 0 ? Math.round((wins / trades.length) * 100) : 0;
+    let equity = 0;
+    let peak = 0;
+    let maxDd = 0;
+    for (const t of [...trades].reverse()) {
+      equity += t.pnl;
+      if (equity > peak) peak = equity;
+      if (peak - equity > maxDd) maxDd = peak - equity;
+    }
+    return { realized, wins, winRate, maxDd };
+  }, [trades]);
+
+  const activeProp = PROP_MODES.find((p) => p.id === propMode) ?? PROP_MODES[0]!;
+  const propBusted = Number.isFinite(activeProp.maxDd) && sessionStats.maxDd >= activeProp.maxDd;
+  const propPassed =
+    Number.isFinite(activeProp.target) &&
+    sessionStats.realized + unrealizedPnl >= activeProp.target &&
+    !propBusted;
+
+  const exportSessionCsv = () => {
+    if (trades.length === 0) return;
+    const header = 'Symbol,Side,Contracts,EntryPrice,ExitPrice,EntryTime,ExitTime,PnL,ExitReason';
+    const lines = trades.map((t) =>
+      [
+        t.symbol,
+        t.side,
+        t.contracts,
+        t.entryPrice,
+        t.exitPrice,
+        new Date(t.entryTime * 1000).toISOString(),
+        new Date(t.exitTime * 1000).toISOString(),
+        t.pnl.toFixed(2),
+        t.reason,
+      ].join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `backtest-${symbol}-${month}-${tf}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Top Replay & Market Toolbar */}
+      <div className="sl-win-secondary flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassSelect
+            ariaLabel="Backtest Symbol"
+            value={symbol}
+            onChange={(val) => setSymbol(val as CmeSymbol)}
+            options={catalog.symbols.map((s) => ({ value: s.symbol, label: `${s.symbol} ($${s.pointValue}/pt)` }))}
+          />
+          <GlassSelect
+            ariaLabel="Backtest Month"
+            value={month}
+            onChange={setMonth}
+            options={activeSymbolInfo.months.map((m) => ({ value: m, label: m }))}
+          />
+          <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
+            {TIMEFRAMES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTf(t)}
+                style={tf === t ? { backgroundColor: accentColor } : undefined}
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase transition',
+                  tf === t ? 'text-white' : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <span
+            className={cn(
+              'rounded-full px-2.5 py-1 text-[10.5px] font-semibold',
+              dataSource === 'cme-newdata'
+                ? 'bg-emerald-500/15 text-emerald-500'
+                : 'bg-amber-500/15 text-amber-500'
+            )}
+          >
+            {dataSource === 'cme-newdata' ? 'CME Parquet Live' : 'Sample Pack'}
+          </span>
+        </div>
+
+        {/* Indicators + Replay Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 text-[11px]">
+            {[
+              { label: 'EMA 20', active: showEma20, toggle: () => setShowEma20((v) => !v) },
+              { label: 'EMA 50', active: showEma50, toggle: () => setShowEma50((v) => !v) },
+              { label: 'Vol', active: showVolume, toggle: () => setShowVolume((v) => !v) },
+            ].map((ind) => (
+              <button
+                key={ind.label}
+                type="button"
+                onClick={ind.toggle}
+                className={cn(
+                  'rounded-full border px-2.5 py-1 font-medium transition',
+                  ind.active
+                    ? 'border-[color:var(--color-blue-400)]/40 bg-[color:var(--color-blue-500)]/15 text-[color:var(--color-ink)]'
+                    : 'border-[color:var(--color-line)] text-[color:var(--color-muted)]'
+                )}
+              >
+                {ind.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-1">
+            <button
+              type="button"
+              title="Reset replay to start"
+              onClick={() => {
+                setPlaying(false);
+                setCursor(Math.min(60, bars.length));
+                setPosition(null);
+                setTrades([]);
+              }}
+              className="grid h-7 w-7 place-items-center rounded-full hover:bg-current/10"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Play / Pause (Space)"
+              onClick={() => setPlaying((p) => !p)}
+              style={{ backgroundColor: accentColor }}
+              className="grid h-7 w-7 place-items-center rounded-full text-white"
+            >
+              {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              title="Step +1 bar (Right Arrow)"
+              onClick={() => stepBars(1)}
+              className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold hover:bg-current/10"
+            >
+              +1 <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Step +5 bars"
+              onClick={() => stepBars(5)}
+              className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold hover:bg-current/10"
+            >
+              +5 <ChevronsRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <GlassSelect
+            ariaLabel="Replay speed"
+            value={String(speed)}
+            onChange={(v) => setSpeed(Number(v) as 1 | 2 | 5 | 10)}
+            options={[
+              { value: '1', label: '1x Speed' },
+              { value: '2', label: '2x Speed' },
+              { value: '5', label: '5x Speed' },
+              { value: '10', label: '10x Speed' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Main Chart + Paper Order Ticket */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* Candlestick Chart Card */}
+        <div className="sl-win-primary sl-win-active relative overflow-hidden rounded-2xl p-3 sm:p-4">
+          {/* OHLCV Crosshair HUD */}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-bold text-[color:var(--color-ink)]">
+                {symbol} · {tf.toUpperCase()}
+              </span>
+              {displayBar ? (
+                <>
+                  <span className="opacity-65">{fmtUtc(displayBar.time)} EST</span>
+                  <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
+                  <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
+                  <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
+                  <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
+                </>
+              ) : null}
+            </div>
+            <div className="text-[11px] opacity-65">
+              Bar {visibleBars.length} / {bars.length} · Space = Play · → = Step
+            </div>
+          </div>
+
+          {error ? (
+            <div className="grid h-[500px] place-items-center text-[13px] text-rose-500">{error}</div>
+          ) : loading ? (
+            <div className="grid h-[500px] place-items-center text-[13px] opacity-65">
+              Loading {symbol} {month} ({tf}) candlesticks...
+            </div>
+          ) : null}
+
+          <div ref={containerRef} className={cn('w-full', (loading || error) && 'hidden')} />
+
+          {/* Replay Progress Scrubber */}
+          <div className="mt-3 flex items-center gap-3">
+            <span className="font-mono text-[10.5px] opacity-65">Scrub</span>
+            <input
+              type="range"
+              min={Math.min(20, bars.length)}
+              max={Math.max(20, bars.length)}
+              value={cursor}
+              onChange={(e) => {
+                setPlaying(false);
+                setCursor(Number(e.target.value));
+              }}
+              className="h-1.5 flex-1 cursor-pointer accent-sky-500"
+            />
+          </div>
+        </div>
+
+        {/* Right Paper Execution & Session Panel */}
+        <div className="space-y-3">
+          <div className="sl-win-secondary rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13px] font-semibold">Paper Execution</h3>
+              {propPassed ? (
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                  Eval Passed
+                </span>
+              ) : propBusted ? (
+                <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-500">
+                  Max DD Hit
+                </span>
+              ) : null}
+            </div>
+
+            <div>
+              <span className="mb-1 block text-[10.5px] font-medium opacity-65">Prop Firm Mode</span>
+              <GlassSelect
+                ariaLabel="Prop Firm Mode"
+                variant="field"
+                value={propMode}
+                onChange={setPropMode}
+                options={PROP_MODES.map((p) => ({ value: p.id, label: p.label }))}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <label className="text-[10.5px]">
+                <span className="mb-1 block opacity-65">Contracts</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={contracts}
+                  onChange={(e) => setContracts(Math.max(1, Number(e.target.value) || 1))}
+                  className="h-8 w-full rounded-lg border border-current/15 bg-current/[0.04] px-2 font-mono text-[12px]"
+                />
+              </label>
+              <label className="text-[10.5px]">
+                <span className="mb-1 block opacity-65">SL (pts)</span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={slPts}
+                  onChange={(e) => setSlPts(e.target.value)}
+                  className="h-8 w-full rounded-lg border border-current/15 bg-current/[0.04] px-2 font-mono text-[12px]"
+                />
+              </label>
+              <label className="text-[10.5px]">
+                <span className="mb-1 block opacity-65">TP (pts)</span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={tpPts}
+                  onChange={(e) => setTpPts(e.target.value)}
+                  className="h-8 w-full rounded-lg border border-current/15 bg-current/[0.04] px-2 font-mono text-[12px]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                disabled={!currentBar}
+                onClick={() => openMarketOrder('long')}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-[12px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <TrendingUp className="h-3.5 w-3.5" /> Buy Mkt
+              </button>
+              <button
+                type="button"
+                disabled={!currentBar}
+                onClick={() => openMarketOrder('short')}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-rose-600 text-[12px] font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                <TrendingDown className="h-3.5 w-3.5" /> Sell Mkt
+              </button>
+            </div>
+
+            {position ? (
+              <div className="rounded-xl border border-current/15 bg-current/[0.04] p-3 text-[11.5px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold uppercase">
+                    {position.side} {position.contracts} {symbol}
+                  </span>
+                  <span
+                    className={cn(
+                      'font-mono font-bold tabular-nums',
+                      unrealizedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                    )}
+                  >
+                    {money(unrealizedPnl, currency, true)}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between text-[10.5px] opacity-70 font-mono">
+                  <span>Entry: {position.entryPrice.toFixed(2)}</span>
+                  <button
+                    type="button"
+                    onClick={flattenPosition}
+                    className="rounded-md border border-current/20 px-2 py-0.5 font-sans font-semibold hover:bg-current/10"
+                  >
+                    Flatten
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Session Stats & Simulated Trades */}
+          <div className="sl-win-secondary rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13px] font-semibold">Session P&amp;L</h3>
+              {trades.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={exportSessionCsv}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium opacity-75 hover:opacity-100"
+                >
+                  <Download className="h-3 w-3" /> CSV
+                </button>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-2 gap-2 font-mono text-[12px]">
+              <div className="rounded-xl bg-current/[0.03] p-2.5">
+                <div className="text-[10px] opacity-60">Realized</div>
+                <div className={cn('font-bold', sessionStats.realized >= 0 ? 'text-emerald-500' : 'text-rose-500')}>
+                  {money(sessionStats.realized, currency, true)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-current/[0.03] p-2.5">
+                <div className="text-[10px] opacity-60">Win Rate</div>
+                <div className="font-bold">
+                  {sessionStats.winRate}% ({trades.length}T)
+                </div>
+              </div>
+            </div>
+
+            {trades.length > 0 ? (
+              <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                {trades.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex items-center justify-between rounded-lg border border-current/10 bg-current/[0.03] px-2.5 py-1.5 font-mono text-[11px]"
+                  >
+                    <span>
+                      {t.side.toUpperCase()} {t.contracts} ({t.reason.toUpperCase()})
+                    </span>
+                    <span className={t.pnl >= 0 ? 'font-semibold text-emerald-500' : 'font-semibold text-rose-500'}>
+                      {money(t.pnl, currency, true)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] opacity-60">
+                Place a simulated Buy/Sell order and step bars forward to test your setup.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
