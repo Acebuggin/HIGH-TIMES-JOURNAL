@@ -4,11 +4,26 @@
    Modes: light (default) | [data-dark="true"]
    ========================================================================== */
 
-.spatial-lab-root {
+.spatial-lab-root,
+.spatial-lab-root[data-dark='false'] {
   --sl-ink: #0f141c;
   --sl-ink-muted: #4b5563;
   --sl-ink-subtle: #6b7280;
+  --htt-ink: #0f172a;
+  --color-ink: #0f172a;
+  --htt-muted: #475569;
+  --color-muted: #475569;
   --sl-divider: rgba(15, 20, 28, 0.1);
+}
+
+.spatial-lab-root[data-dark='true'] {
+  --htt-ink: #f8fafc;
+  --color-ink: #f8fafc;
+  --htt-muted: #a1a1aa;
+  --color-muted: #a1a1aa;
+}
+
+.spatial-lab-root {
 
   /* Tier 1: Topbar */
   --sl-topbar-bg: rgba(244, 246, 250, 0.68);
