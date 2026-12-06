@@ -35,16 +35,8 @@ export default async function BacktestPage() {
   const liveSummary = summarize(liveTrades, user.timezone, 0, user.sessionEnd);
 
   return (
-    <div>
-      <PageHeader
-        title="Backtesting Replay Studio"
-        description="Bar-by-bar CME futures candlestick replay powered by your cme-newdata pack, plus simulated books."
-        actions={<ButtonLink href="/accounts" size="sm" variant="secondary">Create a backtest account</ButtonLink>}
-      />
-
-      <div className="mb-6">
-        <BacktestReplayStudio catalog={catalog} currency={user.currency} />
-      </div>
+    <div className="space-y-4">
+      <BacktestReplayStudio catalog={catalog} currency={user.currency} />
 
       {backtestAccounts.length === 0 ? (
         <EmptyState

@@ -314,6 +314,7 @@ export function BacktestReplayStudio({
   const [jumpModalOpen, setJumpModalOpen] = React.useState(false);
   const [jumpDateInput, setJumpDateInput] = React.useState('');
   const [domLadderOpen, setDomLadderOpen] = React.useState(false);
+  const [showTradeTicket, setShowTradeTicket] = React.useState(false);
 
   // Indicators & Drawing Tools
   const [tool, setTool] = React.useState<DrawingTool>('crosshair');
@@ -2629,6 +2630,19 @@ export function BacktestReplayStudio({
             <span className="hidden lg:inline">Ladder</span>
           </button>
 
+          {!isFullscreen ? (
+            <button
+              type="button"
+              onClick={() => setShowTradeTicket((v) => !v)}
+              title="Toggle Order Ticket & Prop Risk Panel"
+              aria-label="Toggle Trade Panel"
+              style={showTradeTicket ? { backgroundColor: accentColor, color: '#ffffff' } : undefined}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[10.5px] font-bold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            >
+              <span>Trade</span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={captureSnapshot}
@@ -2702,11 +2716,15 @@ export function BacktestReplayStudio({
         </span>
       </div>
 
-      {/* Main Chart Grid + Order Ticket */}
+      {/* Main Chart Grid + Optional Order Ticket */}
       <div
         className={cn(
           'grid grid-cols-1 gap-4',
-          isFullscreen ? 'min-h-0 flex-1 grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_330px]'
+          isFullscreen
+            ? 'min-h-0 flex-1 grid-cols-1'
+            : showTradeTicket
+              ? 'xl:grid-cols-[minmax(0,1fr)_330px]'
+              : 'grid-cols-1'
         )}
       >
         <div
@@ -3059,6 +3077,87 @@ export function BacktestReplayStudio({
                     </div>
                   </div>
                 ) : null}
+
+                {/* TradingView Bottom Status Bar: Quick Ranges (left) + Scale Toggles % / log / auto (right) */}
+                {!loading && !error && currentBar ? (
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-current/10 pt-1.5 font-mono text-[10.5px]">
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: '50b', count: 50 },
+                        { label: '120b', count: 120 },
+                        { label: '250b', count: 250 },
+                        { label: 'All', count: visibleBars.length },
+                      ].map((rng) => (
+                        <button
+                          key={rng.label}
+                          type="button"
+                          onClick={() => {
+                            const ts = chartRef.current?.timeScale();
+                            if (!ts) return;
+                            const total = visibleBars.length;
+                            const from = Math.max(0, total - rng.count);
+                            ts.setVisibleLogicalRange({ from, to: total + 3 });
+                          }}
+                          className="rounded px-1.5 py-0.5 text-[10px] font-semibold opacity-70 transition hover:bg-current/10 hover:opacity-100"
+                        >
+                          {rng.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="hidden sm:inline opacity-65">
+                        {fmtEst(currentBar.time, chartSettings.timezone)}
+                      </span>
+                      <button
+                        type="button"
+                        title="Percentage price scale"
+                        onClick={() =>
+                          updateChartSettings({
+                            ...chartSettings,
+                            scaleMode: chartSettings.scaleMode === 'percentage' ? 'normal' : 'percentage',
+                          })
+                        }
+                        className={cn(
+                          'rounded px-1.5 py-0.5 font-semibold transition',
+                          chartSettings.scaleMode === 'percentage'
+                            ? 'bg-sky-500 text-white'
+                            : 'opacity-70 hover:bg-current/10 hover:opacity-100'
+                        )}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        title="Logarithmic price scale"
+                        onClick={() =>
+                          updateChartSettings({
+                            ...chartSettings,
+                            scaleMode: chartSettings.scaleMode === 'log' ? 'normal' : 'log',
+                          })
+                        }
+                        className={cn(
+                          'rounded px-1.5 py-0.5 font-semibold transition',
+                          chartSettings.scaleMode === 'log'
+                            ? 'bg-sky-500 text-white'
+                            : 'opacity-70 hover:bg-current/10 hover:opacity-100'
+                        )}
+                      >
+                        log
+                      </button>
+                      <button
+                        type="button"
+                        title="Auto-fit price scale"
+                        onClick={() => {
+                          candleSeriesRef.current?.priceScale().applyOptions({ autoScale: true });
+                          chartRef.current?.timeScale().scrollToRealTime();
+                        }}
+                        className="rounded px-1.5 py-0.5 font-semibold opacity-70 transition hover:bg-current/10 hover:opacity-100"
+                      >
+                        auto
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
@@ -3113,8 +3212,8 @@ export function BacktestReplayStudio({
           ) : null}
         </div>
 
-        {/* Right Paper Execution & Session Panel (hidden in Fullscreen) */}
-        {!isFullscreen ? (
+        {/* Right Paper Execution & Session Panel (toggleable via Trade button; hidden in Fullscreen) */}
+        {!isFullscreen && showTradeTicket ? (
           <div className="space-y-3">
             <div className="sl-win-secondary space-y-3 rounded-2xl p-4">
               <div className="flex items-center justify-between">
@@ -3139,6 +3238,26 @@ export function BacktestReplayStudio({
                   onChange={setPropMode}
                   options={PROP_MODES.map((p) => ({ value: p.id, label: p.label }))}
                 />
+                {Number.isFinite(activeProp.target) ? (() => {
+                  const progressPct = Math.max(
+                    0,
+                    Math.min(100, Math.round(((sessionStats.realized + unrealizedPnl) / activeProp.target) * 100))
+                  );
+                  return (
+                    <div className="mt-2 space-y-1 text-[10px] font-mono">
+                      <div className="flex justify-between opacity-75">
+                        <span>Target Progress</span>
+                        <span>{progressPct}% of {money(activeProp.target, currency)}</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-current/10">
+                        <div
+                          className={cn('h-full transition-all', propBusted ? 'bg-rose-500' : 'bg-emerald-500')}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })() : null}
               </div>
 
               <div className="grid grid-cols-4 gap-2">
