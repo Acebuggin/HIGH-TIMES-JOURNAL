@@ -16,19 +16,28 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import {
+  ArrowLeftRight,
   ChevronRight,
   ChevronsRight,
+  Crosshair,
   Download,
+  Minus,
   Pause,
   Play,
   RotateCcw,
+  Scissors,
+  ShieldCheck,
+  Trash2,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { GlassSelect } from '@/components/terminal/glass-select';
 import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
 import { cn, money } from '@/lib/utils';
+
+type DrawingTool = 'crosshair' | 'cut' | 'hline';
 
 type OpenPosition = {
   side: 'long' | 'short';
@@ -37,6 +46,16 @@ type OpenPosition = {
   entryTime: number;
   stopPrice: number | null;
   targetPrice: number | null;
+};
+
+type PendingOrder = {
+  id: string;
+  side: 'long' | 'short';
+  kind: 'limit' | 'stop';
+  price: number;
+  contracts: number;
+  slPts: number;
+  tpPts: number;
 };
 
 type SimTrade = {
@@ -49,7 +68,14 @@ type SimTrade = {
   entryTime: number;
   exitTime: number;
   pnl: number;
-  reason: 'manual' | 'sl' | 'tp';
+  reason: 'manual' | 'sl' | 'tp' | 'partial';
+};
+
+type ContextMenuState = {
+  x: number;
+  y: number;
+  price: number;
+  barIndex: number | null;
 };
 
 const TIMEFRAMES: BacktestTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
@@ -71,6 +97,25 @@ function computeEma(bars: OhlcvBar[], period: number): { time: UTCTimestamp; val
   });
 }
 
+function computeVwap(bars: OhlcvBar[]): { time: UTCTimestamp; value: number }[] {
+  let cumPv = 0;
+  let cumVol = 0;
+  let currentDay = '';
+  return bars.map((b) => {
+    const day = new Date(b.time * 1000).toISOString().slice(0, 10);
+    if (day !== currentDay) {
+      currentDay = day;
+      cumPv = 0;
+      cumVol = 0;
+    }
+    const typical = (b.high + b.low + b.close) / 3;
+    const vol = Math.max(1, b.volume);
+    cumPv += typical * vol;
+    cumVol += vol;
+    return { time: b.time as UTCTimestamp, value: Number((cumPv / cumVol).toFixed(2)) };
+  });
+}
+
 function fmtUtc(ts: number): string {
   return new Date(ts * 1000).toLocaleString('en-US', {
     month: 'short',
@@ -80,6 +125,10 @@ function fmtUtc(ts: number): string {
     hour12: false,
     timeZone: 'America/New_York',
   });
+}
+
+function roundToTick(price: number, tickSize: number): number {
+  return Number((Math.round(price / tickSize) * tickSize).toFixed(2));
 }
 
 export function BacktestReplayStudio({
@@ -111,9 +160,12 @@ export function BacktestReplayStudio({
   const [playing, setPlaying] = React.useState(false);
   const [speed, setSpeed] = React.useState<1 | 2 | 5 | 10>(2);
 
-  // Indicators
+  // Indicators & Drawing Tools
+  const [tool, setTool] = React.useState<DrawingTool>('crosshair');
+  const [hLines, setHLines] = React.useState<number[]>([]);
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
+  const [showVwap, setShowVwap] = React.useState(true);
   const [showVolume, setShowVolume] = React.useState(true);
 
   // Paper Trading State
@@ -121,11 +173,19 @@ export function BacktestReplayStudio({
   const [contracts, setContracts] = React.useState(2);
   const [slPts, setSlPts] = React.useState('20');
   const [tpPts, setTpPts] = React.useState('40');
+  const [commissionPerSide, setCommissionPerSide] = React.useState('1.50');
   const [position, setPosition] = React.useState<OpenPosition | null>(null);
+  const [pendingOrders, setPendingOrders] = React.useState<PendingOrder[]>([]);
   const [trades, setTrades] = React.useState<SimTrade[]>([]);
   const [hoverBar, setHoverBar] = React.useState<OhlcvBar | null>(null);
+  const [contextMenu, setContextMenu] = React.useState<ContextMenuState | null>(null);
+  const [toast, setToast] = React.useState<string | null>(null);
 
-  // Ensure month stays valid when symbol changes
+  const notify = React.useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2400);
+  }, []);
+
   React.useEffect(() => {
     if (!activeSymbolInfo.months.includes(month)) {
       setMonth(activeSymbolInfo.months[0] ?? '2026-08');
@@ -138,7 +198,9 @@ export function BacktestReplayStudio({
     setLoading(true);
     setError(null);
     setPlaying(false);
-    fetch(`/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`)
+    fetch(
+      `/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`
+    )
       .then(async (res) => {
         if (!res.ok) throw new Error('Failed to load CME data');
         return (await res.json()) as {
@@ -152,7 +214,9 @@ export function BacktestReplayStudio({
         setDataSource(data.source);
         setCursor(Math.min(120, Math.max(20, Math.floor(data.bars.length * 0.25))));
         setPosition(null);
+        setPendingOrders([]);
         setTrades([]);
+        setHLines([]);
         setLoading(false);
       })
       .catch((err) => {
@@ -168,92 +232,9 @@ export function BacktestReplayStudio({
   const visibleBars = React.useMemo(() => bars.slice(0, Math.max(1, cursor)), [bars, cursor]);
   const currentBar = visibleBars[visibleBars.length - 1] ?? null;
   const displayBar = hoverBar ?? currentBar;
+  const feeRoundTrip = (Number(commissionPerSide) || 0) * 2;
 
-  // Check SL / TP fills whenever currentBar advances
-  const evaluateBarBracket = React.useCallback(
-    (bar: OhlcvBar, pos: OpenPosition | null): { nextPos: OpenPosition | null; closed: SimTrade | null } => {
-      if (!pos) return { nextPos: null, closed: null };
-      const pv = activeSymbolInfo.pointValue;
-      if (pos.side === 'long') {
-        if (pos.stopPrice != null && bar.low <= pos.stopPrice) {
-          const pnl = (pos.stopPrice - pos.entryPrice) * pv * pos.contracts;
-          return {
-            nextPos: null,
-            closed: {
-              id: `${Date.now()}-${Math.random()}`,
-              symbol,
-              side: pos.side,
-              contracts: pos.contracts,
-              entryPrice: pos.entryPrice,
-              exitPrice: pos.stopPrice,
-              entryTime: pos.entryTime,
-              exitTime: bar.time,
-              pnl,
-              reason: 'sl',
-            },
-          };
-        }
-        if (pos.targetPrice != null && bar.high >= pos.targetPrice) {
-          const pnl = (pos.targetPrice - pos.entryPrice) * pv * pos.contracts;
-          return {
-            nextPos: null,
-            closed: {
-              id: `${Date.now()}-${Math.random()}`,
-              symbol,
-              side: pos.side,
-              contracts: pos.contracts,
-              entryPrice: pos.entryPrice,
-              exitPrice: pos.targetPrice,
-              entryTime: pos.entryTime,
-              exitTime: bar.time,
-              pnl,
-              reason: 'tp',
-            },
-          };
-        }
-      } else {
-        if (pos.stopPrice != null && bar.high >= pos.stopPrice) {
-          const pnl = (pos.entryPrice - pos.stopPrice) * pv * pos.contracts;
-          return {
-            nextPos: null,
-            closed: {
-              id: `${Date.now()}-${Math.random()}`,
-              symbol,
-              side: pos.side,
-              contracts: pos.contracts,
-              entryPrice: pos.entryPrice,
-              exitPrice: pos.stopPrice,
-              entryTime: pos.entryTime,
-              exitTime: bar.time,
-              pnl,
-              reason: 'sl',
-            },
-          };
-        }
-        if (pos.targetPrice != null && bar.low <= pos.targetPrice) {
-          const pnl = (pos.entryPrice - pos.targetPrice) * pv * pos.contracts;
-          return {
-            nextPos: null,
-            closed: {
-              id: `${Date.now()}-${Math.random()}`,
-              symbol,
-              side: pos.side,
-              contracts: pos.contracts,
-              entryPrice: pos.entryPrice,
-              exitPrice: pos.targetPrice,
-              entryTime: pos.entryTime,
-              exitTime: bar.time,
-              pnl,
-              reason: 'tp',
-            },
-          };
-        }
-      }
-      return { nextPos: pos, closed: null };
-    },
-    [activeSymbolInfo.pointValue, symbol]
-  );
-
+  // Evaluate pending limit/stop fills and open position SL/TP on a bar
   const stepBars = React.useCallback(
     (count: number) => {
       const prev = cursor;
@@ -262,23 +243,128 @@ export function BacktestReplayStudio({
         setPlaying(false);
         return;
       }
+
+      const pv = activeSymbolInfo.pointValue;
       let activePos = position;
+      let remainingOrders = [...pendingOrders];
       const newlyClosed: SimTrade[] = [];
+
       for (let i = prev; i < next; i++) {
         const bar = bars[i];
-        if (!bar || !activePos) break;
-        const res = evaluateBarBracket(bar, activePos);
-        activePos = res.nextPos;
-        if (res.closed) newlyClosed.push(res.closed);
+        if (!bar) break;
+
+        // 1. Check pending limit / stop orders if flat
+        if (!activePos && remainingOrders.length > 0) {
+          const triggeredIdx = remainingOrders.findIndex((ord) => {
+            if (ord.kind === 'limit') {
+              return ord.side === 'long' ? bar.low <= ord.price : bar.high >= ord.price;
+            }
+            return ord.side === 'long' ? bar.high >= ord.price : bar.low <= ord.price;
+          });
+          if (triggeredIdx >= 0) {
+            const ord = remainingOrders[triggeredIdx]!;
+            remainingOrders.splice(triggeredIdx, 1);
+            activePos = {
+              side: ord.side,
+              contracts: ord.contracts,
+              entryPrice: ord.price,
+              entryTime: bar.time,
+              stopPrice:
+                ord.slPts > 0
+                  ? ord.side === 'long'
+                    ? ord.price - ord.slPts
+                    : ord.price + ord.slPts
+                  : null,
+              targetPrice:
+                ord.tpPts > 0
+                  ? ord.side === 'long'
+                    ? ord.price + ord.tpPts
+                    : ord.price - ord.tpPts
+                  : null,
+            };
+          }
+        }
+
+        // 2. Check SL / TP brackets on active position
+        if (activePos) {
+          const fees = feeRoundTrip * activePos.contracts;
+          if (activePos.side === 'long') {
+            if (activePos.stopPrice != null && bar.low <= activePos.stopPrice) {
+              const pnl = (activePos.stopPrice - activePos.entryPrice) * pv * activePos.contracts - fees;
+              newlyClosed.push({
+                id: `${Date.now()}-${Math.random()}`,
+                symbol,
+                side: 'long',
+                contracts: activePos.contracts,
+                entryPrice: activePos.entryPrice,
+                exitPrice: activePos.stopPrice,
+                entryTime: activePos.entryTime,
+                exitTime: bar.time,
+                pnl,
+                reason: 'sl',
+              });
+              activePos = null;
+            } else if (activePos.targetPrice != null && bar.high >= activePos.targetPrice) {
+              const pnl = (activePos.targetPrice - activePos.entryPrice) * pv * activePos.contracts - fees;
+              newlyClosed.push({
+                id: `${Date.now()}-${Math.random()}`,
+                symbol,
+                side: 'long',
+                contracts: activePos.contracts,
+                entryPrice: activePos.entryPrice,
+                exitPrice: activePos.targetPrice,
+                entryTime: activePos.entryTime,
+                exitTime: bar.time,
+                pnl,
+                reason: 'tp',
+              });
+              activePos = null;
+            }
+          } else {
+            if (activePos.stopPrice != null && bar.high >= activePos.stopPrice) {
+              const pnl = (activePos.entryPrice - activePos.stopPrice) * pv * activePos.contracts - fees;
+              newlyClosed.push({
+                id: `${Date.now()}-${Math.random()}`,
+                symbol,
+                side: 'short',
+                contracts: activePos.contracts,
+                entryPrice: activePos.entryPrice,
+                exitPrice: activePos.stopPrice,
+                entryTime: activePos.entryTime,
+                exitTime: bar.time,
+                pnl,
+                reason: 'sl',
+              });
+              activePos = null;
+            } else if (activePos.targetPrice != null && bar.low <= activePos.targetPrice) {
+              const pnl = (activePos.entryPrice - activePos.targetPrice) * pv * activePos.contracts - fees;
+              newlyClosed.push({
+                id: `${Date.now()}-${Math.random()}`,
+                symbol,
+                side: 'short',
+                contracts: activePos.contracts,
+                entryPrice: activePos.entryPrice,
+                exitPrice: activePos.targetPrice,
+                entryTime: activePos.entryTime,
+                exitTime: bar.time,
+                pnl,
+                reason: 'tp',
+              });
+              activePos = null;
+            }
+          }
+        }
       }
+
       setCursor(next);
+      setPosition(activePos);
+      setPendingOrders(remainingOrders);
       if (newlyClosed.length > 0) {
-        setPosition(activePos);
         setTrades((t) => [...newlyClosed, ...t]);
       }
       if (next >= bars.length) setPlaying(false);
     },
-    [bars, cursor, position, evaluateBarBracket]
+    [bars, cursor, position, pendingOrders, activeSymbolInfo.pointValue, symbol, feeRoundTrip]
   );
 
   // Playback timer
@@ -289,9 +375,13 @@ export function BacktestReplayStudio({
     return () => window.clearInterval(id);
   }, [playing, speed, stepBars]);
 
-  // Keyboard shortcuts (Space = Play/Pause, ArrowRight = Step +1)
+  // Keyboard shortcuts
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setContextMenu(null);
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.code === 'Space') {
@@ -306,6 +396,14 @@ export function BacktestReplayStudio({
     return () => window.removeEventListener('keydown', onKey);
   }, [stepBars]);
 
+  // Close context menu on outside click
+  React.useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, [contextMenu]);
+
   // Chart refs
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const chartRef = React.useRef<IChartApi | null>(null);
@@ -313,17 +411,23 @@ export function BacktestReplayStudio({
   const volumeSeriesRef = React.useRef<ISeriesApi<'Histogram'> | null>(null);
   const ema20SeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
   const ema50SeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
+  const vwapSeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
   const markersPluginRef = React.useRef<ReturnType<typeof createSeriesMarkers<Time>> | null>(null);
   const priceLinesRef = React.useRef<IPriceLine[]>([]);
 
-  // Initialize lightweight-charts instance
+  // Refs for click/contextmenu handlers inside chart effect
+  const toolRef = React.useRef(tool);
+  toolRef.current = tool;
+  const tickSizeRef = React.useRef(activeSymbolInfo.tickSize);
+  tickSizeRef.current = activeSymbolInfo.tickSize;
+
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const chart = createChart(el, {
       width: el.clientWidth,
-      height: 500,
+      height: 540,
       layout: {
         background: { color: 'transparent' },
         textColor: isDark ? '#cbd5e1' : '#334155',
@@ -359,7 +463,7 @@ export function BacktestReplayStudio({
       priceScaleId: '',
     });
     volumeSeries.priceScale().applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 },
+      scaleMargins: { top: 0.84, bottom: 0 },
     });
 
     const ema20Series = chart.addSeries(LineSeries, {
@@ -372,6 +476,14 @@ export function BacktestReplayStudio({
     const ema50Series = chart.addSeries(LineSeries, {
       color: '#f59e0b',
       lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+
+    const vwapSeries = chart.addSeries(LineSeries, {
+      color: '#a855f7',
+      lineWidth: 1,
+      lineStyle: 2,
       priceLineVisible: false,
       lastValueVisible: false,
     });
@@ -398,6 +510,26 @@ export function BacktestReplayStudio({
       }
     });
 
+    chart.subscribeClick((param) => {
+      if (!param.point) return;
+      if (toolRef.current === 'hline') {
+        const rawPrice = candleSeries.coordinateToPrice(param.point.y);
+        if (rawPrice != null) {
+          const snapped = roundToTick(rawPrice, tickSizeRef.current);
+          setHLines((prev) => [...prev, snapped]);
+          setTool('crosshair');
+        }
+      } else if (toolRef.current === 'cut') {
+        const logical = chart.timeScale().coordinateToLogical(param.point.x);
+        if (logical != null) {
+          const idx = Math.max(10, Math.round(logical) + 1);
+          setPlaying(false);
+          setCursor(idx);
+          setTool('crosshair');
+        }
+      }
+    });
+
     const ro = new ResizeObserver(() => {
       if (el.clientWidth > 0) chart.applyOptions({ width: el.clientWidth });
     });
@@ -408,6 +540,7 @@ export function BacktestReplayStudio({
     volumeSeriesRef.current = volumeSeries;
     ema20SeriesRef.current = ema20Series;
     ema50SeriesRef.current = ema50Series;
+    vwapSeriesRef.current = vwapSeries;
     markersPluginRef.current = markersPlugin;
 
     return () => {
@@ -417,14 +550,15 @@ export function BacktestReplayStudio({
     };
   }, [isDark]);
 
-  // Update series data when visibleBars / indicators / trades / position change
+  // Update series data & price lines
   React.useEffect(() => {
     const cs = candleSeriesRef.current;
     const vs = volumeSeriesRef.current;
     const e20 = ema20SeriesRef.current;
     const e50 = ema50SeriesRef.current;
+    const vw = vwapSeriesRef.current;
     const mp = markersPluginRef.current;
-    if (!cs || !vs || !e20 || !e50) return;
+    if (!cs || !vs || !e20 || !e50 || !vw) return;
 
     cs.setData(
       visibleBars.map((b) => ({
@@ -448,12 +582,42 @@ export function BacktestReplayStudio({
 
     e20.setData(showEma20 ? computeEma(visibleBars, 20) : []);
     e50.setData(showEma50 ? computeEma(visibleBars, 50) : []);
+    vw.setData(showVwap ? computeVwap(visibleBars) : []);
 
-    // Update entry/SL/TP price lines
     for (const pl of priceLinesRef.current) {
       cs.removePriceLine(pl);
     }
     priceLinesRef.current = [];
+
+    // User horizontal S/R lines
+    for (const level of hLines) {
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: level,
+          color: '#38bdf8',
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: 'LVL',
+        })
+      );
+    }
+
+    // Pending Limit / Stop orders
+    for (const ord of pendingOrders) {
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: ord.price,
+          color: ord.side === 'long' ? '#0ea5e9' : '#f97316',
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `${ord.side.toUpperCase()} ${ord.kind.toUpperCase()} ${ord.contracts}`,
+        })
+      );
+    }
+
+    // Open position Entry / SL / TP
     if (position) {
       priceLinesRef.current.push(
         cs.createPriceLine({
@@ -491,7 +655,6 @@ export function BacktestReplayStudio({
       }
     }
 
-    // Update entry/exit markers
     if (mp) {
       const markers: SeriesMarker<Time>[] = [];
       for (const t of trades) {
@@ -522,64 +685,160 @@ export function BacktestReplayStudio({
       markers.sort((a, b) => Number(a.time) - Number(b.time));
       mp.setMarkers(markers);
     }
-  }, [visibleBars, showVolume, showEma20, showEma50, position, trades]);
+  }, [visibleBars, showVolume, showEma20, showEma50, showVwap, hLines, pendingOrders, position, trades]);
 
-  // Paper Execution Handlers
-  const openMarketOrder = (side: 'long' | 'short') => {
-    if (!currentBar) return;
-    const sl = Number(slPts);
-    const tp = Number(tpPts);
-    const stopPrice =
-      Number.isFinite(sl) && sl > 0
-        ? side === 'long'
-          ? currentBar.close - sl
-          : currentBar.close + sl
-        : null;
-    const targetPrice =
-      Number.isFinite(tp) && tp > 0
-        ? side === 'long'
-          ? currentBar.close + tp
-          : currentBar.close - tp
-        : null;
+  const handleChartContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const el = containerRef.current;
+    const cs = candleSeriesRef.current;
+    const chart = chartRef.current;
+    if (!el || !cs || !chart) return;
 
-    if (position) {
-      // Flatten existing position first
-      flattenPosition();
-    }
-    setPosition({
-      side,
-      contracts: Math.max(1, contracts),
-      entryPrice: currentBar.close,
-      entryTime: currentBar.time,
-      stopPrice,
-      targetPrice,
+    const rect = el.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+    const rawPrice = cs.coordinateToPrice(localY);
+    if (rawPrice == null || !Number.isFinite(rawPrice)) return;
+
+    const price = roundToTick(rawPrice, activeSymbolInfo.tickSize);
+    const logical = chart.timeScale().coordinateToLogical(localX);
+    const barIndex =
+      logical != null ? Math.max(10, Math.min(bars.length, Math.round(logical) + 1)) : null;
+
+    setContextMenu({
+      x: Math.min(e.clientX, window.innerWidth - 245),
+      y: Math.min(e.clientY, window.innerHeight - 310),
+      price,
+      barIndex,
     });
   };
 
-  const flattenPosition = () => {
-    if (!position || !currentBar) return;
+  // Paper Execution Handlers
+  const flattenPosition = React.useCallback(
+    (overridePrice?: number) => {
+      if (!position || !currentBar) return;
+      const exitPrice = overridePrice ?? currentBar.close;
+      const pv = activeSymbolInfo.pointValue;
+      const diff =
+        position.side === 'long'
+          ? exitPrice - position.entryPrice
+          : position.entryPrice - exitPrice;
+      const pnl = diff * pv * position.contracts - feeRoundTrip * position.contracts;
+      setTrades((prev) => [
+        {
+          id: `${Date.now()}-${Math.random()}`,
+          symbol,
+          side: position.side,
+          contracts: position.contracts,
+          entryPrice: position.entryPrice,
+          exitPrice,
+          entryTime: position.entryTime,
+          exitTime: currentBar.time,
+          pnl,
+          reason: 'manual',
+        },
+        ...prev,
+      ]);
+      setPosition(null);
+    },
+    [position, currentBar, activeSymbolInfo.pointValue, feeRoundTrip, symbol]
+  );
+
+  const openMarketOrder = React.useCallback(
+    (side: 'long' | 'short') => {
+      if (!currentBar) return;
+      const sl = Number(slPts);
+      const tp = Number(tpPts);
+      const stopPrice =
+        Number.isFinite(sl) && sl > 0
+          ? side === 'long'
+            ? currentBar.close - sl
+            : currentBar.close + sl
+          : null;
+      const targetPrice =
+        Number.isFinite(tp) && tp > 0
+          ? side === 'long'
+            ? currentBar.close + tp
+            : currentBar.close - tp
+          : null;
+
+      if (position) {
+        flattenPosition();
+      }
+      setPosition({
+        side,
+        contracts: Math.max(1, contracts),
+        entryPrice: currentBar.close,
+        entryTime: currentBar.time,
+        stopPrice,
+        targetPrice,
+      });
+      notify(`Filled ${side.toUpperCase()} ${contracts} ${symbol} @ ${currentBar.close.toFixed(2)}`);
+    },
+    [currentBar, slPts, tpPts, position, contracts, symbol, flattenPosition, notify]
+  );
+
+  const placePendingOrder = (side: 'long' | 'short', price: number) => {
+    if (!currentBar) return;
+    const kind: 'limit' | 'stop' =
+      side === 'long'
+        ? price <= currentBar.close
+          ? 'limit'
+          : 'stop'
+        : price >= currentBar.close
+          ? 'limit'
+          : 'stop';
+    setPendingOrders((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        side,
+        kind,
+        price,
+        contracts: Math.max(1, contracts),
+        slPts: Number(slPts) || 0,
+        tpPts: Number(tpPts) || 0,
+      },
+    ]);
+    notify(`Placed ${side.toUpperCase()} ${kind.toUpperCase()} @ ${price.toFixed(2)}`);
+  };
+
+  const closePartialHalf = () => {
+    if (!position || !currentBar || position.contracts < 2) {
+      flattenPosition();
+      return;
+    }
+    const closeQty = Math.floor(position.contracts / 2);
+    const keepQty = position.contracts - closeQty;
     const pv = activeSymbolInfo.pointValue;
     const diff =
       position.side === 'long'
         ? currentBar.close - position.entryPrice
         : position.entryPrice - currentBar.close;
-    const pnl = diff * pv * position.contracts;
+    const pnl = diff * pv * closeQty - feeRoundTrip * closeQty;
     setTrades((prev) => [
       {
         id: `${Date.now()}-${Math.random()}`,
         symbol,
         side: position.side,
-        contracts: position.contracts,
+        contracts: closeQty,
         entryPrice: position.entryPrice,
         exitPrice: currentBar.close,
         entryTime: position.entryTime,
         exitTime: currentBar.time,
         pnl,
-        reason: 'manual',
+        reason: 'partial',
       },
       ...prev,
     ]);
-    setPosition(null);
+    setPosition({ ...position, contracts: keepQty });
+    notify(`Closed 50% (${closeQty} ${symbol})`);
+  };
+
+  const moveSlToBreakeven = () => {
+    if (!position) return;
+    setPosition({ ...position, stopPrice: position.entryPrice });
+    notify(`Moved Stop Loss to BE (${position.entryPrice.toFixed(2)})`);
   };
 
   const unrealizedPnl = React.useMemo(() => {
@@ -594,6 +853,9 @@ export function BacktestReplayStudio({
   const sessionStats = React.useMemo(() => {
     const realized = trades.reduce((acc, t) => acc + t.pnl, 0);
     const wins = trades.filter((t) => t.pnl > 0).length;
+    const grossWin = trades.filter((t) => t.pnl > 0).reduce((a, t) => a + t.pnl, 0);
+    const grossLoss = Math.abs(trades.filter((t) => t.pnl < 0).reduce((a, t) => a + t.pnl, 0));
+    const pf = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? 9.99 : 0;
     const winRate = trades.length > 0 ? Math.round((wins / trades.length) * 100) : 0;
     let equity = 0;
     let peak = 0;
@@ -603,7 +865,7 @@ export function BacktestReplayStudio({
       if (equity > peak) peak = equity;
       if (peak - equity > maxDd) maxDd = peak - equity;
     }
-    return { realized, wins, winRate, maxDd };
+    return { realized, wins, winRate, pf, maxDd };
   }, [trades]);
 
   const activeProp = PROP_MODES.find((p) => p.id === propMode) ?? PROP_MODES[0]!;
@@ -647,7 +909,10 @@ export function BacktestReplayStudio({
             ariaLabel="Backtest Symbol"
             value={symbol}
             onChange={(val) => setSymbol(val as CmeSymbol)}
-            options={catalog.symbols.map((s) => ({ value: s.symbol, label: `${s.symbol} ($${s.pointValue}/pt)` }))}
+            options={catalog.symbols.map((s) => ({
+              value: s.symbol,
+              label: `${s.symbol} ($${s.pointValue}/pt)`,
+            }))}
           />
           <GlassSelect
             ariaLabel="Backtest Month"
@@ -690,6 +955,7 @@ export function BacktestReplayStudio({
             {[
               { label: 'EMA 20', active: showEma20, toggle: () => setShowEma20((v) => !v) },
               { label: 'EMA 50', active: showEma50, toggle: () => setShowEma50((v) => !v) },
+              { label: 'VWAP', active: showVwap, toggle: () => setShowVwap((v) => !v) },
               { label: 'Vol', active: showVolume, toggle: () => setShowVolume((v) => !v) },
             ].map((ind) => (
               <button
@@ -716,6 +982,7 @@ export function BacktestReplayStudio({
                 setPlaying(false);
                 setCursor(Math.min(60, bars.length));
                 setPosition(null);
+                setPendingOrders([]);
                 setTrades([]);
               }}
               className="grid h-7 w-7 place-items-center rounded-full hover:bg-current/10"
@@ -763,63 +1030,97 @@ export function BacktestReplayStudio({
         </div>
       </div>
 
-      {/* Main Chart + Paper Order Ticket */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Candlestick Chart Card */}
-        <div className="sl-win-primary sl-win-active relative overflow-hidden rounded-2xl p-3 sm:p-4">
-          {/* OHLCV Crosshair HUD */}
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-bold text-[color:var(--color-ink)]">
-                {symbol} · {tf.toUpperCase()}
-              </span>
-              {displayBar ? (
-                <>
-                  <span className="opacity-65">{fmtUtc(displayBar.time)} EST</span>
-                  <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
-                  <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
-                  <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
-                  <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
-                </>
-              ) : null}
-            </div>
-            <div className="text-[11px] opacity-65">
-              Bar {visibleBars.length} / {bars.length} · Space = Play · → = Step
-            </div>
+      {/* Main Chart (Left Tool Rail + Canvas) + Paper Order Ticket */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+        <div className="sl-win-primary sl-win-active relative flex overflow-hidden rounded-2xl p-2 sm:p-3">
+          {/* Left TradingView-style Drawing & Replay Tool Rail */}
+          <div className="mr-2 flex flex-col items-center gap-1.5 border-r border-current/10 pr-2 pt-8">
+            <button
+              type="button"
+              title="Crosshair (Right-click chart for Limit/Stop/Market orders)"
+              onClick={() => setTool('crosshair')}
+              style={tool === 'crosshair' ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 hover:bg-current/10"
+            >
+              <Crosshair className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Cut / Jump Replay to clicked candle"
+              onClick={() => setTool((t) => (t === 'cut' ? 'crosshair' : 'cut'))}
+              style={tool === 'cut' ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 hover:bg-current/10"
+            >
+              <Scissors className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Horizontal Level (Click chart to place)"
+              onClick={() => setTool((t) => (t === 'hline' ? 'crosshair' : 'hline'))}
+              style={tool === 'hline' ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 hover:bg-current/10"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            {hLines.length > 0 ? (
+              <button
+                type="button"
+                title="Clear all drawn levels"
+                onClick={() => setHLines([])}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 text-rose-500 hover:bg-rose-500/10"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
-          {error ? (
-            <div className="grid h-[500px] place-items-center text-[13px] text-rose-500">{error}</div>
-          ) : loading ? (
-            <div className="grid h-[500px] place-items-center text-[13px] opacity-65">
-              Loading {symbol} {month} ({tf}) candlesticks...
+          <div className="min-w-0 flex-1">
+            {/* OHLCV Crosshair HUD */}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-bold text-[color:var(--color-ink)]">
+                  {symbol} · {tf.toUpperCase()}
+                </span>
+                {displayBar ? (
+                  <>
+                    <span className="opacity-65">{fmtUtc(displayBar.time)} EST</span>
+                    <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
+                    <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
+                    <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
+                    <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
+                  </>
+                ) : null}
+              </div>
+              <div className="text-[10.5px] opacity-65">
+                Right-click chart to place Limit/Stop/SL/TP · Bar {visibleBars.length}/{bars.length}
+              </div>
             </div>
-          ) : null}
 
-          <div ref={containerRef} className={cn('w-full', (loading || error) && 'hidden')} />
+            {error ? (
+              <div className="grid h-[540px] place-items-center text-[13px] text-rose-500">{error}</div>
+            ) : loading ? (
+              <div className="grid h-[540px] place-items-center text-[13px] opacity-65">
+                Loading {symbol} {month} ({tf}) candlesticks...
+              </div>
+            ) : null}
 
-          {/* Replay Progress Scrubber */}
-          <div className="mt-3 flex items-center gap-3">
-            <span className="font-mono text-[10.5px] opacity-65">Scrub</span>
-            <input
-              type="range"
-              min={Math.min(20, bars.length)}
-              max={Math.max(20, bars.length)}
-              value={cursor}
-              onChange={(e) => {
-                setPlaying(false);
-                setCursor(Number(e.target.value));
-              }}
-              className="h-1.5 flex-1 cursor-pointer accent-sky-500"
+            <div
+              ref={containerRef}
+              onContextMenu={handleChartContextMenu}
+              className={cn(
+                'w-full',
+                tool !== 'crosshair' && 'cursor-crosshair',
+                (loading || error) && 'hidden'
+              )}
             />
           </div>
         </div>
 
         {/* Right Paper Execution & Session Panel */}
         <div className="space-y-3">
-          <div className="sl-win-secondary rounded-2xl p-4 space-y-3">
+          <div className="sl-win-secondary space-y-3 rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold">Paper Execution</h3>
+              <h3 className="text-[13px] font-semibold">Order Ticket &amp; Risk</h3>
               {propPassed ? (
                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
                   Eval Passed
@@ -842,9 +1143,9 @@ export function BacktestReplayStudio({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <label className="text-[10.5px]">
-                <span className="mb-1 block opacity-65">Contracts</span>
+                <span className="mb-1 block opacity-65">Qty</span>
                 <input
                   type="number"
                   min={1}
@@ -874,6 +1175,16 @@ export function BacktestReplayStudio({
                   className="h-8 w-full rounded-lg border border-current/15 bg-current/[0.04] px-2 font-mono text-[12px]"
                 />
               </label>
+              <label className="text-[10.5px]">
+                <span className="mb-1 block opacity-65">Fee/side</span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={commissionPerSide}
+                  onChange={(e) => setCommissionPerSide(e.target.value)}
+                  className="h-8 w-full rounded-lg border border-current/15 bg-current/[0.04] px-2 font-mono text-[12px]"
+                />
+              </label>
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -895,8 +1206,9 @@ export function BacktestReplayStudio({
               </button>
             </div>
 
+            {/* Open Position Management (BE, 50%, Reverse, Flatten) */}
             {position ? (
-              <div className="rounded-xl border border-current/15 bg-current/[0.04] p-3 text-[11.5px]">
+              <div className="space-y-2 rounded-xl border border-current/15 bg-current/[0.04] p-3 text-[11.5px]">
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-bold uppercase">
                     {position.side} {position.contracts} {symbol}
@@ -910,22 +1222,74 @@ export function BacktestReplayStudio({
                     {money(unrealizedPnl, currency, true)}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center justify-between text-[10.5px] opacity-70 font-mono">
-                  <span>Entry: {position.entryPrice.toFixed(2)}</span>
+                <div className="font-mono text-[10.5px] opacity-70">
+                  Entry {position.entryPrice.toFixed(2)}
+                  {position.stopPrice != null ? ` · SL ${position.stopPrice.toFixed(2)}` : ''}
+                  {position.targetPrice != null ? ` · TP ${position.targetPrice.toFixed(2)}` : ''}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
                   <button
                     type="button"
-                    onClick={flattenPosition}
-                    className="rounded-md border border-current/20 px-2 py-0.5 font-sans font-semibold hover:bg-current/10"
+                    onClick={moveSlToBreakeven}
+                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-current/15 text-[10.5px] font-semibold hover:bg-current/10"
                   >
-                    Flatten
+                    <ShieldCheck className="h-3 w-3" /> BE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closePartialHalf}
+                    className="h-7 rounded-lg border border-current/15 text-[10.5px] font-semibold hover:bg-current/10"
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openMarketOrder(position.side === 'long' ? 'short' : 'long')}
+                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-current/15 text-[10.5px] font-semibold hover:bg-current/10"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" /> Rev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => flattenPosition()}
+                    className="h-7 rounded-lg bg-current/15 text-[10.5px] font-semibold hover:bg-current/25"
+                  >
+                    Close
                   </button>
                 </div>
+              </div>
+            ) : null}
+
+            {/* Pending Limit / Stop Orders */}
+            {pendingOrders.length > 0 ? (
+              <div className="space-y-1.5 border-t border-current/10 pt-2">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider opacity-60">
+                  Pending Orders ({pendingOrders.length})
+                </div>
+                {pendingOrders.map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="flex items-center justify-between rounded-lg border border-current/10 bg-current/[0.03] px-2.5 py-1.5 font-mono text-[11px]"
+                  >
+                    <span>
+                      {ord.side.toUpperCase()} {ord.kind.toUpperCase()} {ord.contracts} @ {ord.price.toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Cancel pending order"
+                      onClick={() => setPendingOrders((prev) => prev.filter((o) => o.id !== ord.id))}
+                      className="text-rose-500 hover:opacity-80"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             ) : null}
           </div>
 
           {/* Session Stats & Simulated Trades */}
-          <div className="sl-win-secondary rounded-2xl p-4 space-y-3">
+          <div className="sl-win-secondary space-y-3 rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[13px] font-semibold">Session P&amp;L</h3>
               {trades.length > 0 ? (
@@ -946,9 +1310,9 @@ export function BacktestReplayStudio({
                 </div>
               </div>
               <div className="rounded-xl bg-current/[0.03] p-2.5">
-                <div className="text-[10px] opacity-60">Win Rate</div>
+                <div className="text-[10px] opacity-60">Win Rate · PF</div>
                 <div className="font-bold">
-                  {sessionStats.winRate}% ({trades.length}T)
+                  {sessionStats.winRate}% · {sessionStats.pf.toFixed(2)}
                 </div>
               </div>
             </div>
@@ -971,12 +1335,136 @@ export function BacktestReplayStudio({
               </div>
             ) : (
               <p className="text-[11px] opacity-60">
-                Place a simulated Buy/Sell order and step bars forward to test your setup.
+                Right-click any price level on the chart to place a Limit/Stop order, or click Buy/Sell Mkt.
               </p>
             )}
           </div>
         </div>
       </div>
+
+      {/* Right-Click Chart Context Menu */}
+      {contextMenu ? (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          role="menu"
+          aria-label="Chart order menu"
+          className="sl-popover fixed z-[130] w-60 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] p-1.5 text-[12px] shadow-2xl backdrop-blur-xl"
+        >
+          <div className="border-b border-[color:var(--color-line-soft)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[color:var(--color-muted)]">
+            {symbol} @ {contextMenu.price.toFixed(2)}
+          </div>
+          <div className="mt-1 space-y-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                placePendingOrder('long', contextMenu.price);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left font-medium text-emerald-500 hover:bg-emerald-500/10"
+            >
+              <span>
+                {currentBar && contextMenu.price <= currentBar.close ? 'Buy Limit' : 'Buy Stop'} @ {contextMenu.price.toFixed(2)}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                placePendingOrder('short', contextMenu.price);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left font-medium text-rose-500 hover:bg-rose-500/10"
+            >
+              <span>
+                {currentBar && contextMenu.price >= currentBar.close ? 'Sell Limit' : 'Sell Stop'} @ {contextMenu.price.toFixed(2)}
+              </span>
+            </button>
+
+            <div className="my-1 border-t border-[color:var(--color-line-soft)]" />
+
+            <button
+              type="button"
+              onClick={() => {
+                openMarketOrder('long');
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+            >
+              Buy Market Now ({contracts} {symbol})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                openMarketOrder('short');
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+            >
+              Sell Market Now ({contracts} {symbol})
+            </button>
+
+            {position ? (
+              <>
+                <div className="my-1 border-t border-[color:var(--color-line-soft)]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPosition({ ...position, stopPrice: contextMenu.price });
+                    notify(`Moved SL to ${contextMenu.price.toFixed(2)}`);
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-rose-400 hover:bg-[color:var(--color-line-soft)]"
+                >
+                  Move Stop Loss to {contextMenu.price.toFixed(2)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPosition({ ...position, targetPrice: contextMenu.price });
+                    notify(`Moved TP to ${contextMenu.price.toFixed(2)}`);
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-emerald-400 hover:bg-[color:var(--color-line-soft)]"
+                >
+                  Move Take Profit to {contextMenu.price.toFixed(2)}
+                </button>
+              </>
+            ) : null}
+
+            <div className="my-1 border-t border-[color:var(--color-line-soft)]" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setHLines((prev) => [...prev, contextMenu.price]);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+            >
+              Add Price Level @ {contextMenu.price.toFixed(2)}
+            </button>
+            {contextMenu.barIndex != null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaying(false);
+                  setCursor(contextMenu.barIndex!);
+                  setContextMenu(null);
+                }}
+                className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+              >
+                Jump Replay Here (Bar {contextMenu.barIndex})
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div className="sl-popover fixed right-5 bottom-16 z-50 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl">
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }
