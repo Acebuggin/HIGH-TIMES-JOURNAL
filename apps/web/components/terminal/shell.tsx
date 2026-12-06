@@ -167,6 +167,7 @@ export function TerminalShell({
   const [openSectionId, setOpenSectionId] = useState<SectionId>(current.id);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(false);
   const mobileDialogRef = useRef<HTMLDivElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
@@ -499,49 +500,64 @@ export function TerminalShell({
         </main>
       </div>
 
-      {/* Floating Application Dock */}
-      <nav
-        aria-label="Application dock"
-        className="surface fixed bottom-4 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-1.5 md:flex"
-      >
-        {[
-          { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
-          { href: '/calendar', label: 'Calendar', icon: CalendarDays },
-          { href: '/ledger', label: 'Ledger', icon: ClipboardList },
-          { href: '/analytics', label: 'Analytics', icon: Gauge },
-          { href: '/vault', label: 'Vault', icon: Camera },
-          { href: '/accounts', label: 'Accounts', icon: Wallet },
-          { href: '/playbook', label: 'Playbook', icon: BookOpen },
-          { href: '/review', label: 'Review', icon: Target },
-          { href: '/import', label: 'Import', icon: Upload },
-          { href: '/settings', label: 'Settings', icon: Settings },
-        ].map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'group relative grid h-9 w-9 place-items-center rounded-full transition-all duration-150 focus-ring',
-                active
-                  ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-blue-400)]'
-                  : 'text-[color:var(--color-muted)] hover:-translate-y-0.5 hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
-              )}
-            >
-              <item.icon size={17} />
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[color:var(--color-blue-400)]"
-                />
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Floating Application Dock (collapsed to a corner launcher by default so it never blocks calendar/table clicks) */}
+      <div className="fixed right-4 bottom-4 z-30 hidden items-center gap-2 md:flex">
+        {dockOpen ? (
+          <nav
+            aria-label="Application dock"
+            className="surface flex items-center gap-1 rounded-full px-2.5 py-1.5 shadow-xl"
+          >
+            {[
+              { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
+              { href: '/calendar', label: 'Calendar', icon: CalendarDays },
+              { href: '/ledger', label: 'Ledger', icon: ClipboardList },
+              { href: '/analytics', label: 'Analytics', icon: Gauge },
+              { href: '/economic-calendar', label: 'Economic Calendar', icon: CalendarDays },
+              { href: '/vault', label: 'Vault', icon: Camera },
+              { href: '/accounts', label: 'Accounts', icon: Wallet },
+              { href: '/playbook', label: 'Playbook', icon: BookOpen },
+              { href: '/review', label: 'Review', icon: Target },
+              { href: '/import', label: 'Import', icon: Upload },
+              { href: '/settings', label: 'Settings', icon: Settings },
+            ].map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'group relative grid h-9 w-9 place-items-center rounded-full transition-all duration-150 focus-ring',
+                    active
+                      ? 'bg-[color:var(--color-accent-soft)] text-[color:var(--color-blue-400)]'
+                      : 'text-[color:var(--color-muted)] hover:-translate-y-0.5 hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]'
+                  )}
+                >
+                  <item.icon size={17} />
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[color:var(--color-blue-400)]"
+                    />
+                  ) : null}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setDockOpen((v) => !v)}
+          aria-expanded={dockOpen}
+          aria-label={dockOpen ? 'Hide quick dock' : 'Open quick dock'}
+          className="surface inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium text-[color:var(--color-ink-soft)] shadow-lg transition hover:text-[color:var(--color-ink)] focus-ring"
+        >
+          {dockOpen ? <X size={14} /> : <LayoutDashboard size={14} />}
+          <span>{dockOpen ? 'Close' : 'Dock'}</span>
+        </button>
+      </div>
     </div>
   );
 }

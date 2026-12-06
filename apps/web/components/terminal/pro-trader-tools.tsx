@@ -17,6 +17,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { cn, money } from '@/lib/utils';
+import { GlassSelect } from '@/components/terminal/glass-select';
 import {
   POSITION_PRESETS,
   computeNewsDayComparison,
@@ -419,19 +420,17 @@ export function ProTraderTools({
                   <span className="font-mono">
                     {t.symbol} ({money(t.netPnl, currency, true)})
                   </span>
-                  <select
-                    aria-label={`Tag for ${t.symbol}`}
+                  <GlassSelect
+                    ariaLabel={`Tag for ${t.symbol}`}
                     value={tradeTags[t.id] ?? ''}
-                    onChange={(e) => assignTag(t.id, e.target.value)}
-                    className="rounded-lg border border-current/15 bg-current/[0.04] px-2 py-1 text-[11px]"
-                  >
-                    <option value="">Select tag...</option>
-                    {EMOTION_TAGS.map((tag) => (
-                      <option key={tag} value={tag}>
-                        {tag}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => assignTag(t.id, val)}
+                    placeholder="Select tag..."
+                    align="right"
+                    options={[
+                      { value: '', label: 'Select tag...' },
+                      ...EMOTION_TAGS.map((tag) => ({ value: tag, label: tag })),
+                    ]}
+                  />
                 </div>
               ))}
             </div>
@@ -461,17 +460,13 @@ export function ProTraderTools({
             <div key={col.label} className="rounded-xl border border-current/10 bg-current/[0.03] p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase opacity-60">{col.label}</span>
-                <select
+                <GlassSelect
+                  ariaLabel={col.label}
                   value={col.val?.name ?? ''}
-                  onChange={(e) => col.setter(e.target.value)}
-                  className="rounded-lg border border-current/15 bg-current/[0.04] px-2 py-1 text-[11.5px]"
-                >
-                  {playbooks.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => col.setter(val)}
+                  align="right"
+                  options={playbooks.map((p) => ({ value: p.name, label: p.name }))}
+                />
               </div>
               {col.val ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-[12px]">
@@ -514,20 +509,16 @@ export function ProTraderTools({
               className="w-full rounded-xl border border-current/15 bg-current/[0.04] px-3 py-2 font-mono text-[12px]"
             />
           </label>
-          <label className="text-[11px]">
+          <div className="text-[11px]">
             <span className="mb-1 block font-medium opacity-70">Instrument</span>
-            <select
+            <GlassSelect
+              ariaLabel="Instrument"
+              variant="field"
               value={calcPresetId}
-              onChange={(e) => setCalcPresetId(e.target.value)}
-              className="w-full rounded-xl border border-current/15 bg-current/[0.04] px-2.5 py-2 text-[12px]"
-            >
-              {POSITION_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setCalcPresetId}
+              options={POSITION_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+            />
+          </div>
           <label className="text-[11px]">
             <span className="mb-1 block font-medium opacity-70">Stop distance (pts)</span>
             <input

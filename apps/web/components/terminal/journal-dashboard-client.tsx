@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn, money } from '@/lib/utils';
 import { useTheme } from '@/components/theme-provider';
+import { GlassSelect } from '@/components/terminal/glass-select';
 import { saveDashboardDayJournalAction } from '@/app/(app)/actions';
 import { SpatialDepthCard } from '@/components/spatial/uiverse';
 import {
@@ -447,22 +448,16 @@ export function JournalDashboardClient({
         <div className="flex flex-wrap items-center gap-2">
           {/* Account Switcher */}
           {accounts.length > 0 ? (
-            <div className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[11.5px] font-medium text-[color:var(--color-ink)] backdrop-blur-md">
-              <Wallet className="h-3.5 w-3.5 opacity-70" />
-              <select
-                aria-label="Filter by trading account"
-                value={selectedAccountId}
-                onChange={(e) => setSelectedAccountId(e.target.value)}
-                className="bg-transparent text-[11.5px] font-medium outline-none"
-              >
-                <option value="all">All Accounts ({accounts.length})</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <GlassSelect
+              ariaLabel="Filter by trading account"
+              value={selectedAccountId}
+              onChange={setSelectedAccountId}
+              icon={<Wallet className="h-3.5 w-3.5" />}
+              options={[
+                { value: 'all', label: `All Accounts (${accounts.length})` },
+                ...accounts.map((acc) => ({ value: acc.id, label: acc.name })),
+              ]}
+            />
           ) : null}
 
           <button
@@ -1071,9 +1066,17 @@ export function JournalDashboardClient({
               </thead>
               <tbody className="divide-y divide-current/8">
                 {filteredTrades.slice(0, 8).map((t) => (
-                  <tr key={t.id} className="hover:bg-current/[0.03]">
+                  <tr
+                    key={t.id}
+                    onClick={() => router.push(`/ledger?trade=${t.id}`)}
+                    className="cursor-pointer transition hover:bg-current/[0.04]"
+                  >
                     <td className="py-2 pr-3 font-mono font-semibold">
-                      <Link href={`/ledger?trade=${t.id}`} className="hover:underline">
+                      <Link
+                        href={`/ledger?trade=${t.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                      >
                         {t.symbol} · {t.direction}
                       </Link>
                     </td>

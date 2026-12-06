@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, FileSpreadsheet, Save, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { Panel } from '@/components/terminal/widgets';
+import { GlassSelect } from '@/components/terminal/glass-select';
 
 type StandardField =
   | 'symbol'
@@ -245,20 +246,19 @@ export function CustomCsvMapper() {
                     {field.label}
                     {field.required ? ' *' : ''}
                   </label>
-                  <select
+                  <GlassSelect
+                    ariaLabel={field.label}
+                    variant="field"
                     value={mapping[field.key] ?? ''}
-                    onChange={(e) =>
-                      setMapping((prev) => ({ ...prev, [field.key]: e.target.value || undefined }))
+                    onChange={(val) =>
+                      setMapping((prev) => ({ ...prev, [field.key]: val || undefined }))
                     }
-                    className="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-surface)] px-2.5 py-1.5 text-[12px] text-[color:var(--color-ink)]"
-                  >
-                    <option value="">— Skip / Not mapped —</option>
-                    {headers.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="— Skip / Not mapped —"
+                    options={[
+                      { value: '', label: '— Skip / Not mapped —' },
+                      ...headers.map((h) => ({ value: h, label: h })),
+                    ]}
+                  />
                 </div>
               ))}
             </div>
