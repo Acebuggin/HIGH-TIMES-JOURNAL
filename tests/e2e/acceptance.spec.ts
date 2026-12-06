@@ -428,7 +428,7 @@ test.describe('customer journey', () => {
     const file = { name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) };
 
     await page.goto('/import');
-    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('input[type=file]').first().setInputFiles(file);
 
     // The file is detected, mapped without manual intervention, and previewed.
     await expect(page.getByText(filename)).toBeVisible({ timeout: 20_000 });
@@ -458,7 +458,7 @@ test.describe('customer journey', () => {
     await expect(batchRow.getByText('committed', { exact: true })).toBeVisible();
 
     // A second delivery of the same rows is rejected before anything is written.
-    await page.locator('input[type=file]').setInputFiles(file);
+    await page.locator('input[type=file]').first().setInputFiles(file);
     await expect(page.getByText('0 trades', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('1 duplicates')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Import 0 trades' })).toBeDisabled();
