@@ -41,20 +41,27 @@ export interface ChartAnchor {
   price: number;
 }
 
-export type ChartDrawing =
-  | { id: string; kind: 'hline'; price: number }
-  | { id: string; kind: 'vline'; logical: number }
-  | { id: string; kind: 'text'; a: ChartAnchor; label: string }
-  | { id: string; kind: 'trendline'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'box'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'arrow'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'fib'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'long_rr'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'short_rr'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'measure'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'abcd'; points: ChartAnchor[] };
+export interface DrawingStyle {
+  color?: string;
+  strokeWidth?: number;
+  cornerRadius?: number;
+  showMidline?: boolean;
+}
 
-export interface ProjectedDrawing {
+export type ChartDrawing =
+  | ({ id: string; kind: 'hline'; price: number } & DrawingStyle)
+  | ({ id: string; kind: 'vline'; logical: number } & DrawingStyle)
+  | ({ id: string; kind: 'text'; a: ChartAnchor; label: string } & DrawingStyle)
+  | ({ id: string; kind: 'trendline'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'box'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'arrow'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'fib'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'long_rr'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'short_rr'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'measure'; a: ChartAnchor; b: ChartAnchor } & DrawingStyle)
+  | ({ id: string; kind: 'abcd'; points: ChartAnchor[] } & DrawingStyle);
+
+export interface ProjectedDrawing extends DrawingStyle {
   id: string;
   kind: ChartDrawing['kind'];
   x1: number;
@@ -69,17 +76,6 @@ export interface ProjectedDrawing {
   pts?: { x: number; y: number; price: number }[];
 }
 
-export interface SessionZoneOverlay {
-  id: string;
-  name: 'Tokyo' | 'London' | 'New York';
-  x1: number;
-  x2: number;
-  yHigh: number;
-  yLow: number;
-  high: number;
-  low: number;
-}
-
 export const TOOL_DEFS: {
   id: DrawingTool;
   group: 'cursor' | 'lines' | 'fib' | 'projection' | 'shapes' | 'annotate';
@@ -87,7 +83,7 @@ export const TOOL_DEFS: {
   hint: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'crosshair', group: 'cursor', label: 'Crosshair', hint: 'Default cursor (right-click chart to trade)', icon: Crosshair },
+  { id: 'crosshair', group: 'cursor', label: 'Crosshair', hint: 'Click any drawing to edit/delete, or right-click chart to trade', icon: Crosshair },
   { id: 'trendline', group: 'lines', label: 'Trendline', hint: 'Click 2 points to draw trendline', icon: TrendingUp },
   { id: 'hline', group: 'lines', label: 'Horizontal Line', hint: 'Click chart for S/R level', icon: Minus },
   { id: 'vline', group: 'lines', label: 'Vertical Line', hint: 'Click bar to mark session time', icon: Minus },
@@ -111,6 +107,7 @@ const GROUPS: { id: 'lines' | 'fib' | 'projection' | 'shapes' | 'annotate'; labe
 ];
 
 const FIB_LEVELS = [0, 0.382, 0.5, 0.618, 0.786, 1];
+const SWATCHES = ['#38bdf8', '#10b981', '#f43f5e', '#f59e0b', '#a855f7', '#94a3b8'];
 
 export function DrawingToolRail({
   tool,
@@ -158,10 +155,9 @@ export function DrawingToolRail({
       ref={railRef}
       className="relative z-30 mr-2 flex w-10 shrink-0 flex-col items-center gap-1.5 border-r border-current/10 pr-2 pt-2"
     >
-      {/* Crosshair */}
       <button
         type="button"
-        title="Crosshair"
+        title="Crosshair (click any drawing to edit or delete)"
         aria-label="Crosshair"
         onClick={() => {
           setTool('crosshair');
@@ -173,7 +169,6 @@ export function DrawingToolRail({
         <Crosshair className="h-4 w-4" />
       </button>
 
-      {/* Grouped TradingView Flyout Buttons */}
       {GROUPS.map((g) => {
         const items = TOOL_DEFS.filter((d) => d.group === g.id);
         const activeInGroup = items.find((d) => d.id === tool) ?? items[0]!;
@@ -258,7 +253,6 @@ export function DrawingToolRail({
         );
       })}
 
-      {/* Replay Cut Scissors */}
       <button
         type="button"
         title="Replay Cut — Click any candle to jump replay there"
@@ -272,10 +266,9 @@ export function DrawingToolRail({
 
       <div className="my-0.5 w-6 border-t border-current/10" />
 
-      {/* Magnet Snap */}
       <button
         type="button"
-        title={magnet ? 'Magnet ON (Snaps to OHLC)' : 'Magnet OFF'}
+        title={magnet ? 'Magnet ON (Snaps to OHLC)' : 'Magnet OFF (or hold Ctrl)'}
         aria-label="Toggle Magnet Snap"
         onClick={() => setMagnet(!magnet)}
         style={magnet ? { backgroundColor: accentColor, color: '#fff' } : undefined}
@@ -284,7 +277,6 @@ export function DrawingToolRail({
         <Magnet className="h-4 w-4" />
       </button>
 
-      {/* Hide/Show Drawings */}
       <button
         type="button"
         title={hideDrawings ? 'Show all drawings' : 'Hide all drawings'}
@@ -363,20 +355,125 @@ export function FavoritesFloatingBar({
   );
 }
 
+export function DrawingPropertiesBar({
+  drawing,
+  onUpdate,
+  onDelete,
+}: {
+  drawing: ChartDrawing;
+  onUpdate: (patch: DrawingStyle) => void;
+  onDelete: () => void;
+}) {
+  const activeColor = drawing.color ?? '#38bdf8';
+  const strokeWidth = drawing.strokeWidth ?? 1.5;
+  const cornerRadius = drawing.cornerRadius ?? 2;
+
+  return (
+    <div
+      aria-label="Selected drawing toolbar"
+      className="pointer-events-auto absolute top-2 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/95 px-2.5 py-1.5 text-[11px] shadow-xl backdrop-blur-xl"
+    >
+      <div className="flex items-center gap-1">
+        {SWATCHES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={`Color ${c}`}
+            onClick={() => onUpdate({ color: c })}
+            style={{ backgroundColor: c }}
+            className={cn(
+              'h-4 w-4 rounded-full border transition',
+              activeColor === c ? 'scale-110 border-white ring-1 ring-white' : 'border-transparent opacity-80 hover:opacity-100'
+            )}
+          />
+        ))}
+      </div>
+
+      <span className="h-4 w-px bg-[color:var(--color-line)]" />
+
+      <div className="flex items-center gap-0.5">
+        {[1, 2, 3].map((w) => (
+          <button
+            key={w}
+            type="button"
+            onClick={() => onUpdate({ strokeWidth: w })}
+            className={cn(
+              'rounded px-1.5 py-0.5 font-mono text-[10px]',
+              strokeWidth === w
+                ? 'bg-[color:var(--color-accent-soft)] font-bold text-[color:var(--color-ink)]'
+                : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
+            )}
+          >
+            {w}px
+          </button>
+        ))}
+      </div>
+
+      {drawing.kind === 'box' ? (
+        <>
+          <span className="h-4 w-px bg-[color:var(--color-line)]" />
+          <button
+            type="button"
+            onClick={() => onUpdate({ showMidline: !drawing.showMidline })}
+            className={cn(
+              'rounded-md border px-2 py-0.5 font-medium transition',
+              drawing.showMidline
+                ? 'border-sky-400/50 bg-sky-500/20 text-sky-400'
+                : 'border-[color:var(--color-line)] text-[color:var(--color-muted)]'
+            )}
+          >
+            50% Line
+          </button>
+          <div className="flex items-center gap-0.5" title="Corner radius">
+            {[0, 2, 6].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => onUpdate({ cornerRadius: r })}
+                className={cn(
+                  'rounded px-1.5 py-0.5 font-mono text-[10px]',
+                  cornerRadius === r
+                    ? 'bg-[color:var(--color-accent-soft)] font-bold text-[color:var(--color-ink)]'
+                    : 'text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]'
+                )}
+              >
+                R{r}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      <span className="h-4 w-px bg-[color:var(--color-line)]" />
+
+      <button
+        type="button"
+        aria-label="Delete selected drawing"
+        title="Delete drawing (Delete)"
+        onClick={onDelete}
+        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-rose-500 hover:bg-rose-500/15"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        <span>Remove</span>
+      </button>
+    </div>
+  );
+}
+
 export function DrawingSvgOverlay({
   projected,
-  sessionZones,
+  selectedId,
   tickSize,
   hideDrawings,
   snapDot,
 }: {
   projected: ProjectedDrawing[];
-  sessionZones: SessionZoneOverlay[];
+  selectedId: string | null;
   tickSize: number;
   hideDrawings: boolean;
   snapDot?: { x: number; y: number } | null;
 }) {
-  if (hideDrawings && sessionZones.length === 0) return null;
+  if (hideDrawings && !snapDot) return null;
 
   return (
     <svg
@@ -389,32 +486,12 @@ export function DrawingSvgOverlay({
         </marker>
       </defs>
 
-      {/* Tokyo / London / New York Session Killzone Shading */}
-      {sessionZones.map((sz) => {
-        const left = Math.min(sz.x1, sz.x2);
-        const w = Math.max(4, Math.abs(sz.x2 - sz.x1));
-        const top = Math.min(sz.yHigh, sz.yLow);
-        const h = Math.max(10, Math.abs(sz.yLow - sz.yHigh));
-        const fill =
-          sz.name === 'Tokyo'
-            ? 'rgba(139, 92, 246, 0.11)'
-            : sz.name === 'London'
-              ? 'rgba(244, 63, 94, 0.11)'
-              : 'rgba(16, 185, 129, 0.11)';
-        const stroke =
-          sz.name === 'Tokyo' ? '#8b5cf6' : sz.name === 'London' ? '#f43f5e' : '#10b981';
-        return (
-          <g key={sz.id}>
-            <rect x={left} y={top} width={w} height={h} fill={fill} stroke={stroke} strokeOpacity={0.35} strokeWidth={1} />
-            <text x={left + 4} y={Math.max(12, top + 12)} fill={stroke} fontSize="9.5" fontFamily="monospace" fontWeight="bold">
-              {sz.name} ({sz.high.toFixed(1)} / {sz.low.toFixed(1)})
-            </text>
-          </g>
-        );
-      })}
-
       {!hideDrawings &&
         projected.map((d) => {
+          const isSelected = selectedId === d.id;
+          const color = d.color ?? '#38bdf8';
+          const sw = d.strokeWidth ?? 1.5;
+
           if (d.kind === 'vline') {
             return (
               <line
@@ -423,9 +500,9 @@ export function DrawingSvgOverlay({
                 y1={0}
                 x2={d.x1}
                 y2="100%"
-                stroke="#a855f7"
+                stroke={d.color ?? '#a855f7'}
                 strokeDasharray="4 4"
-                strokeWidth={1.2}
+                strokeWidth={sw}
               />
             );
           }
@@ -433,7 +510,16 @@ export function DrawingSvgOverlay({
           if (d.kind === 'text') {
             return (
               <g key={d.id}>
-                <rect x={d.x1 - 4} y={d.y1 - 16} width={(d.label?.length ?? 6) * 7 + 16} height={20} rx={5} fill="rgba(15,23,42,0.88)" stroke="#38bdf8" strokeWidth={1} />
+                <rect
+                  x={d.x1 - 4}
+                  y={d.y1 - 16}
+                  width={(d.label?.length ?? 6) * 7 + 16}
+                  height={20}
+                  rx={5}
+                  fill="rgba(15,23,42,0.88)"
+                  stroke={isSelected ? '#ffffff' : color}
+                  strokeWidth={sw}
+                />
                 <text x={d.x1 + 4} y={d.y1 - 2} fill="#f8fafc" fontSize="11" fontFamily="sans-serif">
                   {d.label ?? 'Note'}
                 </text>
@@ -446,10 +532,10 @@ export function DrawingSvgOverlay({
             const labels = ['A', 'B', 'C', 'D'];
             return (
               <g key={d.id}>
-                <polyline points={ptsStr} fill="none" stroke="#3b82f6" strokeWidth={2} />
+                <polyline points={ptsStr} fill="none" stroke={d.color ?? '#3b82f6'} strokeWidth={sw} />
                 {d.pts.map((p, idx) => (
                   <g key={idx}>
-                    <circle cx={p.x} cy={p.y} r={4} fill="#3b82f6" />
+                    <circle cx={p.x} cy={p.y} r={isSelected ? 5 : 4} fill={d.color ?? '#3b82f6'} stroke={isSelected ? '#fff' : 'none'} />
                     <text x={p.x + 6} y={p.y - 6} fill="#60a5fa" fontSize="11" fontFamily="monospace" fontWeight="bold">
                       {labels[idx] ?? ''}
                     </text>
@@ -462,9 +548,9 @@ export function DrawingSvgOverlay({
           if (d.kind === 'trendline') {
             return (
               <g key={d.id}>
-                <line x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} stroke="#38bdf8" strokeWidth={2} />
-                <circle cx={d.x1} cy={d.y1} r={3} fill="#38bdf8" />
-                <circle cx={d.x2} cy={d.y2} r={3} fill="#38bdf8" />
+                <line x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} stroke={color} strokeWidth={sw} />
+                <circle cx={d.x1} cy={d.y1} r={isSelected ? 5 : 3} fill={isSelected ? '#fff' : color} stroke={color} strokeWidth={1.5} />
+                <circle cx={d.x2} cy={d.y2} r={isSelected ? 5 : 3} fill={isSelected ? '#fff' : color} stroke={color} strokeWidth={1.5} />
               </g>
             );
           }
@@ -477,8 +563,8 @@ export function DrawingSvgOverlay({
                 y1={d.y1}
                 x2={d.x2}
                 y2={d.y2}
-                stroke="#38bdf8"
-                strokeWidth={2}
+                stroke={color}
+                strokeWidth={sw}
                 markerEnd="url(#htt-arrow-head)"
               />
             );
@@ -489,18 +575,40 @@ export function DrawingSvgOverlay({
             const top = Math.min(d.y1, d.y2);
             const w = Math.max(4, Math.abs(d.x2 - d.x1));
             const h = Math.max(4, Math.abs(d.y2 - d.y1));
+            const midY = top + h / 2;
+            const rx = d.cornerRadius ?? 2;
             return (
-              <rect
-                key={d.id}
-                x={left}
-                y={top}
-                width={w}
-                height={h}
-                fill="rgba(56, 189, 248, 0.14)"
-                stroke="#38bdf8"
-                strokeWidth={1.5}
-                rx={3}
-              />
+              <g key={d.id}>
+                <rect
+                  x={left}
+                  y={top}
+                  width={w}
+                  height={h}
+                  fill={`${color}24`}
+                  stroke={isSelected ? '#ffffff' : color}
+                  strokeWidth={sw}
+                  rx={rx}
+                />
+                {d.showMidline ? (
+                  <line
+                    x1={left}
+                    y1={midY}
+                    x2={left + w}
+                    y2={midY}
+                    stroke={color}
+                    strokeDasharray="4 4"
+                    strokeWidth={1}
+                  />
+                ) : null}
+                {isSelected ? (
+                  <>
+                    <circle cx={left} cy={top} r={4} fill="#fff" stroke={color} strokeWidth={1.5} />
+                    <circle cx={left + w} cy={top} r={4} fill="#fff" stroke={color} strokeWidth={1.5} />
+                    <circle cx={left} cy={top + h} r={4} fill="#fff" stroke={color} strokeWidth={1.5} />
+                    <circle cx={left + w} cy={top + h} r={4} fill="#fff" stroke={color} strokeWidth={1.5} />
+                  </>
+                ) : null}
+              </g>
             );
           }
 
@@ -529,7 +637,7 @@ export function DrawingSvgOverlay({
                         y1={y}
                         x2={right}
                         y2={y}
-                        stroke={highlight ? '#f59e0b' : 'rgba(56, 189, 248, 0.65)'}
+                        stroke={highlight ? '#f59e0b' : color}
                         strokeWidth={highlight ? 1.5 : 1}
                       />
                       <text x={left + 4} y={y - 3} fill={highlight ? '#f59e0b' : '#94a3b8'} fontSize="10" fontFamily="monospace">
@@ -593,7 +701,7 @@ export function DrawingSvgOverlay({
 
           return null;
         })}
-      {/* Live Magnet / Ctrl-Snap Indicator on Candle Wick/Body */}
+
       {snapDot ? (
         <circle
           cx={snapDot.x}

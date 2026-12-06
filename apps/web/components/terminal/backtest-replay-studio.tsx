@@ -18,6 +18,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import {
+  Code2,
   ArrowLeftRight,
   ChevronRight,
   ChevronsRight,
@@ -38,16 +39,19 @@ import {
 import { useTheme } from '@/components/theme-provider';
 import { GlassSelect } from '@/components/terminal/glass-select';
 import {
+  DrawingPropertiesBar,
   DrawingSvgOverlay,
   DrawingToolRail,
   FavoritesFloatingBar,
   type ChartAnchor,
   type ChartDrawing,
+  type DrawingStyle,
   type DrawingTool,
   type ProjectedDrawing,
-  type SessionZoneOverlay,
 } from '@/components/terminal/backtest-drawing-layer';
 import { BacktestMiniChart } from '@/components/terminal/backtest-mini-chart';
+import { SessionsKillzonePrimitive, type SessionZoneData } from '@/lib/sessions-primitive';
+import { evaluatePineScript, PINE_PRESETS, type PineIndicatorDef } from '@/lib/pine-runner';
 import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
 import { cn, money } from '@/lib/utils';
 
@@ -253,11 +257,16 @@ export function BacktestReplayStudio({
   const [magnet, setMagnet] = React.useState(false);
   const [hideDrawings, setHideDrawings] = React.useState(false);
   const [drawings, setDrawings] = React.useState<ChartDrawing[]>([]);
+  const [selectedDrawingId, setSelectedDrawingId] = React.useState<string | null>(null);
   const [pendingPoints, setPendingPoints] = React.useState<ChartAnchor[]>([]);
   const [previewAnchor, setPreviewAnchor] = React.useState<ChartAnchor | null>(null);
   const [snapDot, setSnapDot] = React.useState<{ x: number; y: number } | null>(null);
   const [projectedDrawings, setProjectedDrawings] = React.useState<ProjectedDrawing[]>([]);
-  const [sessionZones, setSessionZones] = React.useState<SessionZoneOverlay[]>([]);
+
+  const [pineModalOpen, setPineModalOpen] = React.useState(false);
+  const [pineIndicators, setPineIndicators] = React.useState<PineIndicatorDef[]>([]);
+  const [pineName, setPineName] = React.useState(PINE_PRESETS[0]!.name);
+  const [pineCode, setPineCode] = React.useState(PINE_PRESETS[0]!.code);
 
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
@@ -293,10 +302,24 @@ export function BacktestReplayStudio({
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) setFavorites(parsed);
       }
+      const savedPine = localStorage.getItem('htt.backtest.pineIndicators.v1');
+      if (savedPine) {
+        const parsedPine = JSON.parse(savedPine);
+        if (Array.isArray(parsedPine)) setPineIndicators(parsedPine);
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  const persistPine = (next: PineIndicatorDef[]) => {
+    setPineIndicators(next);
+    try {
+      localStorage.setItem('htt.backtest.pineIndicators.v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const toggleFavorite = (id: DrawingTool) => {
     setFavorites((prev) => {
@@ -593,11 +616,19 @@ export function BacktestReplayStudio({
         else if (pendingPoints.length > 0) {
           setPendingPoints([]);
           setPreviewAnchor(null);
+        } else if (selectedDrawingId) {
+          setSelectedDrawingId(null);
         } else if (isFullscreen) setIsFullscreen(false);
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDrawingId) {
+        e.preventDefault();
+        setDrawings((prev) => prev.filter((d) => d.id !== selectedDrawingId));
+        setSelectedDrawingId(null);
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         setPlaying((p) => !p);
@@ -629,6 +660,8 @@ export function BacktestReplayStudio({
   const ema50SeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
   const vwapSeriesRef = React.useRef<ISeriesApi<'Line'> | null>(null);
   const markersPluginRef = React.useRef<ReturnType<typeof createSeriesMarkers<Time>> | null>(null);
+  const sessionsPrimitiveRef = React.useRef<SessionsKillzonePrimitive | null>(null);
+  const pineSeriesRefs = React.useRef<ISeriesApi<'Line'>[]>([]);
   const priceLinesRef = React.useRef<IPriceLine[]>([]);
   const lastDatasetKeyRef = React.useRef<string>('');
   const lastLoadedCountRef = React.useRef<number>(0);
@@ -652,7 +685,6 @@ export function BacktestReplayStudio({
     const el = containerRef.current;
     if (!chart || !cs || !el) {
       setProjectedDrawings([]);
-      setSessionZones([]);
       return;
     }
     const ts = chart.timeScale();
@@ -670,7 +702,15 @@ export function BacktestReplayStudio({
     };
 
     const allDrawings: ChartDrawing[] = [...drawings];
-    if (pendingPoints.length > 0 && previewAnchor && tool !== 'crosshair' && tool !== 'hline' && tool !== 'vline' && tool !== 'text' && tool !== 'cut') {
+    if (
+      pendingPoints.length > 0 &&
+      previewAnchor &&
+      tool !== 'crosshair' &&
+      tool !== 'hline' &&
+      tool !== 'vline' &&
+      tool !== 'text' &&
+      tool !== 'cut'
+    ) {
       if (tool === 'abcd') {
         allDrawings.push({ id: '__preview__', kind: 'abcd', points: [...pendingPoints, previewAnchor] });
       } else {
@@ -678,14 +718,20 @@ export function BacktestReplayStudio({
       }
     }
 
-    // 1. Project user drawings (plus live rubber-band preview)
     const out: ProjectedDrawing[] = [];
     for (const d of allDrawings) {
+      const styleProps: DrawingStyle = {
+        color: d.color,
+        strokeWidth: d.strokeWidth,
+        cornerRadius: d.cornerRadius,
+        showMidline: d.showMidline,
+      };
       if (d.kind === 'hline') continue;
       if (d.kind === 'vline') {
         const x1 = ts.logicalToCoordinate(d.logical as Logical);
         if (x1 == null || x1 > plotWidth) continue;
         out.push({
+          ...styleProps,
           id: d.id,
           kind: 'vline',
           x1,
@@ -704,6 +750,7 @@ export function BacktestReplayStudio({
         const y1 = cs.priceToCoordinate(d.a.price);
         if (x1 == null || y1 == null || x1 > plotWidth) continue;
         out.push({
+          ...styleProps,
           id: d.id,
           kind: 'text',
           x1,
@@ -727,6 +774,7 @@ export function BacktestReplayStudio({
         }
         if (pts.length >= 2) {
           out.push({
+            ...styleProps,
             id: d.id,
             kind: 'abcd',
             x1: pts[0]!.x,
@@ -749,6 +797,7 @@ export function BacktestReplayStudio({
       const y2 = cs.priceToCoordinate(d.b.price);
       if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
       out.push({
+        ...styleProps,
         id: d.id,
         kind: d.kind,
         x1,
@@ -762,16 +811,18 @@ export function BacktestReplayStudio({
       });
     }
     setProjectedDrawings(out);
+  }, [drawings, pendingPoints, previewAnchor, tool]);
 
-    // 2. Project Tokyo / London / New York session killzone boxes (clamped to visible range so they stay locked to candles)
-    if (!showSessions || visibleBars.length === 0 || !vr) {
-      setSessionZones([]);
+  // Update synchronous canvas SessionsKillzonePrimitive whenever visibleBars or showSessions changes
+  React.useEffect(() => {
+    const prim = sessionsPrimitiveRef.current;
+    if (!prim) return;
+    if (!showSessions || visibleBars.length === 0) {
+      prim.setZones([]);
       return;
     }
-    const zones: SessionZoneOverlay[] = [];
-    const grouped = new Map<string, { name: 'Tokyo' | 'London' | 'New York'; startIdx: number; endIdx: number; high: number; low: number }>();
-
-    for (let i = Math.max(0, visibleBars.length - 600); i < visibleBars.length; i++) {
+    const grouped = new Map<string, SessionZoneData>();
+    for (let i = Math.max(0, visibleBars.length - 800); i < visibleBars.length; i++) {
       const b = visibleBars[i]!;
       const { dateKey, mins } = getNyParts(b.time);
       let sName: 'Tokyo' | 'London' | 'New York' | null = null;
@@ -779,7 +830,6 @@ export function BacktestReplayStudio({
       else if (mins >= 3 * 60 && mins < 8 * 60) sName = 'London';
       else if (mins >= 9 * 60 + 30 && mins < 16 * 60) sName = 'New York';
       if (!sName) continue;
-
       const key = `${dateKey}:${sName}`;
       const existing = grouped.get(key);
       if (!existing) {
@@ -790,18 +840,8 @@ export function BacktestReplayStudio({
         if (b.low < existing.low) existing.low = b.low;
       }
     }
-
-    for (const [id, g] of grouped.entries()) {
-      if (g.endIdx < vr.from || g.startIdx > vr.to) continue;
-      const x1 = logicalToX(g.startIdx);
-      const x2 = logicalToX(g.endIdx);
-      const yHigh = cs.priceToCoordinate(g.high);
-      const yLow = cs.priceToCoordinate(g.low);
-      if (x1 == null || x2 == null || yHigh == null || yLow == null) continue;
-      zones.push({ id, name: g.name, x1, x2, yHigh, yLow, high: g.high, low: g.low });
-    }
-    setSessionZones(zones);
-  }, [drawings, pendingPoints, previewAnchor, tool, showSessions, visibleBars]);
+    prim.setZones(Array.from(grouped.values()));
+  }, [visibleBars, showSessions]);
 
   const syncRafRef = React.useRef<number>(0);
   const lastPreviewRef = React.useRef<{ logical: number; price: number } | null>(null);
@@ -817,6 +857,8 @@ export function BacktestReplayStudio({
 
   const recomputeOverlaysRef = React.useRef(recomputeOverlays);
   recomputeOverlaysRef.current = recomputeOverlays;
+  const projectedDrawingsRef = React.useRef(projectedDrawings);
+  projectedDrawingsRef.current = projectedDrawings;
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -895,6 +937,9 @@ export function BacktestReplayStudio({
     });
 
     const markersPlugin = createSeriesMarkers(candleSeries, []);
+    const sessionsPrimitive = new SessionsKillzonePrimitive();
+    candleSeries.attachPrimitive(sessionsPrimitive);
+    sessionsPrimitiveRef.current = sessionsPrimitive;
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.point) {
@@ -969,7 +1014,34 @@ export function BacktestReplayStudio({
     chart.subscribeClick((param) => {
       if (!param.point) return;
       const activeTool = toolRef.current;
-      if (activeTool === 'crosshair') return;
+      if (activeTool === 'crosshair') {
+        const px = param.point.x;
+        const py = param.point.y;
+        const hit = projectedDrawingsRef.current.find((d) => {
+          if (d.id === '__preview__') return false;
+          if (d.kind === 'box' || d.kind === 'measure' || d.kind === 'long_rr' || d.kind === 'short_rr') {
+            const left = Math.min(d.x1, d.x2) - 6;
+            const right = Math.max(d.x1, d.x2) + 6;
+            const top = Math.min(d.y1, d.y2) - 6;
+            const bottom = Math.max(d.y1, d.y2) + 6;
+            return px >= left && px <= right && py >= top && py <= bottom;
+          }
+          if (d.kind === 'trendline' || d.kind === 'arrow' || d.kind === 'fib') {
+            const dx = d.x2 - d.x1;
+            const dy = d.y2 - d.y1;
+            const len2 = dx * dx + dy * dy || 1;
+            const t = Math.max(0, Math.min(1, ((px - d.x1) * dx + (py - d.y1) * dy) / len2));
+            const projX = d.x1 + t * dx;
+            const projY = d.y1 + t * dy;
+            return Math.hypot(px - projX, py - projY) <= 10;
+          }
+          if (d.kind === 'text') return Math.abs(px - d.x1) <= 50 && Math.abs(py - d.y1) <= 18;
+          if (d.kind === 'vline') return Math.abs(px - d.x1) <= 8;
+          return false;
+        });
+        setSelectedDrawingId(hit ? hit.id : null);
+        return;
+      }
 
       const logical = chart.timeScale().coordinateToLogical(param.point.x);
       const rawPrice = candleSeries.coordinateToPrice(param.point.y);
@@ -1096,6 +1168,8 @@ export function BacktestReplayStudio({
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('wheel', onWheel);
       ro.disconnect();
+      pineSeriesRefs.current = [];
+      sessionsPrimitiveRef.current = null;
       chart.remove();
       chartRef.current = null;
     };
@@ -1170,6 +1244,38 @@ export function BacktestReplayStudio({
     lastDatasetKeyRef.current = dsKey;
     lastLoadedCountRef.current = visibleBars.length;
   }, [visibleBars, symbol, month, tf, showVolume, showEma20, showEma50, showVwap, isFullscreen]);
+
+  // Render custom Pine Script indicator plots directly onto the chart
+  React.useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || visibleBars.length === 0) return;
+
+    for (const s of pineSeriesRefs.current) {
+      try {
+        chart.removeSeries(s);
+      } catch {
+        // ignore
+      }
+    }
+    pineSeriesRefs.current = [];
+
+    for (const ind of pineIndicators) {
+      if (!ind.enabled) continue;
+      const plots = evaluatePineScript(ind.code, visibleBars);
+      for (const p of plots) {
+        if (p.values.length === 0) continue;
+        const series = chart.addSeries(LineSeries, {
+          color: p.color,
+          lineWidth: p.lineWidth as 1 | 2 | 3 | 4,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          title: p.title,
+        });
+        series.setData(p.values.map((v) => ({ time: v.time as UTCTimestamp, value: v.value })));
+        pineSeriesRefs.current.push(series);
+      }
+    }
+  }, [pineIndicators, visibleBars, isFullscreen]);
 
   // Price lines + PDH/PDL + markers
   React.useEffect(() => {
@@ -1792,6 +1898,14 @@ export function BacktestReplayStudio({
                 {ind.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setPineModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 font-medium text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+            >
+              <Code2 className="h-3 w-3" />
+              <span>Pine ({pineIndicators.filter((p) => p.enabled).length})</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-1">
@@ -1927,6 +2041,25 @@ export function BacktestReplayStudio({
                   accentColor={accentColor}
                 />
 
+                {selectedDrawingId ? (() => {
+                  const sel = drawings.find((d) => d.id === selectedDrawingId);
+                  if (!sel) return null;
+                  return (
+                    <DrawingPropertiesBar
+                      drawing={sel}
+                      onUpdate={(patch) =>
+                        setDrawings((prev) =>
+                          prev.map((d) => (d.id === sel.id ? { ...d, ...patch } : d))
+                        )
+                      }
+                      onDelete={() => {
+                        setDrawings((prev) => prev.filter((d) => d.id !== sel.id));
+                        setSelectedDrawingId(null);
+                      }}
+                    />
+                  );
+                })() : null}
+
                 <div
                   ref={containerRef}
                   onContextMenu={handleChartContextMenu}
@@ -1940,7 +2073,7 @@ export function BacktestReplayStudio({
                 {!loading && !error ? (
                   <DrawingSvgOverlay
                     projected={projectedDrawings}
-                    sessionZones={sessionZones}
+                    selectedId={selectedDrawingId}
                     tickSize={activeSymbolInfo.tickSize}
                     hideDrawings={hideDrawings}
                     snapDot={snapDot}
@@ -1992,16 +2125,11 @@ export function BacktestReplayStudio({
                   </div>
                 ) : null}
 
-                {/* Floating Scalp DOM Bar (Buy Mkt | Qty | Sell Mkt + Join Bid | Join Ask) */}
-                {showScalpBar && !loading && !error && currentBar ? (
+                {/* Floating Scalp DOM Bar (inline when normal; rendered fixed at bottom-center when Full Screen) */}
+                {showScalpBar && !isFullscreen && !loading && !error && currentBar ? (
                   <div
                     aria-label="Scalp DOM Bar"
-                    className={cn(
-                      'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/90 px-3 py-2 backdrop-blur-xl',
-                      isFullscreen
-                        ? 'absolute bottom-3 left-1/2 z-30 -translate-x-1/2 shadow-2xl'
-                        : 'mt-2'
-                    )}
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/90 px-3 py-2 backdrop-blur-xl"
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
@@ -2413,8 +2541,187 @@ export function BacktestReplayStudio({
         </div>
       ) : null}
 
+      {/* Fullscreen Floating Scalp DOM Bar (always visible at bottom-center) */}
+      {isFullscreen && showScalpBar && !loading && !error && currentBar ? (
+        <div
+          aria-label="Scalp DOM Bar"
+          className="fixed bottom-4 left-1/2 z-[220] flex -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/95 px-3.5 py-2 shadow-2xl backdrop-blur-xl"
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
+            <button
+              type="button"
+              onClick={() => openMarketOrder('long')}
+              className="h-8 rounded-lg bg-sky-600 px-3 text-[11.5px] font-semibold text-white transition hover:bg-sky-500"
+            >
+              Buy {contracts} Mkt
+            </button>
+            <input
+              type="number"
+              aria-label="Scalp quantity"
+              min={1}
+              max={50}
+              value={contracts}
+              onChange={(e) => setContracts(Math.max(1, Number(e.target.value) || 1))}
+              className="h-8 w-14 rounded-lg border border-current/15 bg-current/[0.04] px-2 text-center font-mono text-[12px]"
+            />
+            <button
+              type="button"
+              onClick={() => openMarketOrder('short')}
+              className="h-8 rounded-lg bg-rose-600 px-3 text-[11.5px] font-semibold text-white transition hover:bg-rose-500"
+            >
+              Sell {contracts} Mkt
+            </button>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-[11px]">
+            <button
+              type="button"
+              onClick={() => placePendingOrder('long', bidPrice)}
+              className="h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 font-semibold text-emerald-500 hover:bg-emerald-500/25"
+            >
+              Join Bid {bidPrice.toFixed(2)}
+            </button>
+            <button
+              type="button"
+              onClick={() => placePendingOrder('short', askPrice)}
+              className="h-8 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 font-semibold text-rose-500 hover:bg-rose-500/25"
+            >
+              Join Ask {askPrice.toFixed(2)}
+            </button>
+            {position ? (
+              <button
+                type="button"
+                onClick={() => flattenPosition()}
+                className="h-8 rounded-lg border border-current/20 px-2.5 font-sans font-semibold hover:bg-current/10"
+              >
+                Flatten
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Custom Pine Script Indicator Studio Modal */}
+      {pineModalOpen ? (
+        <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-label="Pine Script Indicators"
+            className="surface w-full max-w-2xl rounded-2xl p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[color:var(--color-line-soft)] pb-3">
+              <div>
+                <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">
+                  Pine Script Indicators
+                </h2>
+                <p className="text-[11.5px] text-[color:var(--color-muted)]">
+                  Paste TradingView Pine Script (ta.ema, ta.sma, ta.highest, ta.lowest, ta.bb_upper/lower, ta.vwap, plot) to overlay on your backtest chart.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPineModalOpen(false)}
+                aria-label="Close Pine Script modal"
+                className="rounded-lg p-1 text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {PINE_PRESETS.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => {
+                    setPineName(p.name);
+                    setPineCode(p.code);
+                  }}
+                  className="rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-[11px] font-medium hover:bg-[color:var(--color-panel-hover)]"
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 space-y-2">
+              <input
+                type="text"
+                value={pineName}
+                onChange={(e) => setPineName(e.target.value)}
+                placeholder="Indicator name"
+                className="h-9 w-full rounded-xl border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-3 text-[12.5px] text-[color:var(--color-ink)]"
+              />
+              <textarea
+                rows={7}
+                value={pineCode}
+                onChange={(e) => setPineCode(e.target.value)}
+                className="w-full rounded-xl border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] p-3 font-mono text-[11.5px] text-[color:var(--color-ink)]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!pineCode.trim()) return;
+                    persistPine([
+                      ...pineIndicators,
+                      {
+                        id: `${Date.now()}`,
+                        name: pineName.trim() || 'Custom Pine',
+                        code: pineCode,
+                        enabled: true,
+                      },
+                    ]);
+                    notify(`Added Pine indicator "${pineName.trim() || 'Custom Pine'}"`);
+                    setPineModalOpen(false);
+                  }}
+                  style={{ backgroundColor: accentColor }}
+                  className="rounded-xl px-4 py-2 text-[12px] font-semibold text-white"
+                >
+                  Add to Chart
+                </button>
+              </div>
+            </div>
+
+            {pineIndicators.length > 0 ? (
+              <div className="mt-4 space-y-1.5 border-t border-[color:var(--color-line-soft)] pt-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
+                  Saved Indicators ({pineIndicators.length})
+                </div>
+                {pineIndicators.map((ind) => (
+                  <div
+                    key={ind.id}
+                    className="flex items-center justify-between rounded-xl border border-[color:var(--color-line-soft)] px-3 py-1.5 text-[12px]"
+                  >
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={ind.enabled}
+                        onChange={() =>
+                          persistPine(
+                            pineIndicators.map((x) => (x.id === ind.id ? { ...x, enabled: !x.enabled } : x))
+                          )
+                        }
+                      />
+                      <span className="font-medium">{ind.name}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => persistPine(pineIndicators.filter((x) => x.id !== ind.id))}
+                      className="text-[11px] font-semibold text-rose-500 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {toast ? (
-        <div className="sl-popover fixed right-5 bottom-16 z-[140] rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl">
+        <div className="sl-popover fixed right-5 bottom-16 z-[240] rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl">
           {toast}
         </div>
       ) : null}
