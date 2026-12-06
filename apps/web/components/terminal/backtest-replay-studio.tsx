@@ -254,6 +254,8 @@ export function BacktestReplayStudio({
   const [hideDrawings, setHideDrawings] = React.useState(false);
   const [drawings, setDrawings] = React.useState<ChartDrawing[]>([]);
   const [pendingPoints, setPendingPoints] = React.useState<ChartAnchor[]>([]);
+  const [previewAnchor, setPreviewAnchor] = React.useState<ChartAnchor | null>(null);
+  const [snapDot, setSnapDot] = React.useState<{ x: number; y: number } | null>(null);
   const [projectedDrawings, setProjectedDrawings] = React.useState<ProjectedDrawing[]>([]);
   const [sessionZones, setSessionZones] = React.useState<SessionZoneOverlay[]>([]);
 
@@ -565,12 +567,33 @@ export function BacktestReplayStudio({
     return () => window.clearInterval(id);
   }, [playing, speed, advanceSubTick]);
 
+  const ctrlPressedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const onCtrlChange = (e: KeyboardEvent) => {
+      ctrlPressedRef.current = e.ctrlKey || e.metaKey;
+    };
+    const onBlur = () => {
+      ctrlPressedRef.current = false;
+    };
+    window.addEventListener('keydown', onCtrlChange);
+    window.addEventListener('keyup', onCtrlChange);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onCtrlChange);
+      window.removeEventListener('keyup', onCtrlChange);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (contextMenu) setContextMenu(null);
-        else if (pendingPoints.length > 0) setPendingPoints([]);
-        else if (isFullscreen) setIsFullscreen(false);
+        else if (pendingPoints.length > 0) {
+          setPendingPoints([]);
+          setPreviewAnchor(null);
+        } else if (isFullscreen) setIsFullscreen(false);
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -626,20 +649,42 @@ export function BacktestReplayStudio({
   const recomputeOverlays = React.useCallback(() => {
     const chart = chartRef.current;
     const cs = candleSeriesRef.current;
-    if (!chart || !cs) {
+    const el = containerRef.current;
+    if (!chart || !cs || !el) {
       setProjectedDrawings([]);
       setSessionZones([]);
       return;
     }
     const ts = chart.timeScale();
+    const vr = ts.getVisibleLogicalRange();
+    const priceScaleW = chart.priceScale('right').width();
+    const plotWidth = Math.max(100, el.clientWidth - priceScaleW);
 
-    // 1. Project user drawings
+    const logicalToX = (logicalIdx: number): number | null => {
+      const exact = ts.logicalToCoordinate(logicalIdx as Logical);
+      if (exact != null) return Math.min(plotWidth, exact);
+      if (!vr) return null;
+      if (logicalIdx < vr.from) return 0;
+      if (logicalIdx > vr.to) return plotWidth;
+      return ((logicalIdx - vr.from) / Math.max(1, vr.to - vr.from)) * plotWidth;
+    };
+
+    const allDrawings: ChartDrawing[] = [...drawings];
+    if (pendingPoints.length > 0 && previewAnchor && tool !== 'crosshair' && tool !== 'hline' && tool !== 'vline' && tool !== 'text' && tool !== 'cut') {
+      if (tool === 'abcd') {
+        allDrawings.push({ id: '__preview__', kind: 'abcd', points: [...pendingPoints, previewAnchor] });
+      } else {
+        allDrawings.push({ id: '__preview__', kind: tool, a: pendingPoints[0]!, b: previewAnchor });
+      }
+    }
+
+    // 1. Project user drawings (plus live rubber-band preview)
     const out: ProjectedDrawing[] = [];
-    for (const d of drawings) {
+    for (const d of allDrawings) {
       if (d.kind === 'hline') continue;
       if (d.kind === 'vline') {
         const x1 = ts.logicalToCoordinate(d.logical as Logical);
-        if (x1 == null) continue;
+        if (x1 == null || x1 > plotWidth) continue;
         out.push({
           id: d.id,
           kind: 'vline',
@@ -657,7 +702,7 @@ export function BacktestReplayStudio({
       if (d.kind === 'text') {
         const x1 = ts.logicalToCoordinate(d.a.logical as Logical);
         const y1 = cs.priceToCoordinate(d.a.price);
-        if (x1 == null || y1 == null) continue;
+        if (x1 == null || y1 == null || x1 > plotWidth) continue;
         out.push({
           id: d.id,
           kind: 'text',
@@ -676,7 +721,7 @@ export function BacktestReplayStudio({
       if (d.kind === 'abcd') {
         const pts: { x: number; y: number; price: number }[] = [];
         for (const p of d.points) {
-          const x = ts.logicalToCoordinate(p.logical as Logical);
+          const x = logicalToX(p.logical);
           const y = cs.priceToCoordinate(p.price);
           if (x != null && y != null) pts.push({ x, y, price: p.price });
         }
@@ -698,9 +743,9 @@ export function BacktestReplayStudio({
         continue;
       }
 
-      const x1 = ts.logicalToCoordinate(d.a.logical as Logical);
+      const x1 = logicalToX(d.a.logical);
       const y1 = cs.priceToCoordinate(d.a.price);
-      const x2 = ts.logicalToCoordinate(d.b.logical as Logical);
+      const x2 = logicalToX(d.b.logical);
       const y2 = cs.priceToCoordinate(d.b.price);
       if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
       out.push({
@@ -718,15 +763,15 @@ export function BacktestReplayStudio({
     }
     setProjectedDrawings(out);
 
-    // 2. Project Tokyo / London / New York session killzone boxes
-    if (!showSessions || visibleBars.length === 0) {
+    // 2. Project Tokyo / London / New York session killzone boxes (clamped to visible range so they stay locked to candles)
+    if (!showSessions || visibleBars.length === 0 || !vr) {
       setSessionZones([]);
       return;
     }
     const zones: SessionZoneOverlay[] = [];
     const grouped = new Map<string, { name: 'Tokyo' | 'London' | 'New York'; startIdx: number; endIdx: number; high: number; low: number }>();
 
-    for (let i = Math.max(0, visibleBars.length - 450); i < visibleBars.length; i++) {
+    for (let i = Math.max(0, visibleBars.length - 600); i < visibleBars.length; i++) {
       const b = visibleBars[i]!;
       const { dateKey, mins } = getNyParts(b.time);
       let sName: 'Tokyo' | 'London' | 'New York' | null = null;
@@ -747,15 +792,28 @@ export function BacktestReplayStudio({
     }
 
     for (const [id, g] of grouped.entries()) {
-      const x1 = ts.logicalToCoordinate(g.startIdx as Logical);
-      const x2 = ts.logicalToCoordinate(g.endIdx as Logical);
+      if (g.endIdx < vr.from || g.startIdx > vr.to) continue;
+      const x1 = logicalToX(g.startIdx);
+      const x2 = logicalToX(g.endIdx);
       const yHigh = cs.priceToCoordinate(g.high);
       const yLow = cs.priceToCoordinate(g.low);
       if (x1 == null || x2 == null || yHigh == null || yLow == null) continue;
       zones.push({ id, name: g.name, x1, x2, yHigh, yLow, high: g.high, low: g.low });
     }
     setSessionZones(zones);
-  }, [drawings, showSessions, visibleBars]);
+  }, [drawings, pendingPoints, previewAnchor, tool, showSessions, visibleBars]);
+
+  const syncRafRef = React.useRef<number>(0);
+  const lastPreviewRef = React.useRef<{ logical: number; price: number } | null>(null);
+  const lastSnapRef = React.useRef<{ x: number; y: number } | null>(null);
+
+  const scheduleOverlaySync = React.useCallback(() => {
+    if (syncRafRef.current) return;
+    syncRafRef.current = window.requestAnimationFrame(() => {
+      syncRafRef.current = 0;
+      recomputeOverlaysRef.current();
+    });
+  }, []);
 
   const recomputeOverlaysRef = React.useRef(recomputeOverlays);
   recomputeOverlaysRef.current = recomputeOverlays;
@@ -839,6 +897,56 @@ export function BacktestReplayStudio({
     const markersPlugin = createSeriesMarkers(candleSeries, []);
 
     chart.subscribeCrosshairMove((param) => {
+      if (!param.point) {
+        if (lastSnapRef.current) {
+          lastSnapRef.current = null;
+          setSnapDot(null);
+        }
+        if (lastPreviewRef.current) {
+          lastPreviewRef.current = null;
+          setPreviewAnchor(null);
+        }
+      } else {
+        const logical = chart.timeScale().coordinateToLogical(param.point.x);
+        const rawPrice = candleSeries.coordinateToPrice(param.point.y);
+        if (logical != null && rawPrice != null) {
+          const idx = Math.max(0, Math.min(visibleBarsRef.current.length - 1, Math.round(logical)));
+          let snapped = roundToTick(rawPrice, tickSizeRef.current);
+          const useMagnet = magnetRef.current || ctrlPressedRef.current;
+          if (useMagnet && visibleBarsRef.current[idx]) {
+            const b = visibleBarsRef.current[idx]!;
+            const candidates = [b.open, b.high, b.low, b.close];
+            snapped = candidates.reduce((best, c) =>
+              Math.abs(c - rawPrice) < Math.abs(best - rawPrice) ? c : best
+            );
+            const sx = chart.timeScale().logicalToCoordinate(idx as Logical);
+            const sy = candleSeries.priceToCoordinate(snapped);
+            if (sx != null && sy != null) {
+              if (!lastSnapRef.current || Math.abs(lastSnapRef.current.x - sx) > 0.5 || Math.abs(lastSnapRef.current.y - sy) > 0.5) {
+                lastSnapRef.current = { x: sx, y: sy };
+                setSnapDot({ x: sx, y: sy });
+              }
+            } else if (lastSnapRef.current) {
+              lastSnapRef.current = null;
+              setSnapDot(null);
+            }
+          } else if (lastSnapRef.current) {
+            lastSnapRef.current = null;
+            setSnapDot(null);
+          }
+
+          if (pendingPointsRef.current.length > 0) {
+            if (!lastPreviewRef.current || lastPreviewRef.current.logical !== idx || lastPreviewRef.current.price !== snapped) {
+              lastPreviewRef.current = { logical: idx, price: snapped };
+              setPreviewAnchor({ logical: idx, price: snapped });
+            }
+          } else if (lastPreviewRef.current) {
+            lastPreviewRef.current = null;
+            setPreviewAnchor(null);
+          }
+        }
+      }
+
       if (!param.time) {
         setHoverBar(null);
         return;
@@ -870,8 +978,10 @@ export function BacktestReplayStudio({
       const idx = Math.max(0, Math.min(visibleBarsRef.current.length - 1, Math.round(logical)));
       let snappedPrice = roundToTick(rawPrice, tickSizeRef.current);
 
-      // Magnet Snap to nearest O/H/L/C of clicked bar
-      if (magnetRef.current && visibleBarsRef.current[idx]) {
+      // Magnet Snap (always on when Magnet tool active OR holding Ctrl/Cmd)
+      const srcEv = param.sourceEvent as MouseEvent | undefined;
+      const useMagnet = magnetRef.current || ctrlPressedRef.current || Boolean(srcEv?.ctrlKey || srcEv?.metaKey);
+      if (useMagnet && visibleBarsRef.current[idx]) {
         const b = visibleBarsRef.current[idx]!;
         const candidates = [b.open, b.high, b.low, b.close];
         snappedPrice = candidates.reduce((best, c) =>
@@ -930,6 +1040,7 @@ export function BacktestReplayStudio({
 
       if (pts.length === 0) {
         setPendingPoints([anchor]);
+        setPreviewAnchor(anchor);
         notifyRef.current(`First point set @ ${snappedPrice.toFixed(2)} — click second point`);
       } else {
         setDrawings((prev) => [
@@ -937,9 +1048,26 @@ export function BacktestReplayStudio({
           { id: `${Date.now()}`, kind: activeTool, a: pts[0]!, b: anchor },
         ]);
         setPendingPoints([]);
+        setPreviewAnchor(null);
         setTool('crosshair');
       }
     });
+
+    // Keep overlays locked to candles on vertical pan, Y-axis drag, wheel zoom, and pointer drag
+    let dragging = false;
+    const onDown = () => { dragging = true; };
+    const onUp = () => {
+      dragging = false;
+      scheduleOverlaySync();
+    };
+    const onMove = () => {
+      if (dragging) scheduleOverlaySync();
+    };
+    const onWheel = () => scheduleOverlaySync();
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('wheel', onWheel, { passive: true });
 
     const ro = new ResizeObserver(() => {
       if (el.clientWidth > 0) {
@@ -959,6 +1087,14 @@ export function BacktestReplayStudio({
     lastDatasetKeyRef.current = '';
 
     return () => {
+      if (syncRafRef.current) {
+        cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = 0;
+      }
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('wheel', onWheel);
       ro.disconnect();
       chart.remove();
       chartRef.current = null;
@@ -1772,6 +1908,7 @@ export function BacktestReplayStudio({
                     sessionZones={sessionZones}
                     tickSize={activeSymbolInfo.tickSize}
                     hideDrawings={hideDrawings}
+                    snapDot={snapDot}
                   />
                 ) : null}
 

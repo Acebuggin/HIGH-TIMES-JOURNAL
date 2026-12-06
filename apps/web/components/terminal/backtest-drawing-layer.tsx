@@ -3,7 +3,6 @@
 import * as React from 'react';
 import {
   ArrowUpRight,
-  ChevronRight,
   Crosshair,
   Eye,
   EyeOff,
@@ -186,25 +185,24 @@ export function DrawingToolRail({
           <div key={g.id} className="relative">
             <button
               type="button"
-              title={`${g.label}: ${activeInGroup.label}`}
+              title={`${g.label}: ${activeInGroup.label} (click corner for more)`}
               aria-label={activeInGroup.label}
               onClick={() => setTool(activeInGroup.id)}
               style={isGroupActive ? { backgroundColor: accentColor, color: '#fff' } : undefined}
-              className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
+              className="relative grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
             >
               <Icon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              title={`Open ${g.label} tools`}
-              aria-label={`Open ${g.label} menu`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpenGroup(isOpen ? null : g.id);
-              }}
-              className="absolute -right-1 bottom-0 grid h-3.5 w-3.5 place-items-center rounded bg-[color:var(--color-surface-elevated)] text-[color:var(--color-muted)] shadow-xs hover:text-[color:var(--color-ink)]"
-            >
-              <ChevronRight className="h-2.5 w-2.5" />
+              <span
+                role="button"
+                tabIndex={-1}
+                title={`Open ${g.label} menu`}
+                aria-label={`Open ${g.label} menu`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenGroup(isOpen ? null : g.id);
+                }}
+                className="absolute right-0.5 bottom-0.5 h-0 w-0 border-b-[6px] border-l-[6px] border-b-current border-l-transparent opacity-55 hover:opacity-100"
+              />
             </button>
 
             {isOpen ? (
@@ -370,11 +368,13 @@ export function DrawingSvgOverlay({
   sessionZones,
   tickSize,
   hideDrawings,
+  snapDot,
 }: {
   projected: ProjectedDrawing[];
   sessionZones: SessionZoneOverlay[];
   tickSize: number;
   hideDrawings: boolean;
+  snapDot?: { x: number; y: number } | null;
 }) {
   if (hideDrawings && sessionZones.length === 0) return null;
 
@@ -593,6 +593,17 @@ export function DrawingSvgOverlay({
 
           return null;
         })}
+      {/* Live Magnet / Ctrl-Snap Indicator on Candle Wick/Body */}
+      {snapDot ? (
+        <circle
+          cx={snapDot.x}
+          cy={snapDot.y}
+          r={4.5}
+          fill="#38bdf8"
+          stroke="#ffffff"
+          strokeWidth={1.5}
+        />
+      ) : null}
     </svg>
   );
 }
