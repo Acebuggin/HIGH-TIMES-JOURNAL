@@ -109,6 +109,9 @@ export default async function DashboardPage({
         timezone={user.timezone}
         todayKey={todayKey}
         trades={dashboardTrades}
+        analyticsTrades={trades}
+        strategies={strategies.map((s) => ({ id: s.id, name: s.name }))}
+        sessionEnd={user.sessionEnd}
         accounts={dashboardAccounts}
         accountsCount={accounts.length}
         strategiesCount={strategies.length}

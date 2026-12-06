@@ -37,6 +37,9 @@ import {
   type IntelligenceAccount,
 } from '@/lib/journal-intelligence';
 import { PropRiskGuardBanner, ProTraderTools } from './pro-trader-tools';
+import { JournalPerformanceTab } from './journal-performance-tab';
+import { PropOddsTab } from './prop-odds-tab';
+import type { Trade } from '@htt/engine';
 
 export interface DashboardTradeItem {
   id: string;
@@ -62,6 +65,9 @@ export interface SpatialDashboardProps {
   timezone: string;
   todayKey: string;
   trades: DashboardTradeItem[];
+  analyticsTrades?: Trade[];
+  strategies?: { id: string; name: string }[];
+  sessionEnd?: string;
   accounts?: IntelligenceAccount[];
   accountsCount: number;
   strategiesCount: number;
@@ -158,6 +164,9 @@ export function JournalDashboardClient({
   timezone,
   todayKey,
   trades,
+  analyticsTrades = [],
+  strategies = [],
+  sessionEnd = '17:00',
   accounts = [],
   accountsCount,
   unreviewedCount,
@@ -198,6 +207,7 @@ export function JournalDashboardClient({
   const [savingDayNote, setSavingDayNote] = React.useState(false);
   const [uploadingDayImg, setUploadingDayImg] = React.useState(false);
   const [balanceRange, setBalanceRange] = React.useState<AccountBalanceRange>('30D');
+  const [journalView, setJournalView] = React.useState<'overview' | 'performance' | 'odds'>('overview');
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
   const [tourRect, setTourRect] = React.useState<{
     top: number;
@@ -457,6 +467,14 @@ export function JournalDashboardClient({
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(yearNum, monthIdx, 1)));
 
+  const dailyPnlList = React.useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const t of filteredTrades) {
+      byDay.set(t.dateKey, (byDay.get(t.dateKey) ?? 0) + t.netPnl);
+    }
+    return Array.from(byDay.values());
+  }, [filteredTrades]);
+
   const monthCells = React.useMemo(
     () => getMondayFirstMonthGrid(yearNum, monthIdx),
     [yearNum, monthIdx],
@@ -696,6 +714,55 @@ export function JournalDashboardClient({
         ) : null}
       </AnimatePresence>
 
+      {/* Journal View Switcher (Overview | Performance | Prop Odds) */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[color:var(--color-line-soft)] pb-2.5">
+        {[
+          { id: 'overview', label: 'Overview' },
+          { id: 'performance', label: 'Performance' },
+          { id: 'odds', label: 'Prop Odds' },
+        ].map((tab) => {
+          const active = journalView === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setJournalView(tab.id as 'overview' | 'performance' | 'odds')}
+              style={active ? { backgroundColor: accentColor } : undefined}
+              className={cn(
+                'rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition',
+                active
+                  ? 'text-white shadow-sm'
+                  : 'border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink-soft)] hover:text-[color:var(--color-ink)]'
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {journalView === 'performance' ? (
+        <JournalPerformanceTab
+          trades={analyticsTrades}
+          strategies={strategies}
+          accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
+          currency={currency}
+          timezone={timezone}
+          sessionEnd={sessionEnd}
+          selectedAccountId={selectedAccountId}
+        />
+      ) : null}
+
+      {journalView === 'odds' ? (
+        <PropOddsTab
+          dailyPnls={dailyPnlList}
+          currency={currency}
+          accentColor={accentColor}
+        />
+      ) : null}
+
+      {journalView === 'overview' ? (
+        <>
       {/* YOUR GOALS Strip */}
       {!goalDismissed ? (
         <section className="sl-win-secondary rounded-2xl p-3.5 sm:px-4">
@@ -1206,6 +1273,8 @@ export function JournalDashboardClient({
           Open Review Room
         </Link>
       </section>
+        </>
+      ) : null}
 
       {/* Daily Session Tracker Modal */}
       <AnimatePresence>
@@ -1319,26 +1388,42 @@ export function JournalDashboardClient({
                     >
                       Daily Journal &amp; Reflections
                     </label>
-                    <button
-                      type="button"
-                      disabled={savingDayNote}
-                      onClick={async () => {
-                        setSavingDayNote(true);
-                        try {
-                          const fd = new FormData();
-                          fd.set('date', dayModalDate);
-                          fd.set('notes', dayNotes[dayModalDate] ?? '');
-                          await saveDashboardDayJournalAction(fd);
-                          setToastMessage(`Saved daily journal for ${dayModalDate}`);
-                        } finally {
-                          setSavingDayNote(false);
-                        }
-                      }}
-                      style={{ backgroundColor: accentColor }}
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-                    >
-                      {savingDayNote ? 'Saving...' : 'Save Journal'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const existing = dayNotes[dayModalDate] ?? '';
+                          const template = `Before the open (Levels, bias, what I will trade/skip):\n\nAfter the close (What I did well & 1 thing to fix):\n\nMistakes / Rule breaks:\n`;
+                          setDayNotes((prev) => ({
+                            ...prev,
+                            [dayModalDate]: existing.trim() ? `${existing.trim()}\n\n${template}` : template,
+                          }));
+                        }}
+                        className="rounded-lg border border-current/15 px-2 py-1 text-[10.5px] font-medium hover:bg-current/10"
+                      >
+                        + Session template
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingDayNote}
+                        onClick={async () => {
+                          setSavingDayNote(true);
+                          try {
+                            const fd = new FormData();
+                            fd.set('date', dayModalDate);
+                            fd.set('notes', dayNotes[dayModalDate] ?? '');
+                            await saveDashboardDayJournalAction(fd);
+                            setToastMessage(`Saved daily journal for ${dayModalDate}`);
+                          } finally {
+                            setSavingDayNote(false);
+                          }
+                        }}
+                        style={{ backgroundColor: accentColor }}
+                        className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                      >
+                        {savingDayNote ? 'Saving...' : 'Save Journal'}
+                      </button>
+                    </div>
                   </div>
                   <textarea
                     id="live-day-journal-note"

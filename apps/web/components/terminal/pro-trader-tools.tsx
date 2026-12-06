@@ -239,49 +239,85 @@ export function ProTraderTools({
     playbooks[1] ??
     playbooks[0];
 
-  const handleDownloadShareCard = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 900;
-    canvas.height = 460;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  const [cardHandle, setCardHandle] = React.useState('@trader');
+  const [copiedCard, setCopiedCard] = React.useState(false);
 
-    const grad = ctx.createLinearGradient(0, 0, 900, 460);
+  const renderShareCanvas = (format: 'wide' | 'square') => {
+    const canvas = document.createElement('canvas');
+    const w = format === 'wide' ? 1200 : 1080;
+    const h = format === 'wide' ? 675 : 1080;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#dfe6f2');
     grad.addColorStop(0.5, '#f6f8fc');
     grad.addColorStop(1, '#cfd7e6');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 900, 460);
+    ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    const pad = 56;
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
     ctx.beginPath();
-    ctx.roundRect(40, 40, 820, 380, 28);
+    ctx.roundRect(pad, pad, w - pad * 2, h - pad * 2, 32);
     ctx.fill();
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('HIGH TIMES TRADINGS · PERFORMANCE RECAP', 76, 98);
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('HIGH TIMES TRADINGS · TRADER CARD', pad + 44, pad + 68);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px monospace';
+    ctx.fillText(cardHandle.trim() || '@trader', pad + 44, pad + 110);
 
     ctx.fillStyle = kpis.netPnl >= 0 ? '#059669' : '#e11d48';
-    ctx.font = 'bold 56px monospace';
+    ctx.font = `bold ${format === 'wide' ? 76 : 68}px monospace`;
     ctx.fillText(
       hideBalance ? `${kpis.netPnl >= 0 ? '+' : '-'}$•••• (Private)` : money(kpis.netPnl, currency, true),
-      76,
-      192,
+      pad + 44,
+      format === 'wide' ? pad + 240 : pad + 320
     );
 
     ctx.fillStyle = '#334155';
-    ctx.font = '24px monospace';
-    ctx.fillText(`Win Rate: ${kpis.winRate}%   ·   Profit Factor: ${kpis.profitFactor.toFixed(2)}   ·   Trades: ${kpis.total}`, 76, 272);
+    ctx.font = '600 26px monospace';
+    const statsY = format === 'wide' ? pad + 340 : pad + 470;
+    ctx.fillText(
+      `Win Rate: ${kpis.winRate}%   ·   Profit Factor: ${kpis.profitFactor.toFixed(2)}`,
+      pad + 44,
+      statsY
+    );
+    ctx.fillText(`Closed Trades: ${kpis.total}`, pad + 44, statsY + 46);
 
     ctx.fillStyle = '#64748b';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('Verified Trading Journal · hightimestradings.com', 76, 372);
+    ctx.font = '18px sans-serif';
+    ctx.fillText('Verified Trading Journal · hightimestradings.com', pad + 44, h - pad - 44);
+    return canvas;
+  };
 
+  const handleDownloadShareCard = (format: 'wide' | 'square') => {
+    const canvas = renderShareCanvas(format);
+    if (!canvas) return;
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
-    a.download = 'high-times-recap.png';
+    a.download = `high-times-card-${format}.png`;
     a.click();
+  };
+
+  const handleCopyShareCard = () => {
+    const canvas = renderShareCanvas('wide');
+    if (!canvas) return;
+    canvas.toBlob(async (blob) => {
+      if (!blob || !navigator.clipboard?.write) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setCopiedCard(true);
+        window.setTimeout(() => setCopiedCard(false), 2200);
+      } catch {
+        // fallback if clipboard permission denied
+      }
+    }, 'image/png');
   };
 
   const TABS: { id: ToolTab; label: string; icon: React.ReactNode }[] = [
@@ -541,16 +577,28 @@ export function ProTraderTools({
         </div>
       ) : null}
 
-      {/* 5. Shareable Recap Card Export */}
+      {/* 5. Shareable Trader Card Export (Wide + Square + Copy Image) */}
       {tab === 'share' ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-current/10 bg-current/[0.03] p-4">
-          <div>
-            <div className="text-[13px] font-semibold">Export Silver Glass P&amp;L Recap Card</div>
-            <p className="mt-0.5 text-[11.5px] opacity-65">
-              Generates a crisp PNG summary card with optional balance privacy masking.
-            </p>
+        <div className="mt-4 space-y-3 rounded-xl border border-current/10 bg-current/[0.03] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-semibold">Trader Card Export (Wide &amp; Square PNG)</div>
+              <p className="mt-0.5 text-[11.5px] opacity-65">
+                Download a wide (16:9) or square (1:1) card, or copy directly to your clipboard for Discord/X.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-[11.5px]">
+              <span className="opacity-70">Handle:</span>
+              <input
+                type="text"
+                value={cardHandle}
+                onChange={(e) => setCardHandle(e.target.value)}
+                maxLength={24}
+                className="h-8 w-36 rounded-lg border border-current/15 bg-current/[0.04] px-2.5 font-mono text-[11.5px]"
+              />
+            </label>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setHideBalance((v) => !v)}
@@ -561,12 +609,28 @@ export function ProTraderTools({
             </button>
             <button
               type="button"
-              onClick={handleDownloadShareCard}
+              onClick={handleCopyShareCard}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-current/15 px-3 py-1.5 text-[11.5px] font-medium hover:bg-current/10"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              {copiedCard ? 'Copied PNG!' : 'Copy for Discord'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadShareCard('wide')}
               style={{ backgroundColor: accentColor }}
               className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[11.5px] font-semibold text-white"
             >
               <Download className="h-3.5 w-3.5" />
-              Download PNG Card
+              Download Wide
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadShareCard('square')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-current/20 bg-current/10 px-3.5 py-1.5 text-[11.5px] font-semibold hover:bg-current/15"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Square
             </button>
           </div>
         </div>

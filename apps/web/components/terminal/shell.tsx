@@ -45,7 +45,6 @@ const SECTIONS: Section[] = [
       { href: '/dashboard', label: 'Journal', icon: LayoutDashboard },
       { href: '/calendar', label: 'Calendar', icon: CalendarDays },
       { href: '/ledger', label: 'Trades', icon: ClipboardList },
-      { href: '/analytics', label: 'Performance Lab', icon: Gauge },
       { href: '/vault', label: 'Trade Vault', icon: Camera },
     ],
   },
@@ -153,6 +152,9 @@ export function TerminalShell({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackSent, setFeedbackSent] = useState(false);
   const mobileDialogRef = useRef<HTMLDivElement>(null);
   const mobileCloseRef = useRef<HTMLButtonElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
@@ -347,6 +349,16 @@ export function TerminalShell({
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFeedbackSent(false);
+              setFeedbackOpen(true);
+            }}
+            className="mb-1 flex h-7 w-full items-center gap-2 rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
+          >
+            <Notebook size={13} /> Report feedback
+          </button>
           <form action={logout}>
             <button
               type="submit"
@@ -393,7 +405,17 @@ export function TerminalShell({
               ))}
             </nav>
             <div className="flex items-center justify-between gap-2 border-t border-[color:var(--color-line-soft)] p-3">
-              <form action={logout}>
+              <button
+            type="button"
+            onClick={() => {
+              setFeedbackSent(false);
+              setFeedbackOpen(true);
+            }}
+            className="mb-1 flex h-7 w-full items-center gap-2 rounded-md px-2 text-[11px] text-[color:var(--color-muted)] hover:bg-[color:var(--color-line-soft)] hover:text-[color:var(--color-ink)]"
+          >
+            <Notebook size={13} /> Report feedback
+          </button>
+          <form action={logout}>
                 <button
                   type="submit"
                   className="flex items-center gap-2 text-[12px] text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
@@ -491,7 +513,6 @@ export function TerminalShell({
               { href: '/dashboard', label: 'Command Center', icon: LayoutDashboard },
               { href: '/calendar', label: 'Calendar', icon: CalendarDays },
               { href: '/ledger', label: 'Ledger', icon: ClipboardList },
-              { href: '/analytics', label: 'Analytics', icon: Gauge },
               { href: '/economic-calendar', label: 'Economic Calendar', icon: CalendarDays },
               { href: '/vault', label: 'Vault', icon: Camera },
               { href: '/accounts', label: 'Accounts', icon: Wallet },
@@ -538,6 +559,77 @@ export function TerminalShell({
           <span>{dockOpen ? 'Close' : 'Dock'}</span>
         </button>
       </div>
+
+      {feedbackOpen ? (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-label="Report feedback"
+            className="surface w-full max-w-md rounded-2xl p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-[14px] font-semibold text-[color:var(--color-ink)]">Report feedback</h2>
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(false)}
+                aria-label="Close feedback"
+                className="rounded-lg p-1 text-[color:var(--color-muted)] hover:text-[color:var(--color-ink)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[color:var(--color-muted)]">
+              A bug, an idea, or something that felt off — note it here.
+            </p>
+            {feedbackSent ? (
+              <p className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-[12px] text-emerald-500">
+                Thanks! Feedback saved locally for your workspace review.
+              </p>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!feedbackText.trim()) return;
+                  try {
+                    const prev = JSON.parse(localStorage.getItem('htt.feedback.v1') ?? '[]');
+                    prev.unshift({ text: feedbackText.trim(), page: pathname, at: new Date().toISOString() });
+                    localStorage.setItem('htt.feedback.v1', JSON.stringify(prev.slice(0, 50)));
+                  } catch {
+                    // ignore
+                  }
+                  setFeedbackText('');
+                  setFeedbackSent(true);
+                }}
+                className="mt-3 space-y-3"
+              >
+                <textarea
+                  rows={4}
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  placeholder="It broke when I... / It would help if..."
+                  className="w-full rounded-xl border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] p-2.5 text-[12.5px] text-[color:var(--color-ink)] outline-none focus:border-[color:var(--color-blue-400)]"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackOpen(false)}
+                    className="rounded-lg border border-[color:var(--color-line)] px-3 py-1.5 text-[11.5px] text-[color:var(--color-muted)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    style={{ backgroundColor: personalization.accentColor }}
+                    className="rounded-lg px-3.5 py-1.5 text-[11.5px] font-semibold text-white"
+                  >
+                    Send report
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
