@@ -823,7 +823,7 @@ export function BacktestReplayStudio({
     if (!el) return;
 
     const getChartHeight = () =>
-      isFullscreen ? Math.max(420, window.innerHeight - 230) : 540;
+      isFullscreen ? Math.max(460, window.innerHeight - 185) : 540;
 
     const chart = createChart(el, {
       width: el.clientWidth,
@@ -1587,16 +1587,51 @@ export function BacktestReplayStudio({
     URL.revokeObjectURL(url);
   };
 
+  const studioRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = React.useCallback(async () => {
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      try {
+        if (studioRef.current && studioRef.current.requestFullscreen && !document.fullscreenElement) {
+          await studioRef.current.requestFullscreen();
+        }
+      } catch {
+        // Fallback to CSS fixed inset-0 fullscreen
+      }
+    } else {
+      setIsFullscreen(false);
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [isFullscreen]);
+
   const secondarySymbol: CmeSymbol = symbol === 'ES' || symbol === 'MES' ? 'NQ' : 'ES';
   const bidPrice = currentBar ? currentBar.close - activeSymbolInfo.tickSize : 0;
   const askPrice = currentBar ? currentBar.close + activeSymbolInfo.tickSize : 0;
 
   return (
     <div
+      ref={studioRef}
       className={cn(
         'space-y-3',
         isFullscreen &&
-          'fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-[color:var(--color-canvas)] p-3 sm:p-4'
+          'fixed inset-0 z-[200] flex h-screen w-screen flex-col gap-2 space-y-0 overflow-hidden bg-[color:var(--color-canvas)] p-2.5'
       )}
     >
       {/* Account Balance & Live Risk Strip */}
@@ -1673,7 +1708,7 @@ export function BacktestReplayStudio({
 
           <button
             type="button"
-            onClick={() => setIsFullscreen((v) => !v)}
+            onClick={() => void toggleFullscreen()}
             aria-label={isFullscreen ? 'Exit full screen' : 'Full screen chart'}
             title={isFullscreen ? 'Exit full screen (Esc / F)' : 'Full screen chart (F)'}
             className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-3 text-[11.5px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
@@ -1961,7 +1996,12 @@ export function BacktestReplayStudio({
                 {showScalpBar && !loading && !error && currentBar ? (
                   <div
                     aria-label="Scalp DOM Bar"
-                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-3 py-2 backdrop-blur-md"
+                    className={cn(
+                      'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/90 px-3 py-2 backdrop-blur-xl',
+                      isFullscreen
+                        ? 'absolute bottom-3 left-1/2 z-30 -translate-x-1/2 shadow-2xl'
+                        : 'mt-2'
+                    )}
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
