@@ -161,11 +161,13 @@ function generateSampleBars(symbol: CmeSymbol, tf: BacktestTimeframe): OhlcvBar[
   return bars;
 }
 
+const parquet1mCache = new Map<string, { source: 'cme-newdata' | 'sample'; bars1m: OhlcvBar[] }>();
+
 export async function loadCmeCandles({
   symbol,
   month,
   tf,
-  limit = 6000,
+  limit = 2000,
 }: {
   symbol: CmeSymbol;
   month: string;
@@ -177,32 +179,44 @@ export async function loadCmeCandles({
     return { source: 'sample', bars: generateSampleBars(symbol, tf) };
   }
 
-  const filePath = path.join(root, symbol, '1m', `${month}.parquet`);
-  if (!existsSync(filePath)) {
-    return { source: 'sample', bars: generateSampleBars(symbol, tf) };
+  const cacheKey = `${symbol}:${month}`;
+  let cached = parquet1mCache.get(cacheKey);
+
+  if (!cached) {
+    const filePath = path.join(root, symbol, '1m', `${month}.parquet`);
+    if (!existsSync(filePath)) {
+      return { source: 'sample', bars: generateSampleBars(symbol, tf) };
+    }
+
+    const buf = readFileSync(filePath);
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const rows = (await parquetReadObjects({ file: ab, compressors })) as Record<string, unknown>[];
+
+    const bars1m: OhlcvBar[] = [];
+    let prevTime = -1;
+    for (const r of rows) {
+      const rawT = r.time;
+      const t = typeof rawT === 'bigint' ? Number(rawT) : Number(rawT);
+      const o = Number(r.open);
+      const h = Number(r.high);
+      const l = Number(r.low);
+      const c = Number(r.close);
+      const v = typeof r.volume === 'bigint' ? Number(r.volume) : Number(r.volume ?? 0);
+      if (!Number.isFinite(t) || !Number.isFinite(o) || !Number.isFinite(c)) continue;
+      if (t <= prevTime) continue;
+      prevTime = t;
+      bars1m.push({ time: t, open: o, high: h, low: l, close: c, volume: Number.isFinite(v) ? v : 0 });
+    }
+
+    if (parquet1mCache.size >= 12) {
+      const oldest = parquet1mCache.keys().next().value;
+      if (oldest) parquet1mCache.delete(oldest);
+    }
+    cached = { source: 'cme-newdata', bars1m };
+    parquet1mCache.set(cacheKey, cached);
   }
 
-  const buf = readFileSync(filePath);
-  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-  const rows = (await parquetReadObjects({ file: ab, compressors })) as Record<string, unknown>[];
-
-  const bars1m: OhlcvBar[] = [];
-  let prevTime = -1;
-  for (const r of rows) {
-    const rawT = r.time;
-    const t = typeof rawT === 'bigint' ? Number(rawT) : Number(rawT);
-    const o = Number(r.open);
-    const h = Number(r.high);
-    const l = Number(r.low);
-    const c = Number(r.close);
-    const v = typeof r.volume === 'bigint' ? Number(r.volume) : Number(r.volume ?? 0);
-    if (!Number.isFinite(t) || !Number.isFinite(o) || !Number.isFinite(c)) continue;
-    if (t <= prevTime) continue;
-    prevTime = t;
-    bars1m.push({ time: t, open: o, high: h, low: l, close: c, volume: Number.isFinite(v) ? v : 0 });
-  }
-
-  const aggregated = aggregateBars(bars1m, tf);
+  const aggregated = aggregateBars(cached.bars1m, tf);
   const sliced = aggregated.length > limit ? aggregated.slice(-limit) : aggregated;
-  return { source: 'cme-newdata', bars: sliced };
+  return { source: cached.source, bars: sliced };
 }
