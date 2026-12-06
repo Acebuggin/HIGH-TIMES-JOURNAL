@@ -29,6 +29,7 @@ import {
   Code2,
   Columns2,
   Download,
+  FolderOpen,
   Layers,
   LayoutGrid,
   Maximize2,
@@ -36,9 +37,12 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Save,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Square,
+  Trash2,
   TrendingDown,
   TrendingUp,
   X,
@@ -69,7 +73,7 @@ import {
   type TerminalAlert,
 } from '@/components/terminal/backtest-terminal-drawer';
 import { SessionsKillzonePrimitive, type SessionZoneData } from '@/lib/sessions-primitive';
-import { evaluatePineScriptDetailed, PINE_PRESETS, type PineIndicatorDef } from '@/lib/pine-runner';
+import { evaluatePineScriptDetailed, generatePineFromPrompt, PINE_PRESETS, type PineIndicatorDef } from '@/lib/pine-runner';
 import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
 import { cn, money } from '@/lib/utils';
 
@@ -137,10 +141,28 @@ const SETTINGS_STORAGE_KEY = 'htt.backtest.chartSettings.v1';
 
 const PROP_MODES = [
   { id: 'free', label: 'Free Practice ($50k)', startBalance: 50000, maxDd: Infinity, target: Infinity },
+  { id: 'eval-25k', label: '25K Eval ($1.5k DD / $1.5k Target)', startBalance: 25000, maxDd: 1500, target: 1500 },
   { id: 'eval-50k', label: '50K Eval ($2k DD / $3k Target)', startBalance: 50000, maxDd: 2000, target: 3000 },
   { id: 'eval-100k', label: '100K Eval ($3k DD / $6k Target)', startBalance: 100000, maxDd: 3000, target: 6000 },
   { id: 'eval-150k', label: '150K Eval ($5k DD / $9k Target)', startBalance: 150000, maxDd: 5000, target: 9000 },
+  { id: 'eval-300k', label: '300K Eval ($7.5k DD / $20k Target)', startBalance: 300000, maxDd: 7500, target: 20000 },
+  { id: 'eval-450k', label: '450K Eval ($10k DD / $30k Target)', startBalance: 450000, maxDd: 10000, target: 30000 },
 ];
+
+type SavedBacktestSession = {
+  id: string;
+  name: string;
+  symbol: CmeSymbol;
+  month: string;
+  tf: BacktestTimeframe;
+  cursor: number;
+  propMode: string;
+  trades: SimTrade[];
+  netPnl: number;
+  savedAt: number;
+};
+
+const SAVED_SESSIONS_KEY = 'htt.backtest.savedSessions.v1';
 
 function computeEma(bars: OhlcvBar[], period: number): { time: UTCTimestamp; value: number }[] {
   if (bars.length === 0) return [];
@@ -319,7 +341,11 @@ export function BacktestReplayStudio({
   const [pineIndicators, setPineIndicators] = React.useState<PineIndicatorDef[]>([]);
   const [pineName, setPineName] = React.useState(PINE_PRESETS[0]!.name);
   const [pineCode, setPineCode] = React.useState(PINE_PRESETS[0]!.code);
+  const [pinePrompt, setPinePrompt] = React.useState('');
   const [pineErrors, setPineErrors] = React.useState<string[]>([]);
+  const [sessionsModalOpen, setSessionsModalOpen] = React.useState(false);
+  const [savedSessions, setSavedSessions] = React.useState<SavedBacktestSession[]>([]);
+  const [sessionNameInput, setSessionNameInput] = React.useState('');
 
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
@@ -365,6 +391,20 @@ export function BacktestReplayStudio({
       if (savedSettings) {
         setChartSettings({ ...DEFAULT_CHART_SETTINGS, ...JSON.parse(savedSettings) });
       }
+      const savedSess = localStorage.getItem(SAVED_SESSIONS_KEY);
+      if (savedSess) {
+        const parsedSess = JSON.parse(savedSess);
+        if (Array.isArray(parsedSess)) setSavedSessions(parsedSess);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const persistSavedSessions = React.useCallback((next: SavedBacktestSession[]) => {
+    setSavedSessions(next);
+    try {
+      localStorage.setItem(SAVED_SESSIONS_KEY, JSON.stringify(next));
     } catch {
       // ignore
     }
@@ -2565,6 +2605,20 @@ export function BacktestReplayStudio({
 
           <button
             type="button"
+            onClick={() => setSessionsModalOpen(true)}
+            title="Save or Resume Backtest Sessions"
+            aria-label="Backtest Sessions"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2 text-[10.5px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <FolderOpen className="h-3 w-3 text-sky-500" />
+            <span className="hidden lg:inline">Sessions</span>
+            {savedSessions.length > 0 ? (
+              <span className="rounded-full bg-current/10 px-1 text-[9.5px]">{savedSessions.length}</span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDomLadderOpen((v) => !v)}
             title="Toggle Vertical DOM Price Ladder"
             aria-label="Toggle DOM Ladder"
@@ -2798,6 +2852,7 @@ export function BacktestReplayStudio({
                   <div
                     ref={containerRef}
                     onContextMenu={handleChartContextMenu}
+                    onDoubleClick={() => setSettingsOpen(true)}
                     className={cn(
                       'w-full',
                       tool !== 'crosshair' && 'cursor-crosshair',
@@ -3572,6 +3627,33 @@ export function BacktestReplayStudio({
               ))}
             </div>
 
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!pinePrompt.trim()) return;
+                const gen = generatePineFromPrompt(pinePrompt);
+                setPineName(gen.name);
+                setPineCode(gen.code);
+                notify(`Generated Pine Script for "${gen.name}"`);
+              }}
+              className="mt-3 flex gap-2"
+            >
+              <input
+                type="text"
+                value={pinePrompt}
+                onChange={(e) => setPinePrompt(e.target.value)}
+                placeholder="Describe in plain English (e.g. Bollinger 20 2, EMA 9 21 55, Donchian 20, ATR Keltner, VWAP)..."
+                className="h-9 flex-1 rounded-xl border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] px-3 text-[12px] text-[color:var(--color-ink)]"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 text-[11.5px] font-semibold text-sky-500 hover:bg-sky-500/25"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Generate Pine
+              </button>
+            </form>
+
             <div className="mt-3 space-y-2">
               <input
                 type="text"
@@ -3651,6 +3733,130 @@ export function BacktestReplayStudio({
                 ))}
               </div>
             ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Saved Backtest Sessions Modal */}
+      {sessionsModalOpen ? (
+        <div
+          className="fixed inset-0 z-[260] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          onClick={() => setSessionsModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Backtest Sessions"
+            className={cn(
+              'w-full max-w-lg rounded-2xl border border-[color:var(--color-line)] p-5 shadow-2xl',
+              isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-[color:var(--color-line)] pb-2.5">
+              <div className="flex items-center gap-2">
+                <FolderOpen className="h-4 w-4 text-sky-500" />
+                <h3 className="text-[14px] font-bold">Backtest Sessions</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close sessions modal"
+                onClick={() => setSessionsModalOpen(false)}
+                className="rounded p-1 opacity-70 hover:opacity-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = sessionNameInput.trim() || `${symbol} ${tf.toUpperCase()} (${month})`;
+                const sess: SavedBacktestSession = {
+                  id: `${Date.now()}`,
+                  name,
+                  symbol,
+                  month,
+                  tf,
+                  cursor,
+                  propMode,
+                  trades,
+                  netPnl: sessionStats.realized,
+                  savedAt: Date.now(),
+                };
+                persistSavedSessions([sess, ...savedSessions].slice(0, 20));
+                setSessionNameInput('');
+                notify(`Saved session "${name}"`);
+              }}
+              className="mb-4 flex gap-2"
+            >
+              <input
+                type="text"
+                value={sessionNameInput}
+                onChange={(e) => setSessionNameInput(e.target.value)}
+                placeholder={`Session name (e.g. ${symbol} NY Open Scalp)`}
+                className="h-9 flex-1 rounded-xl border border-[color:var(--color-line)] bg-transparent px-3 text-[12px]"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 text-[12px] font-bold text-white hover:bg-sky-600"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Current
+              </button>
+            </form>
+
+            {savedSessions.length > 0 ? (
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {savedSessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] p-2.5 text-[12px]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold">{s.name}</div>
+                      <div className="font-mono text-[10.5px] opacity-70">
+                        {s.symbol} · {s.tf.toUpperCase()} · Bar {s.cursor} · {s.trades.length} trades ·{' '}
+                        <span className={s.netPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                          {money(s.netPnl, currency, true)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSymbol(s.symbol);
+                          setMonth(s.month);
+                          setTf(s.tf);
+                          setPropMode(s.propMode);
+                          window.setTimeout(() => {
+                            setCursor(s.cursor);
+                            setTrades(s.trades);
+                          }, 450);
+                          setSessionsModalOpen(false);
+                          notify(`Resumed "${s.name}"`);
+                        }}
+                        className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-500 hover:bg-emerald-500/25"
+                      >
+                        Resume
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${s.name}`}
+                        onClick={() => persistSavedSessions(savedSessions.filter((x) => x.id !== s.id))}
+                        className="rounded-lg p-1 text-rose-500 hover:bg-rose-500/15"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-6 text-center text-[12px] opacity-65">
+                No saved replay sessions yet. Save your current session above to resume it anytime.
+              </div>
+            )}
           </div>
         </div>
       ) : null}

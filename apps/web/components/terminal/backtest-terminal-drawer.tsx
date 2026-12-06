@@ -107,6 +107,27 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
       curve.push(eq);
     }
 
+    const longTrades = trades.filter((t) => t.side === 'long');
+    const shortTrades = trades.filter((t) => t.side === 'short');
+    const longPnl = longTrades.reduce((s, t) => s + t.pnlUsd, 0);
+    const shortPnl = shortTrades.reduce((s, t) => s + t.pnlUsd, 0);
+
+    let maxWinStreak = 0;
+    let maxLossStreak = 0;
+    let curW = 0;
+    let curL = 0;
+    for (const t of [...trades].reverse()) {
+      if (t.pnlUsd > 0) {
+        curW++;
+        curL = 0;
+        if (curW > maxWinStreak) maxWinStreak = curW;
+      } else if (t.pnlUsd < 0) {
+        curL++;
+        curW = 0;
+        if (curL > maxLossStreak) maxLossStreak = curL;
+      }
+    }
+
     return {
       wins: wins.length,
       losses: losses.length,
@@ -120,6 +141,12 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
       worstTrade,
       maxDd,
       curve,
+      longCount: longTrades.length,
+      shortCount: shortTrades.length,
+      longPnl,
+      shortPnl,
+      maxWinStreak,
+      maxLossStreak,
     };
   }, [trades, startingBalance]);
 
@@ -346,6 +373,24 @@ export const BacktestTerminalDrawer = React.memo(function BacktestTerminalDrawer
                   <div className="text-[10px] text-[color:var(--color-muted)]">Best / Worst</div>
                   <div className="font-mono text-[11px] font-semibold">
                     {money(analytics.bestTrade, currency, true)} / {money(analytics.worstTrade, currency, true)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[color:var(--color-line)] p-2">
+                  <div className="text-[10px] text-[color:var(--color-muted)]">Long ({analytics.longCount})</div>
+                  <div className={cn('font-mono text-[12px] font-semibold', analytics.longPnl >= 0 ? 'text-emerald-500' : 'text-rose-500')}>
+                    {money(analytics.longPnl, currency, true)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[color:var(--color-line)] p-2">
+                  <div className="text-[10px] text-[color:var(--color-muted)]">Short ({analytics.shortCount})</div>
+                  <div className={cn('font-mono text-[12px] font-semibold', analytics.shortPnl >= 0 ? 'text-emerald-500' : 'text-rose-500')}>
+                    {money(analytics.shortPnl, currency, true)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[color:var(--color-line)] p-2">
+                  <div className="text-[10px] text-[color:var(--color-muted)]">Win / Loss Streak</div>
+                  <div className="font-mono text-[12px] font-semibold">
+                    {analytics.maxWinStreak}W / {analytics.maxLossStreak}L
                   </div>
                 </div>
               </div>

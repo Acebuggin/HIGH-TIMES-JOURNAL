@@ -490,3 +490,60 @@ export function evaluatePineScriptDetailed(code: string, bars: OhlcvBar[]): Pine
 export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutput[] {
   return evaluatePineScriptDetailed(code, bars).plots;
 }
+
+/**
+ * Converts a plain-English indicator description into ready-to-run Pine Script v5.
+ */
+export function generatePineFromPrompt(prompt: string): { name: string; code: string } {
+  const q = prompt.toLowerCase();
+  const nums = Array.from(q.matchAll(/\b(\d{1,3})\b/g)).map((m) => Number(m[1]));
+
+  if (q.includes('bollinger') || q.includes('bb')) {
+    const len = nums[0] ?? 20;
+    const mult = nums[1] ?? 2;
+    return {
+      name: `Bollinger Bands (${len}, ${mult})`,
+      code: `//@version=5\nindicator("Bollinger Bands", overlay=true)\nbasis = ta.sma(close, ${len})\nupper = ta.bb_upper(close, ${len}, ${mult})\nlower = ta.bb_lower(close, ${len}, ${mult})\nplot(basis, title="BB Basis", color=#94a3b8, linewidth=1)\nplot(upper, title="BB Upper", color=#10b981, linewidth=1)\nplot(lower, title="BB Lower", color=#f43f5e, linewidth=1)`,
+    };
+  }
+
+  if (q.includes('keltner') || q.includes('atr')) {
+    const len = nums[0] ?? 20;
+    return {
+      name: `ATR Keltner (${len}, 1.5)`,
+      code: `//@version=5\nindicator("ATR Keltner", overlay=true)\nbasis = ta.ema(close, ${len})\natrVal = ta.atr(14)\nupper = basis + atrVal * 1.5\nlower = basis - atrVal * 1.5\nplot(basis, title="KC Basis", color=#38bdf8, linewidth=1)\nplot(upper, title="KC Upper", color=#10b981, linewidth=1)\nplot(lower, title="KC Lower", color=#f43f5e, linewidth=1)`,
+    };
+  }
+
+  if (q.includes('high') || q.includes('low') || q.includes('donchian') || q.includes('channel') || q.includes('range')) {
+    const len = nums[0] ?? 20;
+    return {
+      name: `Donchian ${len} High/Low`,
+      code: `//@version=5\nindicator("Donchian ${len}", overlay=true)\nhi = ta.highest(high, ${len})\nlo = ta.lowest(low, ${len})\nmid = (hi + lo) / 2\nplot(hi, title="${len}H", color=#10b981, linewidth=1)\nplot(mid, title="${len}M", color=#94a3b8, linewidth=1)\nplot(lo, title="${len}L", color=#f43f5e, linewidth=1)`,
+    };
+  }
+
+  if (q.includes('vwap')) {
+    return {
+      name: 'Session VWAP + EMA 20',
+      code: `//@version=5\nindicator("VWAP + EMA 20", overlay=true)\nv = ta.vwap()\ne = ta.ema(close, 20)\nplot(v, title="VWAP", color=#a855f7, linewidth=2)\nplot(e, title="EMA 20", color=#38bdf8, linewidth=1)`,
+    };
+  }
+
+  if (q.includes('sma')) {
+    const len1 = nums[0] ?? 20;
+    const len2 = nums[1] ?? 50;
+    return {
+      name: `SMA (${len1} / ${len2})`,
+      code: `//@version=5\nindicator("SMA Cross", overlay=true)\nfast = ta.sma(close, ${len1})\nslow = ta.sma(close, ${len2})\nplot(fast, title="SMA ${len1}", color=#22d3ee, linewidth=2)\nplot(slow, title="SMA ${len2}", color=#f59e0b, linewidth=2)`,
+    };
+  }
+
+  const len1 = nums[0] ?? 9;
+  const len2 = nums[1] ?? 21;
+  const len3 = nums[2] ?? 55;
+  return {
+    name: `EMA Ribbon (${len1}/${len2}/${len3})`,
+    code: `//@version=5\nindicator("EMA Ribbon", overlay=true)\nfast = ta.ema(close, ${len1})\nmid = ta.ema(close, ${len2})\nslow = ta.ema(close, ${len3})\nplot(fast, title="EMA ${len1}", color=#22d3ee, linewidth=1)\nplot(mid, title="EMA ${len2}", color=#f59e0b, linewidth=2)\nplot(slow, title="EMA ${len3}", color=#a855f7, linewidth=2)`,
+  };
+}
