@@ -3,7 +3,11 @@
 import * as React from 'react';
 import {
   ArrowUpRight,
+  ChevronRight,
   Crosshair,
+  Eye,
+  EyeOff,
+  Magnet,
   Minus,
   Percent,
   Ruler,
@@ -13,6 +17,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  Type,
   Undo2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -22,12 +27,15 @@ export type DrawingTool =
   | 'cut'
   | 'trendline'
   | 'hline'
+  | 'vline'
   | 'box'
   | 'arrow'
   | 'fib'
+  | 'abcd'
   | 'long_rr'
   | 'short_rr'
-  | 'measure';
+  | 'measure'
+  | 'text';
 
 export interface ChartAnchor {
   logical: number;
@@ -36,13 +44,16 @@ export interface ChartAnchor {
 
 export type ChartDrawing =
   | { id: string; kind: 'hline'; price: number }
+  | { id: string; kind: 'vline'; logical: number }
+  | { id: string; kind: 'text'; a: ChartAnchor; label: string }
   | { id: string; kind: 'trendline'; a: ChartAnchor; b: ChartAnchor }
   | { id: string; kind: 'box'; a: ChartAnchor; b: ChartAnchor }
   | { id: string; kind: 'arrow'; a: ChartAnchor; b: ChartAnchor }
   | { id: string; kind: 'fib'; a: ChartAnchor; b: ChartAnchor }
   | { id: string; kind: 'long_rr'; a: ChartAnchor; b: ChartAnchor }
   | { id: string; kind: 'short_rr'; a: ChartAnchor; b: ChartAnchor }
-  | { id: string; kind: 'measure'; a: ChartAnchor; b: ChartAnchor };
+  | { id: string; kind: 'measure'; a: ChartAnchor; b: ChartAnchor }
+  | { id: string; kind: 'abcd'; points: ChartAnchor[] };
 
 export interface ProjectedDrawing {
   id: string;
@@ -55,24 +66,49 @@ export interface ProjectedDrawing {
   price2: number;
   logical1: number;
   logical2: number;
+  label?: string;
+  pts?: { x: number; y: number; price: number }[];
+}
+
+export interface SessionZoneOverlay {
+  id: string;
+  name: 'Tokyo' | 'London' | 'New York';
+  x1: number;
+  x2: number;
+  yHigh: number;
+  yLow: number;
+  high: number;
+  low: number;
 }
 
 export const TOOL_DEFS: {
   id: DrawingTool;
+  group: 'cursor' | 'lines' | 'fib' | 'projection' | 'shapes' | 'annotate';
   label: string;
   hint: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'crosshair', label: 'Crosshair', hint: 'Default cursor (right-click chart to trade)', icon: Crosshair },
-  { id: 'trendline', label: 'Trendline', hint: 'Click 2 points to draw a trendline', icon: TrendingUp },
-  { id: 'hline', label: 'Horizontal Line', hint: 'Click chart to place support/resistance', icon: Minus },
-  { id: 'box', label: 'Zone / Box', hint: 'Click 2 corners to draw FVG / Order Block', icon: Square },
-  { id: 'arrow', label: 'Arrow', hint: 'Click 2 points to draw directional arrow', icon: ArrowUpRight },
-  { id: 'fib', label: 'Fib Retracement', hint: 'Click swing high & low for 0.382 / 0.5 / 0.618 / 0.786', icon: Percent },
-  { id: 'long_rr', label: 'Long Position RR', hint: 'Click entry then target to measure Long R:R', icon: TrendingUp },
-  { id: 'short_rr', label: 'Short Position RR', hint: 'Click entry then target to measure Short R:R', icon: TrendingDown },
-  { id: 'measure', label: 'Measure Ruler', hint: 'Click 2 points to measure points, ticks & bars', icon: Ruler },
-  { id: 'cut', label: 'Replay Cut', hint: 'Click any candle to jump replay to that bar', icon: Scissors },
+  { id: 'crosshair', group: 'cursor', label: 'Crosshair', hint: 'Default cursor (right-click chart to trade)', icon: Crosshair },
+  { id: 'trendline', group: 'lines', label: 'Trendline', hint: 'Click 2 points to draw trendline', icon: TrendingUp },
+  { id: 'hline', group: 'lines', label: 'Horizontal Line', hint: 'Click chart for S/R level', icon: Minus },
+  { id: 'vline', group: 'lines', label: 'Vertical Line', hint: 'Click bar to mark session time', icon: Minus },
+  { id: 'fib', group: 'fib', label: 'Fib Retracement', hint: 'Click swing high & low for 0.382 / 0.5 / 0.618 / 0.786', icon: Percent },
+  { id: 'abcd', group: 'fib', label: 'ABCD Pattern', hint: 'Click 4 swing points (A, B, C, D)', icon: TrendingUp },
+  { id: 'long_rr', group: 'projection', label: 'Long Position RR', hint: 'Click entry then target for Long R:R', icon: TrendingUp },
+  { id: 'short_rr', group: 'projection', label: 'Short Position RR', hint: 'Click entry then target for Short R:R', icon: TrendingDown },
+  { id: 'measure', group: 'projection', label: 'Measure Ruler', hint: 'Click 2 points to measure points, ticks & bars', icon: Ruler },
+  { id: 'box', group: 'shapes', label: 'Zone / Box', hint: 'Click 2 corners for FVG / Order Block', icon: Square },
+  { id: 'arrow', group: 'shapes', label: 'Arrow', hint: 'Click 2 points for directional arrow', icon: ArrowUpRight },
+  { id: 'text', group: 'annotate', label: 'Text Note', hint: 'Click chart to drop an annotation', icon: Type },
+  { id: 'cut', group: 'cursor', label: 'Replay Cut', hint: 'Click any candle to jump replay there', icon: Scissors },
+];
+
+const GROUPS: { id: 'lines' | 'fib' | 'projection' | 'shapes' | 'annotate'; label: string }[] = [
+  { id: 'lines', label: 'Lines' },
+  { id: 'fib', label: 'Fib & Patterns' },
+  { id: 'projection', label: 'Long / Short & Measure' },
+  { id: 'shapes', label: 'Boxes & Arrows' },
+  { id: 'annotate', label: 'Text & Notes' },
 ];
 
 const FIB_LEVELS = [0, 0.382, 0.5, 0.618, 0.786, 1];
@@ -82,6 +118,10 @@ export function DrawingToolRail({
   setTool,
   favorites,
   toggleFavorite,
+  magnet,
+  setMagnet,
+  hideDrawings,
+  setHideDrawings,
   onUndo,
   onClear,
   hasDrawings,
@@ -91,55 +131,174 @@ export function DrawingToolRail({
   setTool: (t: DrawingTool) => void;
   favorites: DrawingTool[];
   toggleFavorite: (t: DrawingTool) => void;
+  magnet: boolean;
+  setMagnet: (v: boolean) => void;
+  hideDrawings: boolean;
+  setHideDrawings: (v: boolean) => void;
   onUndo: () => void;
   onClear: () => void;
   hasDrawings: boolean;
   accentColor: string;
 }) {
+  const [openGroup, setOpenGroup] = React.useState<string | null>(null);
+  const railRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!openGroup) return;
+    const onDown = (e: MouseEvent) => {
+      if (railRef.current && !railRef.current.contains(e.target as Node)) {
+        setOpenGroup(null);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [openGroup]);
+
   return (
-    <div className="mr-2 flex w-10 shrink-0 flex-col items-center gap-1 border-r border-current/10 pr-2 pt-2">
-      {TOOL_DEFS.map((t) => {
-        const Icon = t.icon;
-        const active = tool === t.id;
-        const starred = favorites.includes(t.id);
+    <div
+      ref={railRef}
+      className="relative z-30 mr-2 flex w-10 shrink-0 flex-col items-center gap-1.5 border-r border-current/10 pr-2 pt-2"
+    >
+      {/* Crosshair */}
+      <button
+        type="button"
+        title="Crosshair"
+        aria-label="Crosshair"
+        onClick={() => {
+          setTool('crosshair');
+          setOpenGroup(null);
+        }}
+        style={tool === 'crosshair' ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+        className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
+      >
+        <Crosshair className="h-4 w-4" />
+      </button>
+
+      {/* Grouped TradingView Flyout Buttons */}
+      {GROUPS.map((g) => {
+        const items = TOOL_DEFS.filter((d) => d.group === g.id);
+        const activeInGroup = items.find((d) => d.id === tool) ?? items[0]!;
+        const Icon = activeInGroup.icon;
+        const isGroupActive = items.some((d) => d.id === tool);
+        const isOpen = openGroup === g.id;
+
         return (
-          <div key={t.id} className="group relative">
+          <div key={g.id} className="relative">
             <button
               type="button"
-              title={`${t.label} — ${t.hint}`}
-              aria-label={t.label}
-              onClick={() => setTool(active && t.id !== 'crosshair' ? 'crosshair' : t.id)}
-              style={active ? { backgroundColor: accentColor, color: '#fff' } : undefined}
-              className={cn(
-                'grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10',
-                t.id === 'short_rr' && !active && 'text-rose-400',
-                t.id === 'long_rr' && !active && 'text-emerald-400'
-              )}
+              title={`${g.label}: ${activeInGroup.label}`}
+              aria-label={activeInGroup.label}
+              onClick={() => setTool(activeInGroup.id)}
+              style={isGroupActive ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
             >
               <Icon className="h-4 w-4" />
             </button>
-            {t.id !== 'crosshair' ? (
-              <button
-                type="button"
-                title={starred ? `Unstar ${t.label}` : `Star ${t.label} to favorites bar`}
-                aria-label={`Star ${t.label}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(t.id);
-                }}
-                className={cn(
-                  'absolute -top-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-[color:var(--color-surface-elevated)] shadow-xs transition',
-                  starred ? 'opacity-100 text-amber-400' : 'opacity-0 text-[color:var(--color-muted)] group-hover:opacity-100'
-                )}
-              >
-                <Star className={cn('h-2.5 w-2.5', starred && 'fill-amber-400')} />
-              </button>
+            <button
+              type="button"
+              title={`Open ${g.label} tools`}
+              aria-label={`Open ${g.label} menu`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpenGroup(isOpen ? null : g.id);
+              }}
+              className="absolute -right-1 bottom-0 grid h-3.5 w-3.5 place-items-center rounded bg-[color:var(--color-surface-elevated)] text-[color:var(--color-muted)] shadow-xs hover:text-[color:var(--color-ink)]"
+            >
+              <ChevronRight className="h-2.5 w-2.5" />
+            </button>
+
+            {isOpen ? (
+              <div className="sl-popover absolute top-0 left-11 z-50 w-56 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] p-1.5 shadow-2xl backdrop-blur-xl">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
+                  {g.label}
+                </div>
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    const ItemIcon = item.icon;
+                    const starred = favorites.includes(item.id);
+                    const active = tool === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'flex items-center justify-between rounded-xl px-2 py-1.5 text-[12px] transition',
+                          active
+                            ? 'bg-[color:var(--color-accent-soft)] font-semibold text-[color:var(--color-ink)]'
+                            : 'text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-line-soft)]'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTool(item.id);
+                            setOpenGroup(null);
+                          }}
+                          className="flex flex-1 items-center gap-2 text-left"
+                        >
+                          <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Star ${item.label}`}
+                          title={starred ? 'Remove from favorites' : 'Add to favorites bar'}
+                          onClick={() => toggleFavorite(item.id)}
+                          className={cn(
+                            'rounded p-1 transition',
+                            starred ? 'text-amber-400' : 'text-[color:var(--color-muted-dim)] hover:text-amber-400'
+                          )}
+                        >
+                          <Star className={cn('h-3.5 w-3.5', starred && 'fill-amber-400')} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             ) : null}
           </div>
         );
       })}
 
-      <div className="my-1 w-6 border-t border-current/10" />
+      {/* Replay Cut Scissors */}
+      <button
+        type="button"
+        title="Replay Cut — Click any candle to jump replay there"
+        aria-label="Replay Cut"
+        onClick={() => setTool(tool === 'cut' ? 'crosshair' : 'cut')}
+        style={tool === 'cut' ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+        className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
+      >
+        <Scissors className="h-4 w-4" />
+      </button>
+
+      <div className="my-0.5 w-6 border-t border-current/10" />
+
+      {/* Magnet Snap */}
+      <button
+        type="button"
+        title={magnet ? 'Magnet ON (Snaps to OHLC)' : 'Magnet OFF'}
+        aria-label="Toggle Magnet Snap"
+        onClick={() => setMagnet(!magnet)}
+        style={magnet ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+        className="grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10"
+      >
+        <Magnet className="h-4 w-4" />
+      </button>
+
+      {/* Hide/Show Drawings */}
+      <button
+        type="button"
+        title={hideDrawings ? 'Show all drawings' : 'Hide all drawings'}
+        aria-label="Toggle Hide Drawings"
+        onClick={() => setHideDrawings(!hideDrawings)}
+        className={cn(
+          'grid h-8 w-8 place-items-center rounded-lg border border-current/10 transition hover:bg-current/10',
+          hideDrawings && 'bg-amber-500/20 text-amber-400'
+        )}
+      >
+        {hideDrawings ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
 
       <button
         type="button"
@@ -208,12 +367,16 @@ export function FavoritesFloatingBar({
 
 export function DrawingSvgOverlay({
   projected,
+  sessionZones,
   tickSize,
+  hideDrawings,
 }: {
   projected: ProjectedDrawing[];
+  sessionZones: SessionZoneOverlay[];
   tickSize: number;
+  hideDrawings: boolean;
 }) {
-  if (projected.length === 0) return null;
+  if (hideDrawings && sessionZones.length === 0) return null;
 
   return (
     <svg
@@ -221,203 +384,215 @@ export function DrawingSvgOverlay({
       className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-hidden"
     >
       <defs>
-        <marker
-          id="htt-arrow-head"
-          markerWidth="8"
-          markerHeight="8"
-          refX="6"
-          refY="3"
-          orient="auto"
-        >
+        <marker id="htt-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
           <path d="M0,0 L0,6 L7,3 z" fill="#38bdf8" />
         </marker>
       </defs>
 
-      {projected.map((d) => {
-        if (d.kind === 'trendline') {
-          return (
-            <g key={d.id}>
+      {/* Tokyo / London / New York Session Killzone Shading */}
+      {sessionZones.map((sz) => {
+        const left = Math.min(sz.x1, sz.x2);
+        const w = Math.max(4, Math.abs(sz.x2 - sz.x1));
+        const top = Math.min(sz.yHigh, sz.yLow);
+        const h = Math.max(10, Math.abs(sz.yLow - sz.yHigh));
+        const fill =
+          sz.name === 'Tokyo'
+            ? 'rgba(139, 92, 246, 0.11)'
+            : sz.name === 'London'
+              ? 'rgba(244, 63, 94, 0.11)'
+              : 'rgba(16, 185, 129, 0.11)';
+        const stroke =
+          sz.name === 'Tokyo' ? '#8b5cf6' : sz.name === 'London' ? '#f43f5e' : '#10b981';
+        return (
+          <g key={sz.id}>
+            <rect x={left} y={top} width={w} height={h} fill={fill} stroke={stroke} strokeOpacity={0.35} strokeWidth={1} />
+            <text x={left + 4} y={Math.max(12, top + 12)} fill={stroke} fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+              {sz.name} ({sz.high.toFixed(1)} / {sz.low.toFixed(1)})
+            </text>
+          </g>
+        );
+      })}
+
+      {!hideDrawings &&
+        projected.map((d) => {
+          if (d.kind === 'vline') {
+            return (
               <line
+                key={d.id}
+                x1={d.x1}
+                y1={0}
+                x2={d.x1}
+                y2="100%"
+                stroke="#a855f7"
+                strokeDasharray="4 4"
+                strokeWidth={1.2}
+              />
+            );
+          }
+
+          if (d.kind === 'text') {
+            return (
+              <g key={d.id}>
+                <rect x={d.x1 - 4} y={d.y1 - 16} width={(d.label?.length ?? 6) * 7 + 16} height={20} rx={5} fill="rgba(15,23,42,0.88)" stroke="#38bdf8" strokeWidth={1} />
+                <text x={d.x1 + 4} y={d.y1 - 2} fill="#f8fafc" fontSize="11" fontFamily="sans-serif">
+                  {d.label ?? 'Note'}
+                </text>
+              </g>
+            );
+          }
+
+          if (d.kind === 'abcd' && d.pts && d.pts.length >= 2) {
+            const ptsStr = d.pts.map((p) => `${p.x},${p.y}`).join(' ');
+            const labels = ['A', 'B', 'C', 'D'];
+            return (
+              <g key={d.id}>
+                <polyline points={ptsStr} fill="none" stroke="#3b82f6" strokeWidth={2} />
+                {d.pts.map((p, idx) => (
+                  <g key={idx}>
+                    <circle cx={p.x} cy={p.y} r={4} fill="#3b82f6" />
+                    <text x={p.x + 6} y={p.y - 6} fill="#60a5fa" fontSize="11" fontFamily="monospace" fontWeight="bold">
+                      {labels[idx] ?? ''}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            );
+          }
+
+          if (d.kind === 'trendline') {
+            return (
+              <g key={d.id}>
+                <line x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} stroke="#38bdf8" strokeWidth={2} />
+                <circle cx={d.x1} cy={d.y1} r={3} fill="#38bdf8" />
+                <circle cx={d.x2} cy={d.y2} r={3} fill="#38bdf8" />
+              </g>
+            );
+          }
+
+          if (d.kind === 'arrow') {
+            return (
+              <line
+                key={d.id}
                 x1={d.x1}
                 y1={d.y1}
                 x2={d.x2}
                 y2={d.y2}
                 stroke="#38bdf8"
                 strokeWidth={2}
+                markerEnd="url(#htt-arrow-head)"
               />
-              <circle cx={d.x1} cy={d.y1} r={3} fill="#38bdf8" />
-              <circle cx={d.x2} cy={d.y2} r={3} fill="#38bdf8" />
-            </g>
-          );
-        }
+            );
+          }
 
-        if (d.kind === 'arrow') {
-          return (
-            <line
-              key={d.id}
-              x1={d.x1}
-              y1={d.y1}
-              x2={d.x2}
-              y2={d.y2}
-              stroke="#38bdf8"
-              strokeWidth={2}
-              markerEnd="url(#htt-arrow-head)"
-            />
-          );
-        }
-
-        if (d.kind === 'box') {
-          const left = Math.min(d.x1, d.x2);
-          const top = Math.min(d.y1, d.y2);
-          const w = Math.max(4, Math.abs(d.x2 - d.x1));
-          const h = Math.max(4, Math.abs(d.y2 - d.y1));
-          return (
-            <rect
-              key={d.id}
-              x={left}
-              y={top}
-              width={w}
-              height={h}
-              fill="rgba(56, 189, 248, 0.14)"
-              stroke="#38bdf8"
-              strokeWidth={1.5}
-              rx={3}
-            />
-          );
-        }
-
-        if (d.kind === 'fib') {
-          const left = Math.min(d.x1, d.x2);
-          const right = Math.max(d.x1, d.x2, left + 90);
-          return (
-            <g key={d.id}>
-              <line
-                x1={d.x1}
-                y1={d.y1}
-                x2={d.x2}
-                y2={d.y2}
-                stroke="rgba(148,163,184,0.45)"
-                strokeDasharray="3 3"
-                strokeWidth={1}
-              />
-              {FIB_LEVELS.map((lvl) => {
-                const y = d.y1 + (d.y2 - d.y1) * lvl;
-                const priceVal = d.price1 + (d.price2 - d.price1) * lvl;
-                const highlight = lvl === 0.5 || lvl === 0.618;
-                return (
-                  <g key={lvl}>
-                    <line
-                      x1={left}
-                      y1={y}
-                      x2={right}
-                      y2={y}
-                      stroke={highlight ? '#f59e0b' : 'rgba(56, 189, 248, 0.65)'}
-                      strokeWidth={highlight ? 1.5 : 1}
-                    />
-                    <text
-                      x={left + 4}
-                      y={y - 3}
-                      fill={highlight ? '#f59e0b' : '#94a3b8'}
-                      fontSize="10"
-                      fontFamily="monospace"
-                    >
-                      {lvl} ({priceVal.toFixed(2)})
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          );
-        }
-
-        if (d.kind === 'long_rr' || d.kind === 'short_rr') {
-          const left = Math.min(d.x1, d.x2);
-          const width = Math.max(85, Math.abs(d.x2 - d.x1));
-          const tpHeight = Math.max(12, Math.abs(d.y2 - d.y1));
-          const slHeight = Math.max(10, Math.round(tpHeight * 0.5));
-          const isLong = d.kind === 'long_rr';
-          const tpTop = isLong ? d.y1 - tpHeight : d.y1;
-          const slTop = isLong ? d.y1 : d.y1 - slHeight;
-          const rewardPts = Math.abs(d.price2 - d.price1);
-          const rrText = rewardPts > 0 ? '2.00R' : '1.00R';
-          return (
-            <g key={d.id}>
+          if (d.kind === 'box') {
+            const left = Math.min(d.x1, d.x2);
+            const top = Math.min(d.y1, d.y2);
+            const w = Math.max(4, Math.abs(d.x2 - d.x1));
+            const h = Math.max(4, Math.abs(d.y2 - d.y1));
+            return (
               <rect
-                x={left}
-                y={tpTop}
-                width={width}
-                height={tpHeight}
-                fill="rgba(16, 185, 129, 0.18)"
-                stroke="#10b981"
-                strokeWidth={1}
-              />
-              <rect
-                x={left}
-                y={slTop}
-                width={width}
-                height={slHeight}
-                fill="rgba(244, 63, 94, 0.18)"
-                stroke="#f43f5e"
-                strokeWidth={1}
-              />
-              <text
-                x={left + 6}
-                y={d.y1 - 4}
-                fill="#e2e8f0"
-                fontSize="10"
-                fontFamily="monospace"
-                fontWeight="bold"
-              >
-                {isLong ? 'LONG' : 'SHORT'} · {rrText} ({rewardPts.toFixed(2)} pts)
-              </text>
-            </g>
-          );
-        }
-
-        if (d.kind === 'measure') {
-          const left = Math.min(d.x1, d.x2);
-          const top = Math.min(d.y1, d.y2);
-          const w = Math.max(4, Math.abs(d.x2 - d.x1));
-          const h = Math.max(4, Math.abs(d.y2 - d.y1));
-          const pts = d.price2 - d.price1;
-          const ticks = Math.round(pts / tickSize);
-          const barsCount = Math.abs(d.logical2 - d.logical1);
-          return (
-            <g key={d.id}>
-              <rect
+                key={d.id}
                 x={left}
                 y={top}
                 width={w}
                 height={h}
-                fill={pts >= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)'}
-                stroke={pts >= 0 ? '#10b981' : '#f43f5e'}
-                strokeDasharray="3 3"
-                strokeWidth={1.2}
+                fill="rgba(56, 189, 248, 0.14)"
+                stroke="#38bdf8"
+                strokeWidth={1.5}
+                rx={3}
               />
-              <rect
-                x={left}
-                y={Math.max(4, top - 22)}
-                width={176}
-                height={18}
-                rx={4}
-                fill="rgba(15,23,42,0.88)"
-              />
-              <text
-                x={left + 6}
-                y={Math.max(16, top - 9)}
-                fill="#f8fafc"
-                fontSize="10"
-                fontFamily="monospace"
-              >
-                {pts >= 0 ? '+' : ''}
-                {pts.toFixed(2)} pts ({ticks}t · {barsCount}b)
-              </text>
-            </g>
-          );
-        }
+            );
+          }
 
-        return null;
-      })}
+          if (d.kind === 'fib') {
+            const left = Math.min(d.x1, d.x2);
+            const right = Math.max(d.x1, d.x2, left + 90);
+            return (
+              <g key={d.id}>
+                <line
+                  x1={d.x1}
+                  y1={d.y1}
+                  x2={d.x2}
+                  y2={d.y2}
+                  stroke="rgba(148,163,184,0.45)"
+                  strokeDasharray="3 3"
+                  strokeWidth={1}
+                />
+                {FIB_LEVELS.map((lvl) => {
+                  const y = d.y1 + (d.y2 - d.y1) * lvl;
+                  const priceVal = d.price1 + (d.price2 - d.price1) * lvl;
+                  const highlight = lvl === 0.5 || lvl === 0.618;
+                  return (
+                    <g key={lvl}>
+                      <line
+                        x1={left}
+                        y1={y}
+                        x2={right}
+                        y2={y}
+                        stroke={highlight ? '#f59e0b' : 'rgba(56, 189, 248, 0.65)'}
+                        strokeWidth={highlight ? 1.5 : 1}
+                      />
+                      <text x={left + 4} y={y - 3} fill={highlight ? '#f59e0b' : '#94a3b8'} fontSize="10" fontFamily="monospace">
+                        {lvl} ({priceVal.toFixed(2)})
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          }
+
+          if (d.kind === 'long_rr' || d.kind === 'short_rr') {
+            const left = Math.min(d.x1, d.x2);
+            const width = Math.max(85, Math.abs(d.x2 - d.x1));
+            const tpHeight = Math.max(12, Math.abs(d.y2 - d.y1));
+            const slHeight = Math.max(10, Math.round(tpHeight * 0.5));
+            const isLong = d.kind === 'long_rr';
+            const tpTop = isLong ? d.y1 - tpHeight : d.y1;
+            const slTop = isLong ? d.y1 : d.y1 - slHeight;
+            const rewardPts = Math.abs(d.price2 - d.price1);
+            return (
+              <g key={d.id}>
+                <rect x={left} y={tpTop} width={width} height={tpHeight} fill="rgba(16, 185, 129, 0.18)" stroke="#10b981" strokeWidth={1} />
+                <rect x={left} y={slTop} width={width} height={slHeight} fill="rgba(244, 63, 94, 0.18)" stroke="#f43f5e" strokeWidth={1} />
+                <text x={left + 6} y={d.y1 - 4} fill="#e2e8f0" fontSize="10" fontFamily="monospace" fontWeight="bold">
+                  {isLong ? 'LONG' : 'SHORT'} · 2.00R ({rewardPts.toFixed(2)} pts)
+                </text>
+              </g>
+            );
+          }
+
+          if (d.kind === 'measure') {
+            const left = Math.min(d.x1, d.x2);
+            const top = Math.min(d.y1, d.y2);
+            const w = Math.max(4, Math.abs(d.x2 - d.x1));
+            const h = Math.max(4, Math.abs(d.y2 - d.y1));
+            const pts = d.price2 - d.price1;
+            const ticks = Math.round(pts / tickSize);
+            const barsCount = Math.abs(d.logical2 - d.logical1);
+            return (
+              <g key={d.id}>
+                <rect
+                  x={left}
+                  y={top}
+                  width={w}
+                  height={h}
+                  fill={pts >= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)'}
+                  stroke={pts >= 0 ? '#10b981' : '#f43f5e'}
+                  strokeDasharray="3 3"
+                  strokeWidth={1.2}
+                />
+                <rect x={left} y={Math.max(4, top - 22)} width={176} height={18} rx={4} fill="rgba(15,23,42,0.88)" />
+                <text x={left + 6} y={Math.max(16, top - 9)} fill="#f8fafc" fontSize="10" fontFamily="monospace">
+                  {pts >= 0 ? '+' : ''}
+                  {pts.toFixed(2)} pts ({ticks}t · {barsCount}b)
+                </text>
+              </g>
+            );
+          }
+
+          return null;
+        })}
     </svg>
   );
 }

@@ -21,13 +21,16 @@ import {
   ArrowLeftRight,
   ChevronRight,
   ChevronsRight,
+  Columns2,
   Download,
+  LayoutGrid,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   ShieldCheck,
+  Square,
   TrendingDown,
   TrendingUp,
   X,
@@ -42,7 +45,9 @@ import {
   type ChartDrawing,
   type DrawingTool,
   type ProjectedDrawing,
+  type SessionZoneOverlay,
 } from '@/components/terminal/backtest-drawing-layer';
+import { BacktestMiniChart } from '@/components/terminal/backtest-mini-chart';
 import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
 import { cn, money } from '@/lib/utils';
 
@@ -97,7 +102,7 @@ type OverlayPill = {
 
 const TIMEFRAMES: BacktestTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
 const TICKS_PER_BAR = 6;
-const FAVORITES_STORAGE_KEY = 'htt.backtest.favoriteTools.v1';
+const FAVORITES_STORAGE_KEY = 'htt.backtest.favoriteTools.v2';
 
 const PROP_MODES = [
   { id: 'free', label: 'Free Practice ($50k)', startBalance: 50000, maxDd: Infinity, target: Infinity },
@@ -133,6 +138,26 @@ function computeVwap(bars: OhlcvBar[]): { time: UTCTimestamp; value: number }[] 
     cumVol += vol;
     return { time: b.time as UTCTimestamp, value: Number((cumPv / cumVol).toFixed(2)) };
   });
+}
+
+function getNyParts(ts: number): { dateKey: string; mins: number } {
+  const d = new Date(ts * 1000);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
+  const hour = Number(get('hour')) % 24;
+  const minute = Number(get('minute'));
+  return {
+    dateKey: `${get('year')}-${get('month')}-${get('day')}`,
+    mins: hour * 60 + minute,
+  };
 }
 
 function fmtEst(ts: number): string {
@@ -214,7 +239,8 @@ export function BacktestReplayStudio({
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Fullscreen & Replay State
+  // Layout, Fullscreen & Replay State
+  const [chartLayout, setChartLayout] = React.useState<'single' | 'split' | 'grid'>('single');
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [cursor, setCursor] = React.useState<number>(120);
   const [subTick, setSubTick] = React.useState<number>(TICKS_PER_BAR);
@@ -224,14 +250,20 @@ export function BacktestReplayStudio({
   // Indicators & Drawing Tools
   const [tool, setTool] = React.useState<DrawingTool>('crosshair');
   const [favorites, setFavorites] = React.useState<DrawingTool[]>(['trendline', 'box', 'fib', 'long_rr']);
+  const [magnet, setMagnet] = React.useState(false);
+  const [hideDrawings, setHideDrawings] = React.useState(false);
   const [drawings, setDrawings] = React.useState<ChartDrawing[]>([]);
-  const [pendingAnchor, setPendingAnchor] = React.useState<ChartAnchor | null>(null);
+  const [pendingPoints, setPendingPoints] = React.useState<ChartAnchor[]>([]);
   const [projectedDrawings, setProjectedDrawings] = React.useState<ProjectedDrawing[]>([]);
+  const [sessionZones, setSessionZones] = React.useState<SessionZoneOverlay[]>([]);
 
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
   const [showVwap, setShowVwap] = React.useState(true);
+  const [showSessions, setShowSessions] = React.useState(true);
+  const [showPdhPdl, setShowPdhPdl] = React.useState(true);
   const [showVolume, setShowVolume] = React.useState(true);
+  const [showScalpBar, setShowScalpBar] = React.useState(true);
 
   // Paper Trading State
   const [propMode, setPropMode] = React.useState('eval-50k');
@@ -307,7 +339,7 @@ export function BacktestReplayStudio({
         setPendingOrders([]);
         setTrades([]);
         setDrawings([]);
-        setPendingAnchor(null);
+        setPendingPoints([]);
         setLoading(false);
       })
       .catch((err) => {
@@ -330,6 +362,30 @@ export function BacktestReplayStudio({
   const currentBar = visibleBars[visibleBars.length - 1] ?? null;
   const displayBar = hoverBar ?? currentBar;
   const feeRoundTrip = (Number(commissionPerSide) || 0) * 2;
+
+  // Previous Day High & Low (PDH / PDL)
+  const pdhPdl = React.useMemo(() => {
+    if (!currentBar || visibleBars.length < 2) return null;
+    const curDay = getNyParts(currentBar.time).dateKey;
+    let prevDay = '';
+    for (let i = visibleBars.length - 1; i >= 0; i--) {
+      const dk = getNyParts(visibleBars[i]!.time).dateKey;
+      if (dk !== curDay) {
+        prevDay = dk;
+        break;
+      }
+    }
+    if (!prevDay) return null;
+    let high = -Infinity;
+    let low = Infinity;
+    for (const b of visibleBars) {
+      if (getNyParts(b.time).dateKey === prevDay) {
+        if (b.high > high) high = b.high;
+        if (b.low < low) low = b.low;
+      }
+    }
+    return Number.isFinite(high) && Number.isFinite(low) ? { high, low } : null;
+  }, [visibleBars, currentBar]);
 
   const evaluateSingleTick = React.useCallback(
     (
@@ -513,7 +569,7 @@ export function BacktestReplayStudio({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (contextMenu) setContextMenu(null);
-        else if (pendingAnchor) setPendingAnchor(null);
+        else if (pendingPoints.length > 0) setPendingPoints([]);
         else if (isFullscreen) setIsFullscreen(false);
         return;
       }
@@ -532,7 +588,7 @@ export function BacktestReplayStudio({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stepBars, contextMenu, pendingAnchor, isFullscreen]);
+  }, [stepBars, contextMenu, pendingPoints.length, isFullscreen]);
 
   React.useEffect(() => {
     if (!contextMenu) return;
@@ -558,23 +614,90 @@ export function BacktestReplayStudio({
   toolRef.current = tool;
   const tickSizeRef = React.useRef(activeSymbolInfo.tickSize);
   tickSizeRef.current = activeSymbolInfo.tickSize;
-  const pendingAnchorRef = React.useRef(pendingAnchor);
-  pendingAnchorRef.current = pendingAnchor;
+  const magnetRef = React.useRef(magnet);
+  magnetRef.current = magnet;
+  const visibleBarsRef = React.useRef(visibleBars);
+  visibleBarsRef.current = visibleBars;
+  const pendingPointsRef = React.useRef(pendingPoints);
+  pendingPointsRef.current = pendingPoints;
   const notifyRef = React.useRef(notify);
   notifyRef.current = notify;
 
-  // Project drawings whenever chart pans/zooms or drawings change
-  const recomputeProjectedDrawings = React.useCallback(() => {
+  const recomputeOverlays = React.useCallback(() => {
     const chart = chartRef.current;
     const cs = candleSeriesRef.current;
     if (!chart || !cs) {
       setProjectedDrawings([]);
+      setSessionZones([]);
       return;
     }
     const ts = chart.timeScale();
+
+    // 1. Project user drawings
     const out: ProjectedDrawing[] = [];
     for (const d of drawings) {
       if (d.kind === 'hline') continue;
+      if (d.kind === 'vline') {
+        const x1 = ts.logicalToCoordinate(d.logical as Logical);
+        if (x1 == null) continue;
+        out.push({
+          id: d.id,
+          kind: 'vline',
+          x1,
+          y1: 0,
+          x2: x1,
+          y2: 0,
+          price1: 0,
+          price2: 0,
+          logical1: d.logical,
+          logical2: d.logical,
+        });
+        continue;
+      }
+      if (d.kind === 'text') {
+        const x1 = ts.logicalToCoordinate(d.a.logical as Logical);
+        const y1 = cs.priceToCoordinate(d.a.price);
+        if (x1 == null || y1 == null) continue;
+        out.push({
+          id: d.id,
+          kind: 'text',
+          x1,
+          y1,
+          x2: x1,
+          y2: y1,
+          price1: d.a.price,
+          price2: d.a.price,
+          logical1: d.a.logical,
+          logical2: d.a.logical,
+          label: d.label,
+        });
+        continue;
+      }
+      if (d.kind === 'abcd') {
+        const pts: { x: number; y: number; price: number }[] = [];
+        for (const p of d.points) {
+          const x = ts.logicalToCoordinate(p.logical as Logical);
+          const y = cs.priceToCoordinate(p.price);
+          if (x != null && y != null) pts.push({ x, y, price: p.price });
+        }
+        if (pts.length >= 2) {
+          out.push({
+            id: d.id,
+            kind: 'abcd',
+            x1: pts[0]!.x,
+            y1: pts[0]!.y,
+            x2: pts[pts.length - 1]!.x,
+            y2: pts[pts.length - 1]!.y,
+            price1: pts[0]!.price,
+            price2: pts[pts.length - 1]!.price,
+            logical1: d.points[0]!.logical,
+            logical2: d.points[d.points.length - 1]!.logical,
+            pts,
+          });
+        }
+        continue;
+      }
+
       const x1 = ts.logicalToCoordinate(d.a.logical as Logical);
       const y1 = cs.priceToCoordinate(d.a.price);
       const x2 = ts.logicalToCoordinate(d.b.logical as Logical);
@@ -594,14 +717,55 @@ export function BacktestReplayStudio({
       });
     }
     setProjectedDrawings(out);
-  }, [drawings]);
+
+    // 2. Project Tokyo / London / New York session killzone boxes
+    if (!showSessions || visibleBars.length === 0) {
+      setSessionZones([]);
+      return;
+    }
+    const zones: SessionZoneOverlay[] = [];
+    const grouped = new Map<string, { name: 'Tokyo' | 'London' | 'New York'; startIdx: number; endIdx: number; high: number; low: number }>();
+
+    for (let i = Math.max(0, visibleBars.length - 450); i < visibleBars.length; i++) {
+      const b = visibleBars[i]!;
+      const { dateKey, mins } = getNyParts(b.time);
+      let sName: 'Tokyo' | 'London' | 'New York' | null = null;
+      if (mins >= 19 * 60 || mins < 0) sName = 'Tokyo';
+      else if (mins >= 3 * 60 && mins < 8 * 60) sName = 'London';
+      else if (mins >= 9 * 60 + 30 && mins < 16 * 60) sName = 'New York';
+      if (!sName) continue;
+
+      const key = `${dateKey}:${sName}`;
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, { name: sName, startIdx: i, endIdx: i, high: b.high, low: b.low });
+      } else {
+        existing.endIdx = i;
+        if (b.high > existing.high) existing.high = b.high;
+        if (b.low < existing.low) existing.low = b.low;
+      }
+    }
+
+    for (const [id, g] of grouped.entries()) {
+      const x1 = ts.logicalToCoordinate(g.startIdx as Logical);
+      const x2 = ts.logicalToCoordinate(g.endIdx as Logical);
+      const yHigh = cs.priceToCoordinate(g.high);
+      const yLow = cs.priceToCoordinate(g.low);
+      if (x1 == null || x2 == null || yHigh == null || yLow == null) continue;
+      zones.push({ id, name: g.name, x1, x2, yHigh, yLow, high: g.high, low: g.low });
+    }
+    setSessionZones(zones);
+  }, [drawings, showSessions, visibleBars]);
+
+  const recomputeOverlaysRef = React.useRef(recomputeOverlays);
+  recomputeOverlaysRef.current = recomputeOverlays;
 
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const getChartHeight = () =>
-      isFullscreen ? Math.max(420, window.innerHeight - 190) : 540;
+      isFullscreen ? Math.max(420, window.innerHeight - 230) : 540;
 
     const chart = createChart(el, {
       width: el.clientWidth,
@@ -702,7 +866,18 @@ export function BacktestReplayStudio({
       const logical = chart.timeScale().coordinateToLogical(param.point.x);
       const rawPrice = candleSeries.coordinateToPrice(param.point.y);
       if (logical == null || rawPrice == null) return;
-      const snappedPrice = roundToTick(rawPrice, tickSizeRef.current);
+
+      const idx = Math.max(0, Math.min(visibleBarsRef.current.length - 1, Math.round(logical)));
+      let snappedPrice = roundToTick(rawPrice, tickSizeRef.current);
+
+      // Magnet Snap to nearest O/H/L/C of clicked bar
+      if (magnetRef.current && visibleBarsRef.current[idx]) {
+        const b = visibleBarsRef.current[idx]!;
+        const candidates = [b.open, b.high, b.low, b.close];
+        snappedPrice = candidates.reduce((best, c) =>
+          Math.abs(c - rawPrice) < Math.abs(best - rawPrice) ? c : best
+        );
+      }
 
       if (activeTool === 'hline') {
         setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'hline', price: snappedPrice }]);
@@ -710,26 +885,58 @@ export function BacktestReplayStudio({
         return;
       }
 
+      if (activeTool === 'vline') {
+        setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'vline', logical: idx }]);
+        setTool('crosshair');
+        return;
+      }
+
+      if (activeTool === 'text') {
+        const label = window.prompt('Chart annotation text:', 'Key Level / Setup') ?? '';
+        if (label.trim()) {
+          setDrawings((prev) => [
+            ...prev,
+            { id: `${Date.now()}`, kind: 'text', a: { logical: idx, price: snappedPrice }, label: label.trim() },
+          ]);
+        }
+        setTool('crosshair');
+        return;
+      }
+
       if (activeTool === 'cut') {
-        const idx = Math.max(10, Math.round(logical) + 1);
+        const jumpIdx = Math.max(10, Math.round(logical) + 1);
         setPlaying(false);
-        setCursor(idx);
+        setCursor(jumpIdx);
         setSubTick(TICKS_PER_BAR);
         setTool('crosshair');
         return;
       }
 
-      const anchor: ChartAnchor = { logical: Math.round(logical), price: snappedPrice };
-      const first = pendingAnchorRef.current;
-      if (!first) {
-        setPendingAnchor(anchor);
+      const anchor: ChartAnchor = { logical: idx, price: snappedPrice };
+      const pts = pendingPointsRef.current;
+
+      if (activeTool === 'abcd') {
+        const nextPts = [...pts, anchor];
+        if (nextPts.length < 4) {
+          setPendingPoints(nextPts);
+          notifyRef.current(`ABCD point ${['A', 'B', 'C'][nextPts.length - 1]} set (${nextPts.length}/4)`);
+        } else {
+          setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'abcd', points: nextPts }]);
+          setPendingPoints([]);
+          setTool('crosshair');
+        }
+        return;
+      }
+
+      if (pts.length === 0) {
+        setPendingPoints([anchor]);
         notifyRef.current(`First point set @ ${snappedPrice.toFixed(2)} — click second point`);
       } else {
         setDrawings((prev) => [
           ...prev,
-          { id: `${Date.now()}`, kind: activeTool, a: first, b: anchor },
+          { id: `${Date.now()}`, kind: activeTool, a: pts[0]!, b: anchor },
         ]);
-        setPendingAnchor(null);
+        setPendingPoints([]);
         setTool('crosshair');
       }
     });
@@ -737,6 +944,7 @@ export function BacktestReplayStudio({
     const ro = new ResizeObserver(() => {
       if (el.clientWidth > 0) {
         chart.applyOptions({ width: el.clientWidth, height: getChartHeight() });
+        recomputeOverlaysRef.current();
       }
     });
     ro.observe(el);
@@ -757,17 +965,16 @@ export function BacktestReplayStudio({
     };
   }, [isDark, isFullscreen]);
 
-  // Subscribe timeScale visible range changes for drawing projection
   React.useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    const handler = () => recomputeProjectedDrawings();
+    const handler = () => recomputeOverlays();
     chart.timeScale().subscribeVisibleLogicalRangeChange(handler);
-    recomputeProjectedDrawings();
+    recomputeOverlays();
     return () => {
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handler);
     };
-  }, [recomputeProjectedDrawings, visibleBars, isFullscreen]);
+  }, [recomputeOverlays]);
 
   // Incremental chart updates
   React.useEffect(() => {
@@ -828,7 +1035,7 @@ export function BacktestReplayStudio({
     lastLoadedCountRef.current = visibleBars.length;
   }, [visibleBars, symbol, month, tf, showVolume, showEma20, showEma50, showVwap, isFullscreen]);
 
-  // Price lines + markers
+  // Price lines + PDH/PDL + markers
   React.useEffect(() => {
     const cs = candleSeriesRef.current;
     const mp = markersPluginRef.current;
@@ -839,18 +1046,41 @@ export function BacktestReplayStudio({
     }
     priceLinesRef.current = [];
 
-    for (const d of drawings) {
-      if (d.kind === 'hline') {
-        priceLinesRef.current.push(
-          cs.createPriceLine({
-            price: d.price,
-            color: '#38bdf8',
-            lineWidth: 1,
-            lineStyle: 3,
-            axisLabelVisible: true,
-            title: 'LVL',
-          })
-        );
+    if (showPdhPdl && pdhPdl) {
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: pdhPdl.high,
+          color: '#10b981',
+          lineWidth: 1,
+          lineStyle: 1,
+          axisLabelVisible: true,
+          title: 'PDH',
+        }),
+        cs.createPriceLine({
+          price: pdhPdl.low,
+          color: '#f43f5e',
+          lineWidth: 1,
+          lineStyle: 1,
+          axisLabelVisible: true,
+          title: 'PDL',
+        })
+      );
+    }
+
+    if (!hideDrawings) {
+      for (const d of drawings) {
+        if (d.kind === 'hline') {
+          priceLinesRef.current.push(
+            cs.createPriceLine({
+              price: d.price,
+              color: '#38bdf8',
+              lineWidth: 1,
+              lineStyle: 3,
+              axisLabelVisible: true,
+              title: 'LVL',
+            })
+          );
+        }
       }
     }
 
@@ -934,7 +1164,7 @@ export function BacktestReplayStudio({
       markers.sort((a, b) => Number(a.time) - Number(b.time));
       mp.setMarkers(markers);
     }
-  }, [drawings, pendingOrders, position, trades]);
+  }, [drawings, hideDrawings, showPdhPdl, pdhPdl, pendingOrders, position, trades]);
 
   // Paper Execution Handlers
   const flattenPosition = React.useCallback(
@@ -1079,7 +1309,7 @@ export function BacktestReplayStudio({
       setOverlayPills([]);
       return;
     }
-    const maxH = isFullscreen ? window.innerHeight - 210 : 515;
+    const maxH = isFullscreen ? window.innerHeight - 245 : 515;
     const nextPills: OverlayPill[] = [];
     const clampY = (y: number | null) =>
       y != null && y >= 8 && y <= maxH ? y : null;
@@ -1221,6 +1451,10 @@ export function BacktestReplayStudio({
     URL.revokeObjectURL(url);
   };
 
+  const secondarySymbol: CmeSymbol = symbol === 'ES' || symbol === 'MES' ? 'NQ' : 'ES';
+  const bidPrice = currentBar ? currentBar.close - activeSymbolInfo.tickSize : 0;
+  const askPrice = currentBar ? currentBar.close + activeSymbolInfo.tickSize : 0;
+
   return (
     <div
       className={cn(
@@ -1275,35 +1509,32 @@ export function BacktestReplayStudio({
         </div>
 
         <div className="flex items-center gap-2">
-          {isFullscreen ? (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!currentBar}
-                onClick={() => openMarketOrder('long')}
-                className="inline-flex h-7 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
-              >
-                Buy {contracts}
-              </button>
-              <button
-                type="button"
-                disabled={!currentBar}
-                onClick={() => openMarketOrder('short')}
-                className="inline-flex h-7 items-center gap-1 rounded-lg bg-rose-600 px-2.5 text-[11px] font-semibold text-white hover:bg-rose-500"
-              >
-                Sell {contracts}
-              </button>
-              {position ? (
+          {/* Multi-Chart Layout Switcher */}
+          <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
+            {[
+              { id: 'single', label: '1 Chart', icon: Square },
+              { id: 'split', label: '2 Split', icon: Columns2 },
+              { id: 'grid', label: '3 Grid', icon: LayoutGrid },
+            ].map((l) => {
+              const Icon = l.icon;
+              const active = chartLayout === l.id;
+              return (
                 <button
+                  key={l.id}
                   type="button"
-                  onClick={() => flattenPosition()}
-                  className="inline-flex h-7 items-center rounded-lg border border-current/20 px-2.5 text-[11px] font-semibold hover:bg-current/10"
+                  title={l.label}
+                  aria-label={l.label}
+                  onClick={() => setChartLayout(l.id as 'single' | 'split' | 'grid')}
+                  style={active ? { backgroundColor: accentColor, color: '#fff' } : undefined}
+                  className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition hover:bg-current/10"
                 >
-                  Close
+                  <Icon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{l.label}</span>
                 </button>
-              ) : null}
-            </div>
-          ) : null}
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={() => setIsFullscreen((v) => !v)}
@@ -1366,12 +1597,15 @@ export function BacktestReplayStudio({
 
         {/* Indicators + Replay Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1 text-[11px]">
             {[
+              { label: 'Sessions', active: showSessions, toggle: () => setShowSessions((v) => !v) },
+              { label: 'PDH/PDL', active: showPdhPdl, toggle: () => setShowPdhPdl((v) => !v) },
               { label: 'EMA 20', active: showEma20, toggle: () => setShowEma20((v) => !v) },
               { label: 'EMA 50', active: showEma50, toggle: () => setShowEma50((v) => !v) },
               { label: 'VWAP', active: showVwap, toggle: () => setShowVwap((v) => !v) },
               { label: 'Vol', active: showVolume, toggle: () => setShowVolume((v) => !v) },
+              { label: 'DOM', active: showScalpBar, toggle: () => setShowScalpBar((v) => !v) },
             ].map((ind) => (
               <button
                 key={ind.label}
@@ -1446,135 +1680,233 @@ export function BacktestReplayStudio({
         </div>
       </div>
 
-      {/* Main Chart (Left Drawing Tool Rail + Canvas + SVG Drawings + Starred Favorites + Floating Pills) + Order Ticket */}
+      {/* Main Chart Grid + Order Ticket */}
       <div
         className={cn(
           'grid grid-cols-1 gap-4',
           isFullscreen ? 'flex-1 grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_330px]'
         )}
       >
-        <div className="sl-win-primary sl-win-active relative flex overflow-hidden rounded-2xl p-2 sm:p-3">
-          <DrawingToolRail
-            tool={tool}
-            setTool={(t) => {
-              setTool(t);
-              setPendingAnchor(null);
-            }}
-            favorites={favorites}
-            toggleFavorite={toggleFavorite}
-            onUndo={() => setDrawings((prev) => prev.slice(0, -1))}
-            onClear={() => {
-              setDrawings([]);
-              setPendingAnchor(null);
-            }}
-            hasDrawings={drawings.length > 0}
-            accentColor={accentColor}
-          />
+        <div
+          className={cn(
+            'grid gap-3',
+            chartLayout === 'single' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]'
+          )}
+        >
+          {/* Primary Chart */}
+          <div className="sl-win-primary sl-win-active relative flex overflow-hidden rounded-2xl p-2 sm:p-3">
+            <DrawingToolRail
+              tool={tool}
+              setTool={(t) => {
+                setTool(t);
+                setPendingPoints([]);
+              }}
+              favorites={favorites}
+              toggleFavorite={toggleFavorite}
+              magnet={magnet}
+              setMagnet={setMagnet}
+              hideDrawings={hideDrawings}
+              setHideDrawings={setHideDrawings}
+              onUndo={() => setDrawings((prev) => prev.slice(0, -1))}
+              onClear={() => {
+                setDrawings([]);
+                setPendingPoints([]);
+              }}
+              hasDrawings={drawings.length > 0}
+              accentColor={accentColor}
+            />
 
-          <div className="relative min-w-0 flex-1">
-            {/* OHLCV Crosshair HUD */}
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-bold text-[color:var(--color-ink)]">
-                  {symbol} · {tf.toUpperCase()}
-                </span>
-                {displayBar ? (
-                  <>
-                    <span className="opacity-70">{fmtEst(displayBar.time)}</span>
-                    <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
-                    <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
-                    <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
-                    <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
-                  </>
-                ) : null}
+            <div className="relative min-w-0 flex-1">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold text-[color:var(--color-ink)]">
+                    {symbol} · {tf.toUpperCase()}
+                  </span>
+                  {displayBar ? (
+                    <>
+                      <span className="opacity-70">{fmtEst(displayBar.time)}</span>
+                      <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
+                      <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
+                      <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
+                      <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
+                    </>
+                  ) : null}
+                </div>
+                <div className="text-[10.5px] opacity-65">
+                  Right-click chart to trade · Bar {visibleBars.length}/{bars.length}
+                </div>
               </div>
-              <div className="text-[10.5px] opacity-65">
-                Right-click chart to trade · Bar {visibleBars.length}/{bars.length}
-              </div>
-            </div>
 
-            {error ? (
-              <div className="grid h-[540px] place-items-center text-[13px] text-rose-500">{error}</div>
-            ) : loading ? (
-              <div className="grid h-[540px] place-items-center text-[13px] opacity-65">
-                Loading {symbol} {month} ({tf}) candlesticks...
-              </div>
-            ) : null}
-
-            <div className="relative">
-              <FavoritesFloatingBar
-                favorites={favorites}
-                tool={tool}
-                setTool={(t) => {
-                  setTool(t);
-                  setPendingAnchor(null);
-                }}
-                accentColor={accentColor}
-              />
-
-              <div
-                ref={containerRef}
-                onContextMenu={handleChartContextMenu}
-                className={cn(
-                  'w-full',
-                  tool !== 'crosshair' && 'cursor-crosshair',
-                  (loading || error) && 'hidden'
-                )}
-              />
-
-              {!loading && !error ? (
-                <DrawingSvgOverlay projected={projectedDrawings} tickSize={activeSymbolInfo.tickSize} />
-              ) : null}
-
-              {!loading && !error ? (
-                <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-                  {overlayPills.map((pill) => (
-                    <div
-                      key={pill.key}
-                      style={{ top: pill.y }}
-                      className="pointer-events-auto absolute right-20 -translate-y-1/2"
-                    >
-                      <div
-                        className={cn(
-                          'inline-flex items-center overflow-hidden rounded-md border text-[10.5px] font-mono font-semibold shadow-md backdrop-blur-md',
-                          pill.kind === 'pos' &&
-                            (pill.side === 'long'
-                              ? 'border-emerald-500/60 bg-emerald-600 text-white'
-                              : 'border-rose-500/60 bg-rose-600 text-white'),
-                          pill.kind === 'sl' && 'border-rose-500/60 bg-rose-950/90 text-rose-200',
-                          pill.kind === 'tp' && 'border-emerald-500/60 bg-emerald-950/90 text-emerald-200',
-                          pill.kind === 'order' &&
-                            (pill.side === 'long'
-                              ? 'border-sky-400/60 bg-sky-600 text-white'
-                              : 'border-amber-400/60 bg-amber-600 text-white')
-                        )}
-                      >
-                        <span className="px-2 py-0.5">{pill.label}</span>
-                        {pill.sublabel ? (
-                          <span className="border-l border-white/20 bg-black/20 px-2 py-0.5 tabular-nums">
-                            {pill.sublabel}
-                          </span>
-                        ) : null}
-                        {pill.onCancel ? (
-                          <button
-                            type="button"
-                            onClick={pill.onCancel}
-                            aria-label={`Cancel ${pill.label}`}
-                            className="border-l border-white/20 px-1.5 py-0.5 hover:bg-black/30"
-                          >
-                            ×
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
+              {error ? (
+                <div className="grid h-[540px] place-items-center text-[13px] text-rose-500">{error}</div>
+              ) : loading ? (
+                <div className="grid h-[540px] place-items-center text-[13px] opacity-65">
+                  Loading {symbol} {month} ({tf}) candlesticks...
                 </div>
               ) : null}
+
+              <div className="relative">
+                <FavoritesFloatingBar
+                  favorites={favorites}
+                  tool={tool}
+                  setTool={(t) => {
+                    setTool(t);
+                    setPendingPoints([]);
+                  }}
+                  accentColor={accentColor}
+                />
+
+                <div
+                  ref={containerRef}
+                  onContextMenu={handleChartContextMenu}
+                  className={cn(
+                    'w-full',
+                    tool !== 'crosshair' && 'cursor-crosshair',
+                    (loading || error) && 'hidden'
+                  )}
+                />
+
+                {!loading && !error ? (
+                  <DrawingSvgOverlay
+                    projected={projectedDrawings}
+                    sessionZones={sessionZones}
+                    tickSize={activeSymbolInfo.tickSize}
+                    hideDrawings={hideDrawings}
+                  />
+                ) : null}
+
+                {!loading && !error ? (
+                  <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+                    {overlayPills.map((pill) => (
+                      <div
+                        key={pill.key}
+                        style={{ top: pill.y }}
+                        className="pointer-events-auto absolute right-20 -translate-y-1/2"
+                      >
+                        <div
+                          className={cn(
+                            'inline-flex items-center overflow-hidden rounded-md border text-[10.5px] font-mono font-semibold shadow-md backdrop-blur-md',
+                            pill.kind === 'pos' &&
+                              (pill.side === 'long'
+                                ? 'border-emerald-500/60 bg-emerald-600 text-white'
+                                : 'border-rose-500/60 bg-rose-600 text-white'),
+                            pill.kind === 'sl' && 'border-rose-500/60 bg-rose-950/90 text-rose-200',
+                            pill.kind === 'tp' && 'border-emerald-500/60 bg-emerald-950/90 text-emerald-200',
+                            pill.kind === 'order' &&
+                              (pill.side === 'long'
+                                ? 'border-sky-400/60 bg-sky-600 text-white'
+                                : 'border-amber-400/60 bg-amber-600 text-white')
+                          )}
+                        >
+                          <span className="px-2 py-0.5">{pill.label}</span>
+                          {pill.sublabel ? (
+                            <span className="border-l border-white/20 bg-black/20 px-2 py-0.5 tabular-nums">
+                              {pill.sublabel}
+                            </span>
+                          ) : null}
+                          {pill.onCancel ? (
+                            <button
+                              type="button"
+                              onClick={pill.onCancel}
+                              aria-label={`Cancel ${pill.label}`}
+                              className="border-l border-white/20 px-1.5 py-0.5 hover:bg-black/30"
+                            >
+                              ×
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* Floating Scalp DOM Bar (Buy Mkt | Qty | Sell Mkt + Join Bid | Join Ask) */}
+                {showScalpBar && !loading && !error && currentBar ? (
+                  <div
+                    aria-label="Scalp DOM Bar"
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-3 py-2 backdrop-blur-md"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
+                      <button
+                        type="button"
+                        onClick={() => openMarketOrder('long')}
+                        className="h-8 rounded-lg bg-sky-600 px-3 text-[11.5px] font-semibold text-white transition hover:bg-sky-500"
+                      >
+                        Buy {contracts} Mkt
+                      </button>
+                      <input
+                        type="number"
+                        aria-label="Scalp quantity"
+                        min={1}
+                        max={50}
+                        value={contracts}
+                        onChange={(e) => setContracts(Math.max(1, Number(e.target.value) || 1))}
+                        className="h-8 w-14 rounded-lg border border-current/15 bg-current/[0.04] px-2 text-center font-mono text-[12px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openMarketOrder('short')}
+                        className="h-8 rounded-lg bg-rose-600 px-3 text-[11.5px] font-semibold text-white transition hover:bg-rose-500"
+                      >
+                        Sell {contracts} Mkt
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => placePendingOrder('long', bidPrice)}
+                        className="h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 font-semibold text-emerald-500 hover:bg-emerald-500/25"
+                      >
+                        Join Bid {bidPrice.toFixed(2)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => placePendingOrder('short', askPrice)}
+                        className="h-8 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 font-semibold text-rose-500 hover:bg-rose-500/25"
+                      >
+                        Join Ask {askPrice.toFixed(2)}
+                      </button>
+                      {position ? (
+                        <button
+                          type="button"
+                          onClick={() => flattenPosition()}
+                          className="h-8 rounded-lg border border-current/20 px-2.5 font-sans font-semibold hover:bg-current/10"
+                        >
+                          Flatten
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
+
+          {/* Synchronized Multi-Chart Side Panes (2-Split or 3-Grid) */}
+          {chartLayout !== 'single' ? (
+            <div className="flex flex-col gap-3">
+              <BacktestMiniChart
+                symbol={secondarySymbol}
+                month={month}
+                tf="15m"
+                replayTime={currentBar?.time ?? null}
+                height={chartLayout === 'grid' ? 255 : 535}
+              />
+              {chartLayout === 'grid' ? (
+                <BacktestMiniChart
+                  symbol={symbol}
+                  month={month}
+                  tf="1m"
+                  replayTime={currentBar?.time ?? null}
+                  height={255}
+                />
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
-        {/* Right Paper Execution & Session Panel (hidden in Fullscreen so chart takes 100% width) */}
+        {/* Right Paper Execution & Session Panel (hidden in Fullscreen) */}
         {!isFullscreen ? (
           <div className="space-y-3">
             <div className="sl-win-secondary space-y-3 rounded-2xl p-4">
@@ -1777,7 +2109,7 @@ export function BacktestReplayStudio({
                 </div>
               ) : (
                 <p className="text-[11px] opacity-60">
-                  Right-click any price level on the chart to place a Limit/Stop order, or click Buy/Sell Mkt.
+                  Right-click any price level on the chart to place a Limit/Stop order, or use the Scalp DOM bar.
                 </p>
               )}
             </div>
