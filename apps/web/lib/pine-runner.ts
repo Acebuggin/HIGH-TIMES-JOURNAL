@@ -7,6 +7,19 @@ export interface PinePlotOutput {
   values: { time: number; value: number }[];
 }
 
+export interface PineHlineOutput {
+  title: string;
+  price: number;
+  color: string;
+  lineStyle: 'solid' | 'dashed' | 'dotted';
+}
+
+export interface PineEvalResult {
+  plots: PinePlotOutput[];
+  hlines: PineHlineOutput[];
+  errors: string[];
+}
+
 export interface PineIndicatorDef {
   id: string;
   name: string;
@@ -43,8 +56,22 @@ plot(lower, title="BB Lower", color=#f43f5e, linewidth=1)`,
 indicator("Donchian 20", overlay=true)
 hi = ta.highest(high, 20)
 lo = ta.lowest(low, 20)
+mid = (hi + lo) / 2
 plot(hi, title="20H", color=#10b981, linewidth=1)
+plot(mid, title="20M", color=#94a3b8, linewidth=1)
 plot(lo, title="20L", color=#f43f5e, linewidth=1)`,
+  },
+  {
+    name: 'ATR Keltner Channels (20, 1.5)',
+    code: `//@version=5
+indicator("Keltner 20", overlay=true)
+basis = ta.ema(close, 20)
+atrVal = ta.atr(14)
+upper = basis + atrVal * 1.5
+lower = basis - atrVal * 1.5
+plot(basis, title="KC Basis", color=#38bdf8, linewidth=1)
+plot(upper, title="KC Upper", color=#10b981, linewidth=1)
+plot(lower, title="KC Lower", color=#f43f5e, linewidth=1)`,
   },
 ];
 
@@ -64,69 +91,158 @@ const NAMED_COLORS: Record<string, string> = {
   'color.silver': '#cbd5e1',
 };
 
-function resolveSeries(srcName: string, bars: OhlcvBar[]): number[] {
-  const s = srcName.trim().toLowerCase();
-  if (s === 'open') return bars.map((b) => b.open);
-  if (s === 'high') return bars.map((b) => b.high);
-  if (s === 'low') return bars.map((b) => b.low);
-  if (s === 'hl2') return bars.map((b) => (b.high + b.low) / 2);
-  if (s === 'hlc3') return bars.map((b) => (b.high + b.low + b.close) / 3);
-  if (s === 'ohlc4') return bars.map((b) => (b.open + b.high + b.low + b.close) / 4);
-  return bars.map((b) => b.close);
+function splitArgs(inner: string): string[] {
+  const args: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let cur = '';
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i]!;
+    if (quote) {
+      cur += ch;
+      if (ch === quote && inner[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) {
+      args.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) args.push(cur.trim());
+  return args;
 }
 
-function calcSma(vals: number[], len: number): (number | null)[] {
+function calcSma(vals: (number | null)[], len: number): (number | null)[] {
   const out: (number | null)[] = [];
-  let sum = 0;
   for (let i = 0; i < vals.length; i++) {
-    sum += vals[i]!;
-    if (i >= len) sum -= vals[i - len]!;
-    out.push(i >= len - 1 ? sum / len : null);
+    if (i < len - 1) {
+      out.push(null);
+      continue;
+    }
+    let sum = 0;
+    let valid = true;
+    for (let j = i - len + 1; j <= i; j++) {
+      const v = vals[j];
+      if (v == null) {
+        valid = false;
+        break;
+      }
+      sum += v;
+    }
+    out.push(valid ? sum / len : null);
   }
   return out;
 }
 
-function calcEma(vals: number[], len: number): (number | null)[] {
+function calcEma(vals: (number | null)[], len: number): (number | null)[] {
   const out: (number | null)[] = [];
   const k = 2 / (len + 1);
-  let ema = vals[0] ?? 0;
+  let ema: number | null = null;
   for (let i = 0; i < vals.length; i++) {
-    ema = i === 0 ? vals[i]! : vals[i]! * k + ema * (1 - k);
+    const v = vals[i];
+    if (v == null) {
+      out.push(null);
+      continue;
+    }
+    ema = ema == null ? v : v * k + ema * (1 - k);
     out.push(i >= Math.min(len - 1, 2) ? ema : null);
   }
   return out;
 }
 
-function calcHighest(vals: number[], len: number): (number | null)[] {
-  return vals.map((_, i) => {
-    const start = Math.max(0, i - len + 1);
-    let m = -Infinity;
-    for (let j = start; j <= i; j++) if (vals[j]! > m) m = vals[j]!;
-    return m;
-  });
-}
-
-function calcLowest(vals: number[], len: number): (number | null)[] {
-  return vals.map((_, i) => {
-    const start = Math.max(0, i - len + 1);
-    let m = Infinity;
-    for (let j = start; j <= i; j++) if (vals[j]! < m) m = vals[j]!;
-    return m;
-  });
-}
-
-function calcBb(vals: number[], len: number, mult: number, dir: 1 | -1): (number | null)[] {
+function calcStdev(vals: (number | null)[], len: number): (number | null)[] {
   const sma = calcSma(vals, len);
   return vals.map((_, i) => {
     const basis = sma[i];
     if (basis == null) return null;
     let sq = 0;
     for (let j = i - len + 1; j <= i; j++) {
-      const d = vals[j]! - basis;
+      const v = vals[j];
+      if (v == null) return null;
+      const d = v - basis;
       sq += d * d;
     }
-    const std = Math.sqrt(sq / len);
-    return basis + dir * mult * std;
+    return Math.sqrt(sq / len);
+  });
+}
+
+function calcHighest(vals: (number | null)[], len: number): (number | null)[] {
+  return vals.map((_, i) => {
+    const start = Math.max(0, i - len + 1);
+    let m = -Infinity;
+    for (let j = start; j <= i; j++) {
+      const v = vals[j];
+      if (v != null && v > m) m = v;
+    }
+    return Number.isFinite(m) ? m : null;
+  });
+}
+
+function calcLowest(vals: (number | null)[], len: number): (number | null)[] {
+  return vals.map((_, i) => {
+    const start = Math.max(0, i - len + 1);
+    let m = Infinity;
+    for (let j = start; j <= i; j++) {
+      const v = vals[j];
+      if (v != null && v < m) m = v;
+    }
+    return Number.isFinite(m) ? m : null;
+  });
+}
+
+function calcAtr(bars: OhlcvBar[], len: number): (number | null)[] {
+  const tr: (number | null)[] = bars.map((b, i) => {
+    if (i === 0) return b.high - b.low;
+    const prevC = bars[i - 1]!.close;
+    return Math.max(b.high - b.low, Math.abs(b.high - prevC), Math.abs(b.low - prevC));
+  });
+  return calcEma(tr, len);
+}
+
+function calcRsi(vals: (number | null)[], len: number): (number | null)[] {
+  const out: (number | null)[] = [null];
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i < vals.length; i++) {
+    const cur = vals[i];
+    const prev = vals[i - 1];
+    if (cur == null || prev == null) {
+      out.push(null);
+      continue;
+    }
+    const diff = cur - prev;
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    if (i <= len) {
+      avgGain += gain / len;
+      avgLoss += loss / len;
+      out.push(i === len ? (avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss)) : null);
+    } else {
+      avgGain = (avgGain * (len - 1) + gain) / len;
+      avgLoss = (avgLoss * (len - 1) + loss) / len;
+      out.push(avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss));
+    }
+  }
+  return out;
+}
+
+function calcBb(vals: (number | null)[], len: number, mult: number, dir: 1 | -1): (number | null)[] {
+  const sma = calcSma(vals, len);
+  const std = calcStdev(vals, len);
+  return vals.map((_, i) => {
+    const b = sma[i];
+    const s = std[i];
+    if (b == null || s == null) return null;
+    return b + dir * mult * s;
   });
 }
 
@@ -140,49 +256,118 @@ function parseColor(raw: string | undefined, fallbackIdx: number): string {
 }
 
 /**
- * Lightweight TradingView Pine Script (v4/v5) evaluator for overlay plots:
- * supports `input.int/float`, `ta.ema`, `ta.sma`, `ta.highest`, `ta.lowest`,
- * `ta.bb_upper`, `ta.bb_lower`, `ta.vwap`, `plot(...)`, and `hline(...)`.
+ * Detailed Pine Script (v4/v5) evaluator for overlay plots and horizontal lines.
+ * Supports `input.int/float`, `ta.ema`, `ta.sma`, `ta.atr`, `ta.rsi`, `ta.stdev`,
+ * `ta.highest`, `ta.lowest`, `ta.bb_upper`, `ta.bb_lower`, `ta.vwap`, basic series
+ * arithmetic (`+`, `-`, `*`, `/`), `plot(...)`, and `hline(...)`.
  */
-export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutput[] {
-  if (bars.length === 0) return [];
-  const lines = code.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);
+export function evaluatePineScriptDetailed(code: string, bars: OhlcvBar[]): PineEvalResult {
+  if (bars.length === 0) return { plots: [], hlines: [], errors: [] };
+  const rawLines = code.split(/\r?\n/);
 
   const numVars = new Map<string, number>();
   const seriesVars = new Map<string, (number | null)[]>();
   const plots: PinePlotOutput[] = [];
+  const hlines: PineHlineOutput[] = [];
+  const errors: string[] = [];
 
-  const resolveNum = (expr: string): number => {
+  const builtinSeries = (name: string): (number | null)[] | null => {
+    const s = name.trim().toLowerCase();
+    if (s === 'open') return bars.map((b) => b.open);
+    if (s === 'high') return bars.map((b) => b.high);
+    if (s === 'low') return bars.map((b) => b.low);
+    if (s === 'close') return bars.map((b) => b.close);
+    if (s === 'volume') return bars.map((b) => b.volume);
+    if (s === 'hl2') return bars.map((b) => (b.high + b.low) / 2);
+    if (s === 'hlc3') return bars.map((b) => (b.high + b.low + b.close) / 3);
+    if (s === 'ohlc4') return bars.map((b) => (b.open + b.high + b.low + b.close) / 4);
+    return null;
+  };
+
+  const resolveNum = (expr: string, lineNo: number): number => {
     const t = expr.trim();
     if (numVars.has(t)) return numVars.get(t)!;
     const n = Number(t);
-    return Number.isFinite(n) ? n : 14;
+    if (Number.isFinite(n)) return n;
+    errors.push(`Line ${lineNo}: expected numeric value for "${t}", using 14.`);
+    return 14;
   };
 
-  const evalSeriesExpr = (expr: string): (number | null)[] => {
-    const t = expr.trim();
+  const evalSeriesExpr = (expr: string, lineNo: number): (number | null)[] => {
+    let t = expr.trim();
+    if (t.startsWith('(') && t.endsWith(')')) {
+      let depth = 0;
+      let wrapsWhole = true;
+      for (let i = 0; i < t.length - 1; i++) {
+        if (t[i] === '(') depth++;
+        else if (t[i] === ')') depth--;
+        if (depth === 0) {
+          wrapsWhole = false;
+          break;
+        }
+      }
+      if (wrapsWhole) t = t.slice(1, -1).trim();
+    }
+
     if (seriesVars.has(t)) return seriesVars.get(t)!;
+    if (numVars.has(t)) {
+      const v = numVars.get(t)!;
+      return bars.map(() => v);
+    }
 
-    // ta.ema(src, len) / ema(src, len)
-    const emaM = t.match(/^(?:ta\.)?ema\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (emaM) return calcEma(resolveSeries(emaM[1]!, bars), Math.max(1, Math.round(resolveNum(emaM[2]!))));
+    const builtin = builtinSeries(t);
+    if (builtin) return builtin;
 
-    const smaM = t.match(/^(?:ta\.)?sma\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (smaM) return calcSma(resolveSeries(smaM[1]!, bars), Math.max(1, Math.round(resolveNum(smaM[2]!))));
+    const numVal = Number(t);
+    if (Number.isFinite(numVal)) return bars.map(() => numVal);
 
-    const hiM = t.match(/^(?:ta\.)?highest\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (hiM) return calcHighest(resolveSeries(hiM[1]!, bars), Math.max(1, Math.round(resolveNum(hiM[2]!))));
+    // Function calls (ta.*)
+    const fnM = t.match(/^([a-zA-Z_][\w.]*)\((.+)\)$/);
+    if (fnM) {
+      const fn = fnM[1]!.toLowerCase();
+      const args = splitArgs(fnM[2]!);
+      if (fn === 'ta.ema' || fn === 'ema') {
+        return calcEma(evalSeriesExpr(args[0] ?? 'close', lineNo), Math.max(1, Math.round(resolveNum(args[1] ?? '20', lineNo))));
+      }
+      if (fn === 'ta.sma' || fn === 'sma') {
+        return calcSma(evalSeriesExpr(args[0] ?? 'close', lineNo), Math.max(1, Math.round(resolveNum(args[1] ?? '20', lineNo))));
+      }
+      if (fn === 'ta.stdev' || fn === 'stdev') {
+        return calcStdev(evalSeriesExpr(args[0] ?? 'close', lineNo), Math.max(2, Math.round(resolveNum(args[1] ?? '20', lineNo))));
+      }
+      if (fn === 'ta.highest' || fn === 'highest') {
+        return calcHighest(evalSeriesExpr(args[0] ?? 'high', lineNo), Math.max(1, Math.round(resolveNum(args[1] ?? '20', lineNo))));
+      }
+      if (fn === 'ta.lowest' || fn === 'lowest') {
+        return calcLowest(evalSeriesExpr(args[0] ?? 'low', lineNo), Math.max(1, Math.round(resolveNum(args[1] ?? '20', lineNo))));
+      }
+      if (fn === 'ta.atr' || fn === 'atr') {
+        return calcAtr(bars, Math.max(1, Math.round(resolveNum(args[0] ?? '14', lineNo))));
+      }
+      if (fn === 'ta.rsi' || fn === 'rsi') {
+        return calcRsi(evalSeriesExpr(args[0] ?? 'close', lineNo), Math.max(2, Math.round(resolveNum(args[1] ?? '14', lineNo))));
+      }
+      if (fn === 'ta.bb_upper' || fn === 'bb_upper') {
+        return calcBb(
+          evalSeriesExpr(args[0] ?? 'close', lineNo),
+          Math.max(2, Math.round(resolveNum(args[1] ?? '20', lineNo))),
+          resolveNum(args[2] ?? '2', lineNo),
+          1
+        );
+      }
+      if (fn === 'ta.bb_lower' || fn === 'bb_lower') {
+        return calcBb(
+          evalSeriesExpr(args[0] ?? 'close', lineNo),
+          Math.max(2, Math.round(resolveNum(args[1] ?? '20', lineNo))),
+          resolveNum(args[2] ?? '2', lineNo),
+          -1
+        );
+      }
+      errors.push(`Line ${lineNo}: unsupported function "${fn}".`);
+      return bars.map(() => null);
+    }
 
-    const loM = t.match(/^(?:ta\.)?lowest\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (loM) return calcLowest(resolveSeries(loM[1]!, bars), Math.max(1, Math.round(resolveNum(loM[2]!))));
-
-    const bbUpM = t.match(/^(?:ta\.)?bb_upper\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (bbUpM) return calcBb(resolveSeries(bbUpM[1]!, bars), Math.max(2, Math.round(resolveNum(bbUpM[2]!))), resolveNum(bbUpM[3]!), 1);
-
-    const bbLoM = t.match(/^(?:ta\.)?bb_lower\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
-    if (bbLoM) return calcBb(resolveSeries(bbLoM[1]!, bars), Math.max(2, Math.round(resolveNum(bbLoM[2]!))), resolveNum(bbLoM[3]!), -1);
-
-    if (/^(?:ta\.)?vwap/.test(t)) {
+    if (/^(?:ta\.)?vwap(?:\(\))?$/i.test(t)) {
       let cumPv = 0;
       let cumV = 0;
       let curDay = '';
@@ -200,13 +385,37 @@ export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutp
       });
     }
 
-    const numVal = Number(t);
-    if (Number.isFinite(numVal)) return bars.map(() => numVal);
+    // Binary arithmetic (+, -, *, /) respecting parentheses
+    for (const ops of [['+', '-'], ['*', '/']]) {
+      let depth = 0;
+      for (let i = t.length - 1; i >= 1; i--) {
+        const ch = t[i]!;
+        if (ch === ')') depth++;
+        else if (ch === '(') depth--;
+        else if (depth === 0 && ops.includes(ch)) {
+          const left = evalSeriesExpr(t.slice(0, i), lineNo);
+          const right = evalSeriesExpr(t.slice(i + 1), lineNo);
+          return left.map((lv, idx) => {
+            const rv = right[idx];
+            if (lv == null || rv == null) return null;
+            if (ch === '+') return lv + rv;
+            if (ch === '-') return lv - rv;
+            if (ch === '*') return lv * rv;
+            return rv === 0 ? null : lv / rv;
+          });
+        }
+      }
+    }
 
-    return resolveSeries(t, bars);
+    errors.push(`Line ${lineNo}: unrecognized expression "${t}".`);
+    return bars.map(() => null);
   };
 
-  for (const line of lines) {
+  for (let i = 0; i < rawLines.length; i++) {
+    const lineNo = i + 1;
+    const line = rawLines[i]!.replace(/\/\/.*$/, '').trim();
+    if (!line || /^indicator\(/i.test(line) || /^study\(/i.test(line)) continue;
+
     // Variable assignment: x = ...
     const assignM = line.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
     if (assignM) {
@@ -217,29 +426,28 @@ export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutp
         numVars.set(varName, Number(inputM[1]));
         continue;
       }
-      if (/^[0-9.]+$/.test(rhs)) {
+      if (/^-?[0-9]+(\.[0-9]+)?$/.test(rhs)) {
         numVars.set(varName, Number(rhs));
         continue;
       }
-      seriesVars.set(varName, evalSeriesExpr(rhs));
+      seriesVars.set(varName, evalSeriesExpr(rhs, lineNo));
       continue;
     }
 
     // plot(expr, title="...", color=..., linewidth=...)
     const plotM = line.match(/^plot\((.+)\)$/);
     if (plotM) {
-      const inner = plotM[1]!;
-      const args = inner.split(',').map((a) => a.trim());
+      const args = splitArgs(plotM[1]!);
       const firstExpr = args[0] ?? 'close';
       const titleArg = args.find((a) => a.startsWith('title='))?.replace(/^title=["']|["']$/g, '') ?? firstExpr;
       const colorArg = args.find((a) => a.startsWith('color='))?.replace(/^color=/, '');
       const widthArg = args.find((a) => a.startsWith('linewidth='))?.replace(/^linewidth=/, '');
-      const series = evalSeriesExpr(firstExpr);
+      const series = evalSeriesExpr(firstExpr, lineNo);
       const values: { time: number; value: number }[] = [];
-      for (let i = 0; i < bars.length; i++) {
-        const v = series[i];
+      for (let b = 0; b < bars.length; b++) {
+        const v = series[b];
         if (v != null && Number.isFinite(v)) {
-          values.push({ time: bars[i]!.time, value: Number(v.toFixed(2)) });
+          values.push({ time: bars[b]!.time, value: Number(v.toFixed(2)) });
         }
       }
       plots.push({
@@ -248,8 +456,37 @@ export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutp
         lineWidth: Math.min(4, Math.max(1, Number(widthArg) || 1)),
         values,
       });
+      continue;
     }
+
+    // hline(price, title="...", color=..., linestyle=...)
+    const hlineM = line.match(/^hline\((.+)\)$/);
+    if (hlineM) {
+      const args = splitArgs(hlineM[1]!);
+      const price = resolveNum(args[0] ?? '0', lineNo);
+      const titleArg = args.find((a) => a.startsWith('title='))?.replace(/^title=["']|["']$/g, '') ?? `HLine ${price}`;
+      const colorArg = args.find((a) => a.startsWith('color='))?.replace(/^color=/, '');
+      const styleArg = args.find((a) => a.startsWith('linestyle='))?.toLowerCase() ?? '';
+      const lineStyle: 'solid' | 'dashed' | 'dotted' = styleArg.includes('dotted')
+        ? 'dotted'
+        : styleArg.includes('solid')
+          ? 'solid'
+          : 'dashed';
+      hlines.push({
+        title: titleArg,
+        price,
+        color: parseColor(colorArg, plots.length + hlines.length),
+        lineStyle,
+      });
+      continue;
+    }
+
+    errors.push(`Line ${lineNo}: unsupported statement "${line}".`);
   }
 
-  return plots;
+  return { plots, hlines, errors };
+}
+
+export function evaluatePineScript(code: string, bars: OhlcvBar[]): PinePlotOutput[] {
+  return evaluatePineScriptDetailed(code, bars).plots;
 }

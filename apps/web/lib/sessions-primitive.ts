@@ -88,13 +88,31 @@ class SessionsPaneRenderer implements IPrimitivePaneRenderer {
         context.lineWidth = Math.max(1, horizontalPixelRatio);
         context.strokeRect(left, top, width, height);
 
-        context.fillStyle = stroke;
-        context.font = `bold ${Math.round(10 * horizontalPixelRatio)}px monospace`;
-        context.fillText(
-          `${z.name} (${z.high.toFixed(1)} / ${z.low.toFixed(1)})`,
-          left + 5 * horizontalPixelRatio,
-          Math.max(12 * verticalPixelRatio, top + 12 * verticalPixelRatio)
-        );
+        const shortName = z.name === 'Tokyo' ? 'TOK' : z.name === 'London' ? 'LDN' : 'NY';
+        const fullLabel = `${z.name} (${z.high.toFixed(1)} / ${z.low.toFixed(1)})`;
+        const label =
+          width >= 145 * horizontalPixelRatio
+            ? fullLabel
+            : width >= 62 * horizontalPixelRatio
+              ? z.name
+              : width >= 26 * horizontalPixelRatio
+                ? shortName
+                : '';
+
+        if (label) {
+          context.save();
+          context.beginPath();
+          context.rect(left, top, width, height);
+          context.clip();
+          context.fillStyle = stroke;
+          context.font = `bold ${Math.round(10 * horizontalPixelRatio)}px monospace`;
+          context.fillText(
+            label,
+            left + 5 * horizontalPixelRatio,
+            Math.max(12 * verticalPixelRatio, top + 12 * verticalPixelRatio)
+          );
+          context.restore();
+        }
       }
       context.restore();
     });

@@ -6,6 +6,7 @@ import {
   CrosshairMode,
   HistogramSeries,
   LineSeries,
+  PriceScaleMode,
   TickMarkType,
   createChart,
   createSeriesMarkers,
@@ -18,18 +19,24 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import {
-  Code2,
   ArrowLeftRight,
+  CalendarClock,
+  Camera,
+  ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
   ChevronsRight,
+  Code2,
   Columns2,
   Download,
+  Layers,
   LayoutGrid,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
+  Settings2,
   ShieldCheck,
   Square,
   TrendingDown,
@@ -45,13 +52,24 @@ import {
   FavoritesFloatingBar,
   type ChartAnchor,
   type ChartDrawing,
+  type DragHandleTarget,
   type DrawingStyle,
   type DrawingTool,
   type ProjectedDrawing,
 } from '@/components/terminal/backtest-drawing-layer';
 import { BacktestMiniChart } from '@/components/terminal/backtest-mini-chart';
+import {
+  BacktestSettingsModal,
+  DEFAULT_CHART_SETTINGS,
+  type BacktestChartSettings,
+} from '@/components/terminal/backtest-settings-modal';
+import { BacktestDomLadder } from '@/components/terminal/backtest-dom-ladder';
+import {
+  BacktestTerminalDrawer,
+  type TerminalAlert,
+} from '@/components/terminal/backtest-terminal-drawer';
 import { SessionsKillzonePrimitive, type SessionZoneData } from '@/lib/sessions-primitive';
-import { evaluatePineScript, PINE_PRESETS, type PineIndicatorDef } from '@/lib/pine-runner';
+import { evaluatePineScriptDetailed, PINE_PRESETS, type PineIndicatorDef } from '@/lib/pine-runner';
 import type { BacktestTimeframe, CmeSymbol, CmeSymbolInfo, OhlcvBar } from '@/lib/cme-data';
 import { cn, money } from '@/lib/utils';
 
@@ -105,8 +123,17 @@ type OverlayPill = {
 };
 
 const TIMEFRAMES: BacktestTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+const TF_SECONDS_MAP: Record<BacktestTimeframe, number> = {
+  '1m': 60,
+  '5m': 300,
+  '15m': 900,
+  '1h': 3600,
+  '4h': 14400,
+  '1d': 86400,
+};
 const TICKS_PER_BAR = 6;
 const FAVORITES_STORAGE_KEY = 'htt.backtest.favoriteTools.v2';
+const SETTINGS_STORAGE_KEY = 'htt.backtest.chartSettings.v1';
 
 const PROP_MODES = [
   { id: 'free', label: 'Free Practice ($50k)', startBalance: 50000, maxDd: Infinity, target: Infinity },
@@ -164,33 +191,32 @@ function getNyParts(ts: number): { dateKey: string; mins: number } {
   };
 }
 
-function fmtEst(ts: number): string {
-  return (
-    new Date(ts * 1000).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: 'America/New_York',
-    }) + ' EST'
-  );
+function fmtEst(ts: number, timeZone = 'America/New_York'): string {
+  return new Date(ts * 1000).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+    timeZoneName: 'short',
+  });
 }
 
-function fmtEstTick(ts: number, tickType: TickMarkType): string {
+function fmtEstTick(ts: number, tickType: TickMarkType, timeZone = 'America/New_York'): string {
   const d = new Date(ts * 1000);
   if (tickType === TickMarkType.DayOfMonth || tickType === TickMarkType.Month) {
     return d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      timeZone: 'America/New_York',
+      timeZone,
     });
   }
   return d.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    timeZone: 'America/New_York',
+    timeZone,
   });
 }
 
@@ -250,11 +276,21 @@ export function BacktestReplayStudio({
   const [subTick, setSubTick] = React.useState<number>(TICKS_PER_BAR);
   const [playing, setPlaying] = React.useState(false);
   const [speed, setSpeed] = React.useState<1 | 2 | 5 | 10>(2);
+  const [replayMode, setReplayMode] = React.useState<'tick' | 'bar'>('tick');
+
+  // Chart Settings & Modals
+  const [chartSettings, setChartSettings] = React.useState<BacktestChartSettings>(DEFAULT_CHART_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [jumpModalOpen, setJumpModalOpen] = React.useState(false);
+  const [jumpDateInput, setJumpDateInput] = React.useState('');
+  const [domLadderOpen, setDomLadderOpen] = React.useState(false);
 
   // Indicators & Drawing Tools
   const [tool, setTool] = React.useState<DrawingTool>('crosshair');
   const [favorites, setFavorites] = React.useState<DrawingTool[]>(['trendline', 'box', 'fib', 'long_rr']);
   const [magnet, setMagnet] = React.useState(false);
+  const [stayInDrawingMode, setStayInDrawingMode] = React.useState(false);
+  const [lockDrawings, setLockDrawings] = React.useState(false);
   const [hideDrawings, setHideDrawings] = React.useState(false);
   const [drawings, setDrawings] = React.useState<ChartDrawing[]>([]);
   const [selectedDrawingId, setSelectedDrawingId] = React.useState<string | null>(null);
@@ -262,11 +298,20 @@ export function BacktestReplayStudio({
   const [previewAnchor, setPreviewAnchor] = React.useState<ChartAnchor | null>(null);
   const [snapDot, setSnapDot] = React.useState<{ x: number; y: number } | null>(null);
   const [projectedDrawings, setProjectedDrawings] = React.useState<ProjectedDrawing[]>([]);
+  const [inlineTextPrompt, setInlineTextPrompt] = React.useState<{
+    mode: 'create' | 'edit';
+    kind: 'text' | 'callout';
+    a: ChartAnchor;
+    b?: ChartAnchor;
+    editId?: string;
+    value: string;
+  } | null>(null);
 
   const [pineModalOpen, setPineModalOpen] = React.useState(false);
   const [pineIndicators, setPineIndicators] = React.useState<PineIndicatorDef[]>([]);
   const [pineName, setPineName] = React.useState(PINE_PRESETS[0]!.name);
   const [pineCode, setPineCode] = React.useState(PINE_PRESETS[0]!.code);
+  const [pineErrors, setPineErrors] = React.useState<string[]>([]);
 
   const [showEma20, setShowEma20] = React.useState(true);
   const [showEma50, setShowEma50] = React.useState(false);
@@ -276,7 +321,7 @@ export function BacktestReplayStudio({
   const [showVolume, setShowVolume] = React.useState(true);
   const [showScalpBar, setShowScalpBar] = React.useState(true);
 
-  // Paper Trading State
+  // Paper Trading & Alerts State
   const [propMode, setPropMode] = React.useState('eval-50k');
   const [contracts, setContracts] = React.useState(2);
   const [slPts, setSlPts] = React.useState('20');
@@ -285,6 +330,7 @@ export function BacktestReplayStudio({
   const [position, setPosition] = React.useState<OpenPosition | null>(null);
   const [pendingOrders, setPendingOrders] = React.useState<PendingOrder[]>([]);
   const [trades, setTrades] = React.useState<SimTrade[]>([]);
+  const [alerts, setAlerts] = React.useState<TerminalAlert[]>([]);
   const [hoverBar, setHoverBar] = React.useState<OhlcvBar | null>(null);
   const [contextMenu, setContextMenu] = React.useState<ContextMenuState | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
@@ -307,10 +353,49 @@ export function BacktestReplayStudio({
         const parsedPine = JSON.parse(savedPine);
         if (Array.isArray(parsedPine)) setPineIndicators(parsedPine);
       }
+      const savedSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (savedSettings) {
+        setChartSettings({ ...DEFAULT_CHART_SETTINGS, ...JSON.parse(savedSettings) });
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  const updateChartSettings = React.useCallback((next: BacktestChartSettings) => {
+    setChartSettings(next);
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Load & persist drawings per (symbol, tf)
+  const drawingsStorageKey = `htt.backtest.drawings.v1.${symbol}.${tf}`;
+  const drawingsHydratedKeyRef = React.useRef<string>('');
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(drawingsStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      drawingsHydratedKeyRef.current = drawingsStorageKey;
+      setDrawings(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      drawingsHydratedKeyRef.current = drawingsStorageKey;
+      setDrawings([]);
+    }
+    setSelectedDrawingId(null);
+    setPendingPoints([]);
+  }, [drawingsStorageKey]);
+
+  React.useEffect(() => {
+    if (drawingsHydratedKeyRef.current !== drawingsStorageKey) return;
+    try {
+      localStorage.setItem(drawingsStorageKey, JSON.stringify(drawings));
+    } catch {
+      // ignore
+    }
+  }, [drawings, drawingsStorageKey]);
 
   const persistPine = (next: PineIndicatorDef[]) => {
     setPineIndicators(next);
@@ -340,12 +425,13 @@ export function BacktestReplayStudio({
   }, [activeSymbolInfo, month]);
 
   React.useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     setPlaying(false);
     fetch(
-      `/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`
+      `/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`,
+      { signal: controller.signal }
     )
       .then(async (res) => {
         if (!res.ok) throw new Error('Failed to load CME data');
@@ -355,7 +441,7 @@ export function BacktestReplayStudio({
         };
       })
       .then((data) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setBars(data.bars);
         setDataSource(data.source);
         setCursor(Math.min(120, Math.max(20, Math.floor(data.bars.length * 0.25))));
@@ -363,17 +449,16 @@ export function BacktestReplayStudio({
         setPosition(null);
         setPendingOrders([]);
         setTrades([]);
-        setDrawings([]);
         setPendingPoints([]);
         setLoading(false);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : 'Unable to load chart data');
         setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [symbol, month, tf]);
 
@@ -529,14 +614,14 @@ export function BacktestReplayStudio({
 
   const advanceSubTick = React.useCallback(() => {
     let nextCursor = cursor;
-    let nextTick = subTick + 1;
+    let nextTick = replayMode === 'bar' ? TICKS_PER_BAR + 1 : subTick + 1;
     if (nextTick > TICKS_PER_BAR) {
       if (cursor >= bars.length) {
         setPlaying(false);
         return;
       }
       nextCursor = cursor + 1;
-      nextTick = 1;
+      nextTick = replayMode === 'bar' ? TICKS_PER_BAR : 1;
     }
     const rawBar = bars[nextCursor - 1];
     if (!rawBar) {
@@ -550,7 +635,23 @@ export function BacktestReplayStudio({
     setPosition(res.nextPos);
     setPendingOrders(res.nextOrders);
     if (res.closed.length > 0) setTrades((t) => [...res.closed, ...t]);
-  }, [bars, cursor, subTick, position, pendingOrders, evaluateSingleTick]);
+
+    // Evaluate active price alerts
+    setAlerts((prevAlerts) => {
+      let changed = false;
+      const updated = prevAlerts.map((a) => {
+        if (a.triggered) return a;
+        const hit = a.condition === 'above' ? forming.high >= a.price : forming.low <= a.price;
+        if (hit) {
+          changed = true;
+          notifyRef.current(`Alert triggered: ${symbol} ${a.condition} ${a.price.toFixed(2)}`);
+          return { ...a, triggered: true };
+        }
+        return a;
+      });
+      return changed ? updated : prevAlerts;
+    });
+  }, [bars, cursor, subTick, replayMode, position, pendingOrders, evaluateSingleTick, symbol]);
 
   const stepBars = React.useCallback(
     (count: number) => {
@@ -583,6 +684,28 @@ export function BacktestReplayStudio({
     [bars, cursor, position, pendingOrders, evaluateSingleTick]
   );
 
+  const stepBack = React.useCallback(
+    (count: number) => {
+      setPlaying(false);
+      setCursor((prev) => Math.max(10, prev - count));
+      setSubTick(TICKS_PER_BAR);
+    },
+    []
+  );
+
+  const jumpToBar = React.useCallback(
+    (targetIdx: number) => {
+      const clamped = Math.max(10, Math.min(bars.length, targetIdx));
+      setPlaying(false);
+      setCursor(clamped);
+      setSubTick(TICKS_PER_BAR);
+      window.setTimeout(() => {
+        chartRef.current?.timeScale().scrollToRealTime();
+      }, 20);
+    },
+    [bars.length]
+  );
+
   React.useEffect(() => {
     if (!playing) return;
     const intervalMs = speed === 1 ? 180 : speed === 2 ? 105 : speed === 5 ? 55 : 28;
@@ -612,7 +735,11 @@ export function BacktestReplayStudio({
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (contextMenu) setContextMenu(null);
+        if (inlineTextPrompt) setInlineTextPrompt(null);
+        else if (settingsOpen) setSettingsOpen(false);
+        else if (jumpModalOpen) setJumpModalOpen(false);
+        else if (pineModalOpen) setPineModalOpen(false);
+        else if (contextMenu) setContextMenu(null);
         else if (pendingPoints.length > 0) {
           setPendingPoints([]);
           setPreviewAnchor(null);
@@ -623,6 +750,12 @@ export function BacktestReplayStudio({
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setDrawings((prev) => prev.slice(0, -1));
+        setSelectedDrawingId(null);
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDrawingId) {
         e.preventDefault();
         setDrawings((prev) => prev.filter((d) => d.id !== selectedDrawingId));
@@ -635,6 +768,9 @@ export function BacktestReplayStudio({
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
         stepBars(1);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepBack(1);
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setIsFullscreen((v) => !v);
@@ -642,7 +778,18 @@ export function BacktestReplayStudio({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stepBars, contextMenu, pendingPoints.length, isFullscreen]);
+  }, [
+    stepBars,
+    stepBack,
+    contextMenu,
+    pendingPoints.length,
+    isFullscreen,
+    selectedDrawingId,
+    inlineTextPrompt,
+    settingsOpen,
+    jumpModalOpen,
+    pineModalOpen,
+  ]);
 
   React.useEffect(() => {
     if (!contextMenu) return;
@@ -672,12 +819,19 @@ export function BacktestReplayStudio({
   tickSizeRef.current = activeSymbolInfo.tickSize;
   const magnetRef = React.useRef(magnet);
   magnetRef.current = magnet;
+  const stayInDrawingModeRef = React.useRef(stayInDrawingMode);
+  stayInDrawingModeRef.current = stayInDrawingMode;
+  const lockDrawingsRef = React.useRef(lockDrawings);
+  lockDrawingsRef.current = lockDrawings;
   const visibleBarsRef = React.useRef(visibleBars);
   visibleBarsRef.current = visibleBars;
   const pendingPointsRef = React.useRef(pendingPoints);
   pendingPointsRef.current = pendingPoints;
   const notifyRef = React.useRef(notify);
   notifyRef.current = notify;
+  const dragHandleRef = React.useRef<{ id: string; target: DragHandleTarget; startY: number; startPrice: number; startLogical: number } | null>(null);
+  const brushPointsRef = React.useRef<ChartAnchor[]>([]);
+  const brushActiveRef = React.useRef(false);
 
   const recomputeOverlays = React.useCallback(() => {
     const chart = chartRef.current;
@@ -709,13 +863,19 @@ export function BacktestReplayStudio({
       tool !== 'hline' &&
       tool !== 'vline' &&
       tool !== 'text' &&
-      tool !== 'cut'
+      tool !== 'cut' &&
+      tool !== 'brush'
     ) {
       if (tool === 'abcd') {
         allDrawings.push({ id: '__preview__', kind: 'abcd', points: [...pendingPoints, previewAnchor] });
+      } else if (tool === 'callout') {
+        allDrawings.push({ id: '__preview__', kind: 'callout', a: pendingPoints[0]!, b: previewAnchor, label: 'Callout' });
       } else {
         allDrawings.push({ id: '__preview__', kind: tool, a: pendingPoints[0]!, b: previewAnchor });
       }
+    }
+    if (brushActiveRef.current && brushPointsRef.current.length >= 2) {
+      allDrawings.push({ id: '__preview__', kind: 'brush', points: brushPointsRef.current });
     }
 
     const out: ProjectedDrawing[] = [];
@@ -725,8 +885,26 @@ export function BacktestReplayStudio({
         strokeWidth: d.strokeWidth,
         cornerRadius: d.cornerRadius,
         showMidline: d.showMidline,
+        locked: d.locked,
       };
-      if (d.kind === 'hline') continue;
+      if (d.kind === 'hline') {
+        const y1 = cs.priceToCoordinate(d.price);
+        if (y1 == null) continue;
+        out.push({
+          ...styleProps,
+          id: d.id,
+          kind: 'hline',
+          x1: 0,
+          y1,
+          x2: plotWidth,
+          y2: y1,
+          price1: d.price,
+          price2: d.price,
+          logical1: 0,
+          logical2: 0,
+        });
+        continue;
+      }
       if (d.kind === 'vline') {
         const x1 = ts.logicalToCoordinate(d.logical as Logical);
         if (x1 == null || x1 > plotWidth) continue;
@@ -765,7 +943,7 @@ export function BacktestReplayStudio({
         });
         continue;
       }
-      if (d.kind === 'abcd') {
+      if (d.kind === 'abcd' || d.kind === 'brush') {
         const pts: { x: number; y: number; price: number }[] = [];
         for (const p of d.points) {
           const x = logicalToX(p.logical);
@@ -776,7 +954,7 @@ export function BacktestReplayStudio({
           out.push({
             ...styleProps,
             id: d.id,
-            kind: 'abcd',
+            kind: d.kind,
             x1: pts[0]!.x,
             y1: pts[0]!.y,
             x2: pts[pts.length - 1]!.x,
@@ -796,6 +974,8 @@ export function BacktestReplayStudio({
       const x2 = logicalToX(d.b.logical);
       const y2 = cs.priceToCoordinate(d.b.price);
       if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
+      const slPrice = (d.kind === 'long_rr' || d.kind === 'short_rr') ? d.slPrice : undefined;
+      const slY = slPrice != null ? (cs.priceToCoordinate(slPrice) ?? undefined) : undefined;
       out.push({
         ...styleProps,
         id: d.id,
@@ -808,6 +988,9 @@ export function BacktestReplayStudio({
         price2: d.b.price,
         logical1: d.a.logical,
         logical2: d.b.logical,
+        slPrice,
+        slY,
+        label: d.kind === 'callout' ? d.label : undefined,
       });
     }
     setProjectedDrawings(out);
@@ -822,15 +1005,24 @@ export function BacktestReplayStudio({
       return;
     }
     const grouped = new Map<string, SessionZoneData>();
-    for (let i = Math.max(0, visibleBars.length - 800); i < visibleBars.length; i++) {
+    for (let i = 0; i < visibleBars.length; i++) {
       const b = visibleBars[i]!;
       const { dateKey, mins } = getNyParts(b.time);
       let sName: 'Tokyo' | 'London' | 'New York' | null = null;
-      if (mins >= 19 * 60 || mins < 0) sName = 'Tokyo';
-      else if (mins >= 3 * 60 && mins < 8 * 60) sName = 'London';
-      else if (mins >= 9 * 60 + 30 && mins < 16 * 60) sName = 'New York';
+      let sessionKeyDay = dateKey;
+      if (mins >= 19 * 60 || mins < 2 * 60) {
+        sName = 'Tokyo';
+        if (mins < 2 * 60 && i > 0) {
+          const prevDay = getNyParts(visibleBars[Math.max(0, i - 1)]!.time);
+          if (prevDay.mins >= 19 * 60) sessionKeyDay = prevDay.dateKey;
+        }
+      } else if (mins >= 3 * 60 && mins < 8 * 60) {
+        sName = 'London';
+      } else if (mins >= 9 * 60 + 30 && mins < 16 * 60) {
+        sName = 'New York';
+      }
       if (!sName) continue;
-      const key = `${dateKey}:${sName}`;
+      const key = `${sessionKeyDay}:${sName}`;
       const existing = grouped.get(key);
       if (!existing) {
         grouped.set(key, { name: sName, startIdx: i, endIdx: i, high: b.high, low: b.low });
@@ -865,7 +1057,7 @@ export function BacktestReplayStudio({
     if (!el) return;
 
     const getChartHeight = () =>
-      isFullscreen ? Math.max(460, window.innerHeight - 185) : 540;
+      isFullscreen ? Math.max(380, window.innerHeight - 195) : 540;
 
     const chart = createChart(el, {
       width: el.clientWidth,
@@ -878,14 +1070,26 @@ export function BacktestReplayStudio({
       },
       localization: {
         timeFormatter: (time: Time) =>
-          typeof time === 'number' ? fmtEst(time) : String(time),
+          typeof time === 'number' ? fmtEst(time, chartSettings.timezone) : String(time),
       },
       grid: {
-        vertLines: { color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)' },
-        horzLines: { color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)' },
+        vertLines: {
+          visible: chartSettings.showGrid,
+          color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)',
+        },
+        horzLines: {
+          visible: chartSettings.showGrid,
+          color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)',
+        },
       },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: {
+        mode:
+          chartSettings.scaleMode === 'log'
+            ? PriceScaleMode.Logarithmic
+            : chartSettings.scaleMode === 'percentage'
+              ? PriceScaleMode.Percentage
+              : PriceScaleMode.Normal,
         borderColor: isDark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.14)',
       },
       timeScale: {
@@ -893,24 +1097,27 @@ export function BacktestReplayStudio({
         timeVisible: true,
         secondsVisible: false,
         tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) =>
-          typeof time === 'number' ? fmtEstTick(time, tickMarkType) : String(time),
+          typeof time === 'number' ? fmtEstTick(time, tickMarkType, chartSettings.timezone) : String(time),
       },
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#10b981',
-      downColor: '#f43f5e',
-      borderUpColor: '#10b981',
-      borderDownColor: '#f43f5e',
-      wickUpColor: '#10b981',
-      wickDownColor: '#f43f5e',
+      upColor: chartSettings.upColor,
+      downColor: chartSettings.downColor,
+      borderUpColor: chartSettings.upColor,
+      borderDownColor: chartSettings.downColor,
+      wickUpColor: chartSettings.upColor,
+      wickDownColor: chartSettings.downColor,
     });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
-      priceScaleId: '',
+      priceScaleId: 'volume',
+      priceLineVisible: false,
+      lastValueVisible: false,
     });
-    volumeSeries.priceScale().applyOptions({
+    chart.priceScale('volume').applyOptions({
+      visible: false,
       scaleMargins: { top: 0.84, bottom: 0 },
     });
 
@@ -1000,16 +1207,34 @@ export function BacktestReplayStudio({
         | { open: number; high: number; low: number; close: number }
         | undefined;
       if (data && typeof param.time === 'number') {
+        const matched = visibleBarsRef.current.find((b) => b.time === param.time);
         setHoverBar({
           time: param.time,
           open: data.open,
           high: data.high,
           low: data.low,
           close: data.close,
-          volume: 0,
+          volume: matched?.volume ?? 0,
         });
       }
     });
+
+    const resolveAnchor = (px: number, py: number, forceMagnet = false): ChartAnchor | null => {
+      const logical = chart.timeScale().coordinateToLogical(px);
+      const rawPrice = candleSeries.coordinateToPrice(py);
+      if (logical == null || rawPrice == null) return null;
+      const idx = Math.max(0, Math.min(visibleBarsRef.current.length - 1, Math.round(logical)));
+      let snapped = roundToTick(rawPrice, tickSizeRef.current);
+      const useMagnet = forceMagnet || magnetRef.current || ctrlPressedRef.current;
+      if (useMagnet && visibleBarsRef.current[idx]) {
+        const b = visibleBarsRef.current[idx]!;
+        const candidates = [b.open, b.high, b.low, b.close];
+        snapped = candidates.reduce((best, c) =>
+          Math.abs(c - rawPrice) < Math.abs(best - rawPrice) ? c : best
+        );
+      }
+      return { logical: idx, price: snapped };
+    };
 
     chart.subscribeClick((param) => {
       if (!param.point) return;
@@ -1017,86 +1242,83 @@ export function BacktestReplayStudio({
       if (activeTool === 'crosshair') {
         const px = param.point.x;
         const py = param.point.y;
+        const distToSeg = (x1: number, y1: number, x2: number, y2: number) => {
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const len2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+          return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        };
         const hit = projectedDrawingsRef.current.find((d) => {
           if (d.id === '__preview__') return false;
-          if (d.kind === 'box' || d.kind === 'measure' || d.kind === 'long_rr' || d.kind === 'short_rr') {
-            const left = Math.min(d.x1, d.x2) - 6;
-            const right = Math.max(d.x1, d.x2) + 6;
-            const top = Math.min(d.y1, d.y2) - 6;
-            const bottom = Math.max(d.y1, d.y2) + 6;
+          if (d.kind === 'hline') return Math.abs(py - d.y1) <= 8;
+          if (d.kind === 'vline') return Math.abs(px - d.x1) <= 8;
+          if (d.kind === 'text') return Math.abs(px - d.x1) <= 65 && Math.abs(py - d.y1) <= 20;
+          if (d.kind === 'callout') {
+            return distToSeg(d.x1, d.y1, d.x2, d.y2) <= 10 || (Math.abs(px - d.x2) <= 75 && Math.abs(py - d.y2) <= 22);
+          }
+          if (d.kind === 'box' || d.kind === 'measure' || d.kind === 'price_range' || d.kind === 'long_rr' || d.kind === 'short_rr') {
+            const left = Math.min(d.x1, d.x2) - 8;
+            const right = Math.max(d.x1, d.x2, left + 110) + 8;
+            const top = Math.min(d.y1, d.y2, d.slY ?? d.y1) - 8;
+            const bottom = Math.max(d.y1, d.y2, d.slY ?? d.y2) + 8;
             return px >= left && px <= right && py >= top && py <= bottom;
           }
-          if (d.kind === 'trendline' || d.kind === 'arrow' || d.kind === 'fib') {
-            const dx = d.x2 - d.x1;
-            const dy = d.y2 - d.y1;
-            const len2 = dx * dx + dy * dy || 1;
-            const t = Math.max(0, Math.min(1, ((px - d.x1) * dx + (py - d.y1) * dy) / len2));
-            const projX = d.x1 + t * dx;
-            const projY = d.y1 + t * dy;
-            return Math.hypot(px - projX, py - projY) <= 10;
+          if (d.kind === 'abcd' || d.kind === 'brush') {
+            const pts = d.pts ?? [];
+            for (let i = 0; i < pts.length - 1; i++) {
+              if (distToSeg(pts[i]!.x, pts[i]!.y, pts[i + 1]!.x, pts[i + 1]!.y) <= 10) return true;
+            }
+            return false;
           }
-          if (d.kind === 'text') return Math.abs(px - d.x1) <= 50 && Math.abs(py - d.y1) <= 18;
-          if (d.kind === 'vline') return Math.abs(px - d.x1) <= 8;
+          if (d.kind === 'trendline' || d.kind === 'ray' || d.kind === 'extended_line' || d.kind === 'arrow' || d.kind === 'fib') {
+            return distToSeg(d.x1, d.y1, d.x2, d.y2) <= 10;
+          }
           return false;
         });
         setSelectedDrawingId(hit ? hit.id : null);
         return;
       }
 
-      const logical = chart.timeScale().coordinateToLogical(param.point.x);
-      const rawPrice = candleSeries.coordinateToPrice(param.point.y);
-      if (logical == null || rawPrice == null) return;
-
-      const idx = Math.max(0, Math.min(visibleBarsRef.current.length - 1, Math.round(logical)));
-      let snappedPrice = roundToTick(rawPrice, tickSizeRef.current);
-
-      // Magnet Snap (always on when Magnet tool active OR holding Ctrl/Cmd)
       const srcEv = param.sourceEvent as MouseEvent | undefined;
-      const useMagnet = magnetRef.current || ctrlPressedRef.current || Boolean(srcEv?.ctrlKey || srcEv?.metaKey);
-      if (useMagnet && visibleBarsRef.current[idx]) {
-        const b = visibleBarsRef.current[idx]!;
-        const candidates = [b.open, b.high, b.low, b.close];
-        snappedPrice = candidates.reduce((best, c) =>
-          Math.abs(c - rawPrice) < Math.abs(best - rawPrice) ? c : best
-        );
-      }
+      const anchor = resolveAnchor(param.point.x, param.point.y, Boolean(srcEv?.ctrlKey || srcEv?.metaKey));
+      if (!anchor) return;
+      const finishTool = () => {
+        if (!stayInDrawingModeRef.current) setTool('crosshair');
+      };
 
       if (activeTool === 'hline') {
-        setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'hline', price: snappedPrice }]);
-        setTool('crosshair');
+        setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'hline', price: anchor.price }]);
+        finishTool();
         return;
       }
 
       if (activeTool === 'vline') {
-        setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'vline', logical: idx }]);
-        setTool('crosshair');
+        setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'vline', logical: anchor.logical }]);
+        finishTool();
         return;
       }
 
       if (activeTool === 'text') {
-        const label = window.prompt('Chart annotation text:', 'Key Level / Setup') ?? '';
-        if (label.trim()) {
-          setDrawings((prev) => [
-            ...prev,
-            { id: `${Date.now()}`, kind: 'text', a: { logical: idx, price: snappedPrice }, label: label.trim() },
-          ]);
-        }
-        setTool('crosshair');
+        setInlineTextPrompt({ mode: 'create', kind: 'text', a: anchor, value: 'Key Level' });
+        finishTool();
         return;
       }
 
       if (activeTool === 'cut') {
-        const jumpIdx = Math.max(10, Math.round(logical) + 1);
+        const logical = chart.timeScale().coordinateToLogical(param.point.x);
+        const jumpIdx = Math.max(10, Math.round(logical ?? anchor.logical) + 1);
         setPlaying(false);
         setCursor(jumpIdx);
         setSubTick(TICKS_PER_BAR);
+        window.setTimeout(() => chart.timeScale().scrollToRealTime(), 20);
         setTool('crosshair');
         return;
       }
 
-      const anchor: ChartAnchor = { logical: idx, price: snappedPrice };
-      const pts = pendingPointsRef.current;
+      if (activeTool === 'brush') return;
 
+      const pts = pendingPointsRef.current;
       if (activeTool === 'abcd') {
         const nextPts = [...pts, anchor];
         if (nextPts.length < 4) {
@@ -1105,7 +1327,7 @@ export function BacktestReplayStudio({
         } else {
           setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'abcd', points: nextPts }]);
           setPendingPoints([]);
-          setTool('crosshair');
+          finishTool();
         }
         return;
       }
@@ -1113,27 +1335,175 @@ export function BacktestReplayStudio({
       if (pts.length === 0) {
         setPendingPoints([anchor]);
         setPreviewAnchor(anchor);
-        notifyRef.current(`First point set @ ${snappedPrice.toFixed(2)} — click second point`);
+        notifyRef.current(`First point set @ ${anchor.price.toFixed(2)} — click second point`);
       } else {
-        setDrawings((prev) => [
-          ...prev,
-          { id: `${Date.now()}`, kind: activeTool, a: pts[0]!, b: anchor },
-        ]);
+        if (activeTool === 'callout') {
+          setInlineTextPrompt({ mode: 'create', kind: 'callout', a: pts[0]!, b: anchor, value: 'Callout Note' });
+        } else {
+          setDrawings((prev) => [
+            ...prev,
+            { id: `${Date.now()}`, kind: activeTool, a: pts[0]!, b: anchor },
+          ]);
+        }
         setPendingPoints([]);
         setPreviewAnchor(null);
-        setTool('crosshair');
+        finishTool();
       }
     });
 
-    // Keep overlays locked to candles on vertical pan, Y-axis drag, wheel zoom, and pointer drag
+    // Keep overlays locked + support drag-to-draw, brush sketching, and handle dragging
     let dragging = false;
-    const onDown = () => { dragging = true; };
-    const onUp = () => {
-      dragging = false;
-      scheduleOverlaySync();
+    let dragDrawOrigin: { startX: number; startY: number; anchor: ChartAnchor; moved: boolean } | null = null;
+    const DRAG_DRAW_TOOLS = new Set<DrawingTool>([
+      'trendline',
+      'ray',
+      'extended_line',
+      'box',
+      'arrow',
+      'fib',
+      'long_rr',
+      'short_rr',
+      'measure',
+      'price_range',
+      'callout',
+    ]);
+
+    const onDown = (ev: PointerEvent) => {
+      dragging = true;
+      const rect = el.getBoundingClientRect();
+      const lx = ev.clientX - rect.left;
+      const ly = ev.clientY - rect.top;
+      const activeTool = toolRef.current;
+
+      if (activeTool === 'brush') {
+        const a = resolveAnchor(lx, ly, ev.ctrlKey || ev.metaKey);
+        if (a) {
+          brushActiveRef.current = true;
+          brushPointsRef.current = [a];
+          chart.applyOptions({ handleScroll: false });
+          scheduleOverlaySync();
+        }
+        return;
+      }
+
+      if (DRAG_DRAW_TOOLS.has(activeTool) && pendingPointsRef.current.length === 0) {
+        const a = resolveAnchor(lx, ly, ev.ctrlKey || ev.metaKey);
+        if (a) {
+          dragDrawOrigin = { startX: lx, startY: ly, anchor: a, moved: false };
+        }
+      }
     };
-    const onMove = () => {
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = el.getBoundingClientRect();
+      const lx = ev.clientX - rect.left;
+      const ly = ev.clientY - rect.top;
+
+      if (dragHandleRef.current && !lockDrawingsRef.current) {
+        const dh = dragHandleRef.current;
+        const a = resolveAnchor(lx, ly, ev.ctrlKey || ev.metaKey);
+        if (a) {
+          setDrawings((prev) =>
+            prev.map((d) => {
+              if (d.id !== dh.id || d.locked) return d;
+              if (d.kind === 'hline') return { ...d, price: a.price };
+              if (d.kind === 'vline') return { ...d, logical: a.logical };
+              if (d.kind === 'text' && dh.target.type === 'a') return { ...d, a };
+              if ((d.kind === 'long_rr' || d.kind === 'short_rr') && dh.target.type === 'sl') {
+                return { ...d, slPrice: a.price };
+              }
+              if (d.kind === 'abcd' && dh.target.type === 'point') {
+                const nextPts = [...d.points];
+                nextPts[dh.target.index] = a;
+                return { ...d, points: nextPts };
+              }
+              if ('a' in d && 'b' in d) {
+                if (dh.target.type === 'a') return { ...d, a };
+                if (dh.target.type === 'b') return { ...d, b: a };
+              }
+              return d;
+            })
+          );
+        }
+        return;
+      }
+
+      if (brushActiveRef.current) {
+        const a = resolveAnchor(lx, ly, false);
+        if (a) {
+          const last = brushPointsRef.current[brushPointsRef.current.length - 1];
+          if (!last || last.logical !== a.logical || Math.abs(last.price - a.price) >= tickSizeRef.current) {
+            brushPointsRef.current.push(a);
+            scheduleOverlaySync();
+          }
+        }
+        return;
+      }
+
+      if (dragDrawOrigin) {
+        const dist = Math.hypot(lx - dragDrawOrigin.startX, ly - dragDrawOrigin.startY);
+        if (dist > 8) {
+          if (!dragDrawOrigin.moved) {
+            dragDrawOrigin.moved = true;
+            chart.applyOptions({ handleScroll: false });
+            setPendingPoints([dragDrawOrigin.anchor]);
+          }
+          const b = resolveAnchor(lx, ly, ev.ctrlKey || ev.metaKey);
+          if (b) {
+            lastPreviewRef.current = b;
+            setPreviewAnchor(b);
+          }
+        }
+        return;
+      }
+
       if (dragging) scheduleOverlaySync();
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      dragging = false;
+      if (dragHandleRef.current) {
+        dragHandleRef.current = null;
+        chart.applyOptions({ handleScroll: true });
+      }
+      if (brushActiveRef.current) {
+        brushActiveRef.current = false;
+        chart.applyOptions({ handleScroll: true });
+        if (brushPointsRef.current.length >= 2) {
+          const pts = [...brushPointsRef.current];
+          setDrawings((prev) => [...prev, { id: `${Date.now()}`, kind: 'brush', points: pts }]);
+          if (!stayInDrawingModeRef.current) setTool('crosshair');
+        }
+        brushPointsRef.current = [];
+      }
+      if (dragDrawOrigin) {
+        const origin = dragDrawOrigin;
+        dragDrawOrigin = null;
+        if (origin.moved) {
+          chart.applyOptions({ handleScroll: true });
+          const rect = el.getBoundingClientRect();
+          const b = resolveAnchor(ev.clientX - rect.left, ev.clientY - rect.top, ev.ctrlKey || ev.metaKey);
+          const activeTool = toolRef.current;
+          if (b && DRAG_DRAW_TOOLS.has(activeTool)) {
+            if (activeTool === 'callout') {
+              setInlineTextPrompt({ mode: 'create', kind: 'callout', a: origin.anchor, b, value: 'Callout Note' });
+            } else {
+              const kind = activeTool as Exclude<
+                Extract<ChartDrawing, { a: ChartAnchor; b: ChartAnchor }>['kind'],
+                'callout'
+              >;
+              setDrawings((prev) => [
+                ...prev,
+                { id: `${Date.now()}`, kind, a: origin.anchor, b },
+              ]);
+            }
+            setPendingPoints([]);
+            setPreviewAnchor(null);
+            if (!stayInDrawingModeRef.current) setTool('crosshair');
+          }
+        }
+      }
+      scheduleOverlaySync();
     };
     const onWheel = () => scheduleOverlaySync();
     el.addEventListener('pointerdown', onDown);
@@ -1174,6 +1544,43 @@ export function BacktestReplayStudio({
       chartRef.current = null;
     };
   }, [isDark, isFullscreen]);
+
+  // Apply Chart Settings dynamically without recreating chart
+  React.useEffect(() => {
+    const chart = chartRef.current;
+    const cs = candleSeriesRef.current;
+    if (!chart || !cs) return;
+    chart.applyOptions({
+      localization: {
+        timeFormatter: (time: Time) =>
+          typeof time === 'number' ? fmtEst(time, chartSettings.timezone) : String(time),
+      },
+      grid: {
+        vertLines: { visible: chartSettings.showGrid },
+        horzLines: { visible: chartSettings.showGrid },
+      },
+      rightPriceScale: {
+        mode:
+          chartSettings.scaleMode === 'log'
+            ? PriceScaleMode.Logarithmic
+            : chartSettings.scaleMode === 'percentage'
+              ? PriceScaleMode.Percentage
+              : PriceScaleMode.Normal,
+      },
+      timeScale: {
+        tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) =>
+          typeof time === 'number' ? fmtEstTick(time, tickMarkType, chartSettings.timezone) : String(time),
+      },
+    });
+    cs.applyOptions({
+      upColor: chartSettings.upColor,
+      downColor: chartSettings.downColor,
+      borderUpColor: chartSettings.upColor,
+      borderDownColor: chartSettings.downColor,
+      wickUpColor: chartSettings.upColor,
+      wickDownColor: chartSettings.downColor,
+    });
+  }, [chartSettings]);
 
   React.useEffect(() => {
     const chart = chartRef.current;
@@ -1245,6 +1652,8 @@ export function BacktestReplayStudio({
     lastLoadedCountRef.current = visibleBars.length;
   }, [visibleBars, symbol, month, tf, showVolume, showEma20, showEma50, showVwap, isFullscreen]);
 
+  const pineHlinesRef = React.useRef<{ title: string; price: number; color: string; lineStyle: 'solid' | 'dashed' | 'dotted' }[]>([]);
+
   // Render custom Pine Script indicator plots directly onto the chart
   React.useEffect(() => {
     const chart = chartRef.current;
@@ -1258,11 +1667,15 @@ export function BacktestReplayStudio({
       }
     }
     pineSeriesRefs.current = [];
+    pineHlinesRef.current = [];
 
+    const allErrors: string[] = [];
     for (const ind of pineIndicators) {
       if (!ind.enabled) continue;
-      const plots = evaluatePineScript(ind.code, visibleBars);
-      for (const p of plots) {
+      const res = evaluatePineScriptDetailed(ind.code, visibleBars);
+      if (res.errors.length > 0) allErrors.push(...res.errors);
+      if (res.hlines.length > 0) pineHlinesRef.current.push(...res.hlines);
+      for (const p of res.plots) {
         if (p.values.length === 0) continue;
         const series = chart.addSeries(LineSeries, {
           color: p.color,
@@ -1275,6 +1688,10 @@ export function BacktestReplayStudio({
         pineSeriesRefs.current.push(series);
       }
     }
+    const nextErrs = allErrors.slice(0, 4);
+    setPineErrors((prev) =>
+      prev.length === nextErrs.length && prev.every((e, i) => e === nextErrs[i]) ? prev : nextErrs
+    );
   }, [pineIndicators, visibleBars, isFullscreen]);
 
   // Price lines + PDH/PDL + markers
@@ -1309,21 +1726,31 @@ export function BacktestReplayStudio({
       );
     }
 
-    if (!hideDrawings) {
-      for (const d of drawings) {
-        if (d.kind === 'hline') {
-          priceLinesRef.current.push(
-            cs.createPriceLine({
-              price: d.price,
-              color: '#38bdf8',
-              lineWidth: 1,
-              lineStyle: 3,
-              axisLabelVisible: true,
-              title: 'LVL',
-            })
-          );
-        }
-      }
+    for (const hl of pineHlinesRef.current) {
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: hl.price,
+          color: hl.color,
+          lineWidth: 1,
+          lineStyle: hl.lineStyle === 'solid' ? 0 : hl.lineStyle === 'dotted' ? 3 : 2,
+          axisLabelVisible: true,
+          title: hl.title,
+        })
+      );
+    }
+
+    for (const al of alerts) {
+      if (al.triggered) continue;
+      priceLinesRef.current.push(
+        cs.createPriceLine({
+          price: al.price,
+          color: '#f59e0b',
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: 'ALERT',
+        })
+      );
     }
 
     for (const ord of pendingOrders) {
@@ -1406,7 +1833,7 @@ export function BacktestReplayStudio({
       markers.sort((a, b) => Number(a.time) - Number(b.time));
       mp.setMarkers(markers);
     }
-  }, [drawings, hideDrawings, showPdhPdl, pdhPdl, pendingOrders, position, trades]);
+  }, [drawings, hideDrawings, showPdhPdl, pdhPdl, pendingOrders, position, trades, alerts]);
 
   // Paper Execution Handlers
   const flattenPosition = React.useCallback(
@@ -1439,42 +1866,91 @@ export function BacktestReplayStudio({
     [position, currentBar, activeSymbolInfo.pointValue, feeRoundTrip, symbol]
   );
 
+  const propBustedRef = React.useRef(false);
+
   const openMarketOrder = React.useCallback(
-    (side: 'long' | 'short') => {
+    (side: 'long' | 'short', customBracket?: { slPrice?: number | null; tpPrice?: number | null }) => {
       if (!currentBar) return;
+      if (propBustedRef.current) {
+        notify('Prop Eval Max Drawdown breached — click Reset Replay to restart.');
+        return;
+      }
+      const qty = Math.max(1, contracts);
+      const halfSpread = (chartSettings.spreadTicks * activeSymbolInfo.tickSize) / 2;
+      const slip = chartSettings.slippageTicks * activeSymbolInfo.tickSize;
+      const fillPrice = roundToTick(
+        side === 'long' ? currentBar.close + halfSpread + slip : currentBar.close - halfSpread - slip,
+        activeSymbolInfo.tickSize
+      );
+
+      if (position && position.side === side && !customBracket) {
+        const totalQty = position.contracts + qty;
+        const avgEntry = roundToTick(
+          (position.entryPrice * position.contracts + fillPrice * qty) / totalQty,
+          activeSymbolInfo.tickSize
+        );
+        setPosition({
+          ...position,
+          contracts: totalQty,
+          entryPrice: avgEntry,
+        });
+        notify(`Scaled in ${side.toUpperCase()} +${qty} (Avg ${avgEntry.toFixed(2)})`);
+        return;
+      }
+
       const sl = Number(slPts);
       const tp = Number(tpPts);
       const stopPrice =
-        Number.isFinite(sl) && sl > 0
-          ? side === 'long'
-            ? currentBar.close - sl
-            : currentBar.close + sl
-          : null;
+        customBracket?.slPrice !== undefined
+          ? customBracket.slPrice
+          : Number.isFinite(sl) && sl > 0
+            ? side === 'long'
+              ? fillPrice - sl
+              : fillPrice + sl
+            : null;
       const targetPrice =
-        Number.isFinite(tp) && tp > 0
-          ? side === 'long'
-            ? currentBar.close + tp
-            : currentBar.close - tp
-          : null;
+        customBracket?.tpPrice !== undefined
+          ? customBracket.tpPrice
+          : Number.isFinite(tp) && tp > 0
+            ? side === 'long'
+              ? fillPrice + tp
+              : fillPrice - tp
+            : null;
 
       if (position) {
-        flattenPosition();
+        flattenPosition(fillPrice);
       }
       setPosition({
         side,
-        contracts: Math.max(1, contracts),
-        entryPrice: currentBar.close,
+        contracts: qty,
+        entryPrice: fillPrice,
         entryTime: currentBar.time,
         stopPrice,
         targetPrice,
       });
-      notify(`Filled ${side.toUpperCase()} ${contracts} ${symbol} @ ${currentBar.close.toFixed(2)}`);
+      notify(`Filled ${side.toUpperCase()} ${qty} ${symbol} @ ${fillPrice.toFixed(2)}`);
     },
-    [currentBar, slPts, tpPts, position, contracts, symbol, flattenPosition, notify]
+    [
+      currentBar,
+      slPts,
+      tpPts,
+      position,
+      contracts,
+      symbol,
+      flattenPosition,
+      notify,
+      chartSettings.spreadTicks,
+      chartSettings.slippageTicks,
+      activeSymbolInfo.tickSize,
+    ]
   );
 
   const placePendingOrder = (side: 'long' | 'short', price: number) => {
     if (!currentBar) return;
+    if (propBustedRef.current) {
+      notify('Prop Eval Max Drawdown breached — click Reset Replay to restart.');
+      return;
+    }
     const kind: 'limit' | 'stop' =
       side === 'long'
         ? price <= currentBar.close
@@ -1663,10 +2139,36 @@ export function BacktestReplayStudio({
     ? Math.max(0, activeProp.maxDd - sessionStats.maxDd)
     : null;
   const propBusted = Number.isFinite(activeProp.maxDd) && sessionStats.maxDd >= activeProp.maxDd;
+  propBustedRef.current = propBusted;
   const propPassed =
     Number.isFinite(activeProp.target) &&
     sessionStats.realized + unrealizedPnl >= activeProp.target &&
     !propBusted;
+
+  const captureSnapshot = React.useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    try {
+      const canvas = chart.takeScreenshot();
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chart-${symbol}-${tf}-${Date.now()}.png`;
+      a.click();
+      notify('Chart snapshot saved as PNG');
+    } catch {
+      notify('Snapshot unavailable while chart is loading');
+    }
+  }, [symbol, tf, notify]);
+
+  const barCountdown = React.useMemo(() => {
+    const tfSec = TF_SECONDS_MAP[tf] ?? 300;
+    const remTicks = Math.max(0, TICKS_PER_BAR - subTick);
+    const remSec = Math.round((remTicks / TICKS_PER_BAR) * tfSec);
+    const m = Math.floor(remSec / 60);
+    const s = remSec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }, [tf, subTick]);
 
   const exportSessionCsv = () => {
     if (trades.length === 0) return;
@@ -1785,7 +2287,7 @@ export function BacktestReplayStudio({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Multi-Chart Layout Switcher */}
           <div className="flex items-center gap-0.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-0.5">
             {[
@@ -1802,8 +2304,13 @@ export function BacktestReplayStudio({
                   title={l.label}
                   aria-label={l.label}
                   onClick={() => setChartLayout(l.id as 'single' | 'split' | 'grid')}
-                  style={active ? { backgroundColor: accentColor, color: '#fff' } : undefined}
-                  className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition hover:bg-current/10"
+                  style={active ? { backgroundColor: accentColor, color: '#ffffff' } : undefined}
+                  className={cn(
+                    'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition',
+                    active
+                      ? 'shadow-sm'
+                      : 'text-[color:var(--color-muted)] hover:bg-current/10 hover:text-[color:var(--color-ink)]'
+                  )}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">{l.label}</span>
@@ -1811,6 +2318,38 @@ export function BacktestReplayStudio({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setDomLadderOpen((v) => !v)}
+            title="Toggle Vertical DOM Price Ladder"
+            aria-label="Toggle DOM Ladder"
+            style={domLadderOpen ? { backgroundColor: accentColor, color: '#ffffff' } : undefined}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 text-[11px] font-semibold text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Ladder</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={captureSnapshot}
+            title="Download Chart PNG Snapshot"
+            aria-label="Chart snapshot"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <Camera className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title="Chart & Execution Settings"
+            aria-label="Chart settings"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-ink)] transition hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+          </button>
 
           <button
             type="button"
@@ -1926,7 +2465,23 @@ export function BacktestReplayStudio({
             </button>
             <button
               type="button"
-              title="Play / Pause live tick replay (Space)"
+              title="Step -5 bars"
+              onClick={() => stepBack(5)}
+              className="inline-flex h-7 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
+            >
+              <ChevronsLeft className="h-3.5 w-3.5" /> -5
+            </button>
+            <button
+              type="button"
+              title="Step -1 bar (Left Arrow)"
+              onClick={() => stepBack(1)}
+              className="inline-flex h-7 items-center gap-0.5 rounded-full px-1.5 text-[10.5px] font-semibold hover:bg-current/10"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> -1
+            </button>
+            <button
+              type="button"
+              title="Play / Pause live replay (Space)"
               onClick={() => setPlaying((p) => !p)}
               style={{ backgroundColor: accentColor }}
               className="grid h-7 w-7 place-items-center rounded-full text-white"
@@ -1951,134 +2506,227 @@ export function BacktestReplayStudio({
             </button>
           </div>
 
+          <button
+            type="button"
+            title="Toggle Tick-by-Tick vs Bar-by-Bar replay"
+            onClick={() => setReplayMode((m) => (m === 'tick' ? 'bar' : 'tick'))}
+            className="rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-[10.5px] font-semibold uppercase hover:bg-[color:var(--color-panel-hover)]"
+          >
+            {replayMode === 'tick' ? 'Tick Mode' : 'Bar Mode'}
+          </button>
+
+          <button
+            type="button"
+            title="Jump to Date or Session Open"
+            onClick={() => setJumpModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-[11px] font-semibold hover:bg-[color:var(--color-panel-hover)]"
+          >
+            <CalendarClock className="h-3.5 w-3.5" />
+            <span>Go To</span>
+          </button>
+
           <GlassSelect
             ariaLabel="Replay speed"
             value={String(speed)}
             onChange={(v) => setSpeed(Number(v) as 1 | 2 | 5 | 10)}
             options={[
-              { value: '1', label: '1x Tick' },
-              { value: '2', label: '2x Tick' },
-              { value: '5', label: '5x Tick' },
-              { value: '10', label: '10x Tick' },
+              { value: '1', label: '1x' },
+              { value: '2', label: '2x' },
+              { value: '5', label: '5x' },
+              { value: '10', label: '10x' },
             ]}
           />
         </div>
       </div>
 
+      {/* Timeline Scrubber */}
+      {bars.length > 20 ? (
+        <div className="sl-win-secondary flex items-center gap-3 rounded-xl px-3 py-1.5 text-[10.5px] font-mono">
+          <span className="shrink-0 opacity-70">Replay Scrubber</span>
+          <input
+            type="range"
+            aria-label="Replay bar scrubber"
+            min={10}
+            max={bars.length}
+            value={cursor}
+            onChange={(e) => jumpToBar(Number(e.target.value))}
+            className="h-1.5 w-full cursor-pointer accent-sky-500"
+          />
+          <span className="shrink-0 tabular-nums opacity-75">
+            {cursor}/{bars.length}
+          </span>
+        </div>
+      ) : null}
+
       {/* Main Chart Grid + Order Ticket */}
       <div
         className={cn(
           'grid grid-cols-1 gap-4',
-          isFullscreen ? 'flex-1 grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_330px]'
+          isFullscreen ? 'min-h-0 flex-1 grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_330px]'
         )}
       >
         <div
           className={cn(
             'grid gap-3',
+            isFullscreen && 'min-h-0 flex-1',
             chartLayout === 'single' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]'
           )}
         >
-          {/* Primary Chart */}
-          <div className="sl-win-primary sl-win-active relative flex overflow-hidden rounded-2xl p-2 sm:p-3">
-            <DrawingToolRail
-              tool={tool}
-              setTool={(t) => {
-                setTool(t);
-                setPendingPoints([]);
-              }}
-              favorites={favorites}
-              toggleFavorite={toggleFavorite}
-              magnet={magnet}
-              setMagnet={setMagnet}
-              hideDrawings={hideDrawings}
-              setHideDrawings={setHideDrawings}
-              onUndo={() => setDrawings((prev) => prev.slice(0, -1))}
-              onClear={() => {
-                setDrawings([]);
-                setPendingPoints([]);
-              }}
-              hasDrawings={drawings.length > 0}
-              accentColor={accentColor}
-            />
+          {/* Primary Chart (+ optional DOM Ladder) */}
+          <div className="flex min-h-0 gap-3">
+            <div className="sl-win-primary sl-win-active relative flex min-h-0 flex-1 overflow-hidden rounded-2xl p-2 sm:p-3">
+              <DrawingToolRail
+                tool={tool}
+                setTool={(t) => {
+                  setTool(t);
+                  setPendingPoints([]);
+                }}
+                favorites={favorites}
+                toggleFavorite={toggleFavorite}
+                magnet={magnet}
+                setMagnet={setMagnet}
+                stayInDrawingMode={stayInDrawingMode}
+                setStayInDrawingMode={setStayInDrawingMode}
+                lockDrawings={lockDrawings}
+                setLockDrawings={setLockDrawings}
+                hideDrawings={hideDrawings}
+                setHideDrawings={setHideDrawings}
+                onUndo={() => setDrawings((prev) => prev.slice(0, -1))}
+                onClear={() => {
+                  setDrawings([]);
+                  setPendingPoints([]);
+                  setSelectedDrawingId(null);
+                }}
+                hasDrawings={drawings.length > 0}
+                accentColor={accentColor}
+              />
 
-            <div className="relative min-w-0 flex-1">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-bold text-[color:var(--color-ink)]">
-                    {symbol} · {tf.toUpperCase()}
-                  </span>
-                  {displayBar ? (
-                    <>
-                      <span className="opacity-70">{fmtEst(displayBar.time)}</span>
-                      <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
-                      <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
-                      <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
-                      <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
-                    </>
-                  ) : null}
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold text-[color:var(--color-ink)]">
+                      {symbol} · {tf.toUpperCase()}
+                    </span>
+                    {displayBar ? (
+                      <>
+                        <span className="opacity-70">{fmtEst(displayBar.time, chartSettings.timezone)}</span>
+                        <span>O <strong className="tabular-nums">{displayBar.open.toFixed(2)}</strong></span>
+                        <span>H <strong className="tabular-nums text-emerald-500">{displayBar.high.toFixed(2)}</strong></span>
+                        <span>L <strong className="tabular-nums text-rose-500">{displayBar.low.toFixed(2)}</strong></span>
+                        <span>C <strong className="tabular-nums">{displayBar.close.toFixed(2)}</strong></span>
+                        <span>V <strong className="tabular-nums opacity-80">{displayBar.volume}</strong></span>
+                      </>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2 text-[10.5px] opacity-75">
+                    {chartSettings.showCountdown ? (
+                      <span className="rounded bg-current/10 px-1.5 py-0.5 font-semibold tabular-nums">
+                        {barCountdown}
+                      </span>
+                    ) : null}
+                    <span>Right-click to trade · Bar {visibleBars.length}/{bars.length}</span>
+                  </div>
                 </div>
-                <div className="text-[10.5px] opacity-65">
-                  Right-click chart to trade · Bar {visibleBars.length}/{bars.length}
-                </div>
-              </div>
 
-              {error ? (
-                <div className="grid h-[540px] place-items-center text-[13px] text-rose-500">{error}</div>
-              ) : loading ? (
-                <div className="grid h-[540px] place-items-center text-[13px] opacity-65">
-                  Loading {symbol} {month} ({tf}) candlesticks...
-                </div>
-              ) : null}
+                {error ? (
+                  <div className="grid h-[540px] place-items-center text-[13px] text-rose-500">{error}</div>
+                ) : loading ? (
+                  <div className="grid h-[540px] place-items-center text-[13px] opacity-65">
+                    Loading {symbol} {month} ({tf}) candlesticks...
+                  </div>
+                ) : null}
 
-              <div className="relative">
-                <FavoritesFloatingBar
-                  favorites={favorites}
-                  tool={tool}
-                  setTool={(t) => {
-                    setTool(t);
-                    setPendingPoints([]);
-                  }}
-                  accentColor={accentColor}
-                />
+                <div className="relative min-h-0 flex-1">
+                  <FavoritesFloatingBar
+                    favorites={favorites}
+                    tool={tool}
+                    setTool={(t) => {
+                      setTool(t);
+                      setPendingPoints([]);
+                    }}
+                    accentColor={accentColor}
+                  />
 
-                {selectedDrawingId ? (() => {
-                  const sel = drawings.find((d) => d.id === selectedDrawingId);
-                  if (!sel) return null;
-                  return (
-                    <DrawingPropertiesBar
-                      drawing={sel}
-                      onUpdate={(patch) =>
-                        setDrawings((prev) =>
-                          prev.map((d) => (d.id === sel.id ? { ...d, ...patch } : d))
-                        )
-                      }
-                      onDelete={() => {
-                        setDrawings((prev) => prev.filter((d) => d.id !== sel.id));
-                        setSelectedDrawingId(null);
+                  {selectedDrawingId ? (() => {
+                    const sel = drawings.find((d) => d.id === selectedDrawingId);
+                    if (!sel) return null;
+                    return (
+                      <DrawingPropertiesBar
+                        drawing={sel}
+                        onUpdate={(patch) =>
+                          setDrawings((prev) =>
+                            prev.map((d) => (d.id === sel.id ? { ...d, ...patch } : d))
+                          )
+                        }
+                        onClone={() => {
+                          const cloned = { ...sel, id: `${Date.now()}-clone` };
+                          setDrawings((prev) => [...prev, cloned]);
+                          setSelectedDrawingId(cloned.id);
+                          notify('Cloned drawing');
+                        }}
+                        onEditText={
+                          sel.kind === 'text' || sel.kind === 'callout'
+                            ? () =>
+                                setInlineTextPrompt({
+                                  mode: 'edit',
+                                  kind: sel.kind,
+                                  a: sel.a,
+                                  b: sel.kind === 'callout' ? sel.b : undefined,
+                                  editId: sel.id,
+                                  value: sel.label,
+                                })
+                            : undefined
+                        }
+                        onExecuteRr={
+                          sel.kind === 'long_rr' || sel.kind === 'short_rr'
+                            ? () => {
+                                const side = sel.kind === 'long_rr' ? 'long' : 'short';
+                                const rewardPts = Math.abs(sel.b.price - sel.a.price);
+                                const sl =
+                                  sel.slPrice ??
+                                  roundToTick(
+                                    side === 'long'
+                                      ? sel.a.price - Math.max(activeSymbolInfo.tickSize, rewardPts * 0.5)
+                                      : sel.a.price + Math.max(activeSymbolInfo.tickSize, rewardPts * 0.5),
+                                    activeSymbolInfo.tickSize
+                                  );
+                                openMarketOrder(side, { slPrice: sl, tpPrice: sel.b.price });
+                              }
+                            : undefined
+                        }
+                        onDelete={() => {
+                          setDrawings((prev) => prev.filter((d) => d.id !== sel.id));
+                          setSelectedDrawingId(null);
+                        }}
+                      />
+                    );
+                  })() : null}
+
+                  <div
+                    ref={containerRef}
+                    onContextMenu={handleChartContextMenu}
+                    className={cn(
+                      'w-full',
+                      tool !== 'crosshair' && 'cursor-crosshair',
+                      (loading || error) && 'hidden'
+                    )}
+                  />
+
+                  {!loading && !error ? (
+                    <DrawingSvgOverlay
+                      projected={projectedDrawings}
+                      selectedId={selectedDrawingId}
+                      tickSize={activeSymbolInfo.tickSize}
+                      pointValue={activeSymbolInfo.pointValue}
+                      hideDrawings={hideDrawings}
+                      snapDot={snapDot}
+                      onStartHandleDrag={(id, target) => {
+                        if (lockDrawings) return;
+                        dragHandleRef.current = { id, target, startY: 0, startPrice: 0, startLogical: 0 };
+                        chartRef.current?.applyOptions({ handleScroll: false });
                       }}
                     />
-                  );
-                })() : null}
-
-                <div
-                  ref={containerRef}
-                  onContextMenu={handleChartContextMenu}
-                  className={cn(
-                    'w-full',
-                    tool !== 'crosshair' && 'cursor-crosshair',
-                    (loading || error) && 'hidden'
-                  )}
-                />
-
-                {!loading && !error ? (
-                  <DrawingSvgOverlay
-                    projected={projectedDrawings}
-                    selectedId={selectedDrawingId}
-                    tickSize={activeSymbolInfo.tickSize}
-                    hideDrawings={hideDrawings}
-                    snapDot={snapDot}
-                  />
-                ) : null}
+                  ) : null}
 
                 {!loading && !error ? (
                   <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
@@ -2188,6 +2836,27 @@ export function BacktestReplayStudio({
             </div>
           </div>
 
+            {domLadderOpen && currentBar ? (
+              <BacktestDomLadder
+                symbol={symbol}
+                currentPrice={currentBar.close}
+                tickSize={activeSymbolInfo.tickSize}
+                qty={contracts}
+                positionSide={position?.side ?? null}
+                positionEntry={position?.entryPrice ?? null}
+                pendingOrders={pendingOrders.map((o) => ({
+                  id: o.id,
+                  side: o.side,
+                  type: o.kind,
+                  price: o.price,
+                  qty: o.contracts,
+                }))}
+                onPlaceOrder={(side, _type, price) => placePendingOrder(side, price)}
+                onClose={() => setDomLadderOpen(false)}
+              />
+            ) : null}
+          </div>
+
           {/* Synchronized Multi-Chart Side Panes (2-Split or 3-Grid) */}
           {chartLayout !== 'single' ? (
             <div className="flex flex-col gap-3">
@@ -2197,6 +2866,9 @@ export function BacktestReplayStudio({
                 tf="15m"
                 replayTime={currentBar?.time ?? null}
                 height={chartLayout === 'grid' ? 255 : 535}
+                timezone={chartSettings.timezone}
+                upColor={chartSettings.upColor}
+                downColor={chartSettings.downColor}
               />
               {chartLayout === 'grid' ? (
                 <BacktestMiniChart
@@ -2205,6 +2877,9 @@ export function BacktestReplayStudio({
                   tf="1m"
                   replayTime={currentBar?.time ?? null}
                   height={255}
+                  timezone={chartSettings.timezone}
+                  upColor={chartSettings.upColor}
+                  downColor={chartSettings.downColor}
                 />
               ) : null}
             </div>
@@ -2422,6 +3097,57 @@ export function BacktestReplayStudio({
         ) : null}
       </div>
 
+      {/* TradingView-style Bottom Terminal Panel (hidden in Fullscreen) */}
+      {!isFullscreen && currentBar ? (
+        <BacktestTerminalDrawer
+          currency={currency}
+          symbol={symbol}
+          currentPrice={currentBar.close}
+          startingBalance={activeProp.startBalance}
+          position={
+            position
+              ? {
+                  side: position.side,
+                  qty: position.contracts,
+                  entryPrice: position.entryPrice,
+                  slPrice: position.stopPrice,
+                  tpPrice: position.targetPrice,
+                }
+              : null
+          }
+          unrealizedPnl={unrealizedPnl}
+          pendingOrders={pendingOrders.map((o) => ({
+            id: o.id,
+            side: o.side,
+            type: o.kind,
+            price: o.price,
+            qty: o.contracts,
+          }))}
+          trades={trades.map((t) => ({
+            id: t.id,
+            side: t.side,
+            qty: t.contracts,
+            entryPrice: t.entryPrice,
+            exitPrice: t.exitPrice,
+            entryTime: t.entryTime,
+            exitTime: t.exitTime,
+            pnlUsd: t.pnl,
+            reason: t.reason,
+          }))}
+          alerts={alerts}
+          onMoveSlBe={moveSlToBreakeven}
+          onPartialClose={closePartialHalf}
+          onReverse={() => {
+            if (position) openMarketOrder(position.side === 'long' ? 'short' : 'long');
+          }}
+          onFlatten={() => flattenPosition()}
+          onCancelOrder={(id) => setPendingOrders((prev) => prev.filter((o) => o.id !== id))}
+          onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
+          onExportCsv={exportSessionCsv}
+          fmtTime={(ts) => fmtEst(ts, chartSettings.timezone)}
+        />
+      ) : null}
+
       {/* Right-Click Chart Context Menu */}
       {contextMenu ? (
         <div
@@ -2429,7 +3155,7 @@ export function BacktestReplayStudio({
           style={{ top: contextMenu.y, left: contextMenu.x }}
           role="menu"
           aria-label="Chart order menu"
-          className="sl-popover fixed z-[130] w-60 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] p-1.5 text-[12px] shadow-2xl backdrop-blur-xl"
+          className="sl-popover fixed z-[230] w-60 rounded-2xl border border-[color:var(--color-line)] bg-white/95 p-1.5 text-[12px] shadow-2xl backdrop-blur-xl dark:bg-slate-900/95"
         >
           <div className="border-b border-[color:var(--color-line-soft)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[color:var(--color-muted)]">
             {symbol} @ {contextMenu.price.toFixed(2)}
@@ -2523,13 +3249,26 @@ export function BacktestReplayStudio({
             >
               Add Price Level @ {contextMenu.price.toFixed(2)}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const cond = currentBar && contextMenu.price >= currentBar.close ? 'above' : 'below';
+                setAlerts((prev) => [
+                  ...prev,
+                  { id: `${Date.now()}`, price: contextMenu.price, condition: cond, triggered: false },
+                ]);
+                notify(`Alert set: ${symbol} ${cond} ${contextMenu.price.toFixed(2)}`);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-amber-500 hover:bg-[color:var(--color-line-soft)]"
+            >
+              Add Alert @ {contextMenu.price.toFixed(2)}
+            </button>
             {contextMenu.barIndex != null ? (
               <button
                 type="button"
                 onClick={() => {
-                  setPlaying(false);
-                  setCursor(contextMenu.barIndex!);
-                  setSubTick(TICKS_PER_BAR);
+                  jumpToBar(contextMenu.barIndex!);
                   setContextMenu(null);
                 }}
                 className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
@@ -2537,15 +3276,26 @@ export function BacktestReplayStudio({
                 Jump Replay Here (Bar {contextMenu.barIndex})
               </button>
             ) : null}
+            <div className="my-1 border-t border-[color:var(--color-line-soft)]" />
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen(true);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left hover:bg-[color:var(--color-line-soft)]"
+            >
+              Chart Settings…
+            </button>
           </div>
         </div>
       ) : null}
 
-      {/* Fullscreen Floating Scalp DOM Bar (always visible at bottom-center) */}
+      {/* Fullscreen Docked Scalp DOM Bar (clean bottom bar, never overlaps candles) */}
       {isFullscreen && showScalpBar && !loading && !error && currentBar ? (
         <div
           aria-label="Scalp DOM Bar"
-          className="fixed bottom-4 left-1/2 z-[220] flex -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)]/95 px-3.5 py-2 shadow-2xl backdrop-blur-xl"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[color:var(--color-line)] bg-white/95 px-4 py-2 shadow-xl backdrop-blur-xl dark:bg-slate-900/95"
         >
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] font-bold">CME:{symbol}</span>
@@ -2658,6 +3408,13 @@ export function BacktestReplayStudio({
                 onChange={(e) => setPineCode(e.target.value)}
                 className="w-full rounded-xl border border-[color:var(--color-line)] bg-[var(--htt-input-bg)] p-3 font-mono text-[11.5px] text-[color:var(--color-ink)]"
               />
+              {pineErrors.length > 0 ? (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 font-mono text-[11px] text-rose-500">
+                  {pineErrors.map((err, i) => (
+                    <div key={i}>{err}</div>
+                  ))}
+                </div>
+              ) : null}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -2720,8 +3477,170 @@ export function BacktestReplayStudio({
         </div>
       ) : null}
 
+      {/* Chart & Execution Settings Modal */}
+      <BacktestSettingsModal
+        open={settingsOpen}
+        settings={chartSettings}
+        onChange={updateChartSettings}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      {/* Jump to Date / Session Modal */}
+      {jumpModalOpen ? (
+        <div
+          className="fixed inset-0 z-[260] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          onClick={() => setJumpModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Jump Replay to Date or Session"
+            className="w-full max-w-md rounded-2xl border border-[color:var(--color-line)] bg-white p-5 text-[color:var(--color-ink)] shadow-2xl dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-[color:var(--color-line)] pb-2.5">
+              <h3 className="text-[14px] font-bold">Jump to Session or Date</h3>
+              <button
+                type="button"
+                aria-label="Close Jump modal"
+                onClick={() => setJumpModalOpen(false)}
+                className="rounded p-1 text-[color:var(--color-muted)] hover:bg-current/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-[12px]">
+              <div>
+                <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
+                  Quick Session Opens (NY Time)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: 'NY Open (9:30 AM)', targetMins: 9 * 60 + 30 },
+                    { label: 'London Open (3:00 AM)', targetMins: 3 * 60 },
+                    { label: 'Tokyo Open (7:00 PM)', targetMins: 19 * 60 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        const found = bars.findIndex((b, idx) => idx >= 15 && Math.abs(getNyParts(b.time).mins - preset.targetMins) <= 15);
+                        if (found >= 0) {
+                          jumpToBar(found + 1);
+                          notify(`Jumped to ${preset.label}`);
+                        } else {
+                          notify('No matching session bar found in loaded slice');
+                        }
+                        setJumpModalOpen(false);
+                      }}
+                      className="rounded-xl border border-[color:var(--color-line)] px-2.5 py-1.5 font-semibold hover:bg-current/5"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="border-t border-[color:var(--color-line)] pt-3">
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-wider text-[color:var(--color-muted)]">
+                  Jump to Date (YYYY-MM-DD)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="date"
+                    value={jumpDateInput}
+                    onChange={(e) => setJumpDateInput(e.target.value)}
+                    className="h-9 flex-1 rounded-xl border border-[color:var(--color-line)] bg-white px-2.5 font-mono text-[12px] dark:bg-slate-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!jumpDateInput) return;
+                      const found = bars.findIndex((b) => getNyParts(b.time).dateKey >= jumpDateInput);
+                      if (found >= 0) {
+                        jumpToBar(Math.max(15, found + 1));
+                        notify(`Jumped to ${jumpDateInput}`);
+                      } else {
+                        notify('Date is beyond loaded bars');
+                      }
+                      setJumpModalOpen(false);
+                    }}
+                    className="rounded-xl bg-sky-500 px-3.5 text-[12px] font-bold text-white hover:bg-sky-600"
+                  >
+                    Jump
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Inline Text / Callout Editor Dialog */}
+      {inlineTextPrompt ? (
+        <div
+          className="fixed inset-0 z-[265] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+          onClick={() => setInlineTextPrompt(null)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const txt = inlineTextPrompt.value.trim();
+              if (txt) {
+                if (inlineTextPrompt.mode === 'edit' && inlineTextPrompt.editId) {
+                  setDrawings((prev) =>
+                    prev.map((d) =>
+                      d.id === inlineTextPrompt.editId && (d.kind === 'text' || d.kind === 'callout')
+                        ? { ...d, label: txt }
+                        : d
+                    )
+                  );
+                } else if (inlineTextPrompt.kind === 'callout' && inlineTextPrompt.b) {
+                  setDrawings((prev) => [
+                    ...prev,
+                    { id: `${Date.now()}`, kind: 'callout', a: inlineTextPrompt.a, b: inlineTextPrompt.b!, label: txt },
+                  ]);
+                } else {
+                  setDrawings((prev) => [
+                    ...prev,
+                    { id: `${Date.now()}`, kind: 'text', a: inlineTextPrompt.a, label: txt },
+                  ]);
+                }
+              }
+              setInlineTextPrompt(null);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[color:var(--color-line)] bg-white p-4 text-[color:var(--color-ink)] shadow-2xl dark:bg-slate-900"
+          >
+            <h3 className="mb-2 text-[13px] font-bold">
+              {inlineTextPrompt.mode === 'edit' ? 'Edit Chart Note' : 'Add Chart Note'}
+            </h3>
+            <input
+              autoFocus
+              type="text"
+              value={inlineTextPrompt.value}
+              onChange={(e) => setInlineTextPrompt({ ...inlineTextPrompt, value: e.target.value })}
+              className="h-9 w-full rounded-xl border border-[color:var(--color-line)] bg-white px-3 text-[12.5px] dark:bg-slate-800"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setInlineTextPrompt(null)}
+                className="rounded-xl border border-[color:var(--color-line)] px-3 py-1.5 text-[11.5px] font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-sky-500 px-3.5 py-1.5 text-[11.5px] font-bold text-white hover:bg-sky-600"
+              >
+                Save Note
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
       {toast ? (
-        <div className="sl-popover fixed right-5 bottom-16 z-[240] rounded-xl border border-[color:var(--color-line)] bg-[color:var(--color-surface-elevated)] px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl">
+        <div className="sl-popover fixed right-5 bottom-4 z-[240] rounded-xl border border-[color:var(--color-line)] bg-white/95 px-3.5 py-2 text-[12px] font-medium shadow-lg backdrop-blur-xl dark:bg-slate-900/95">
           {toast}
         </div>
       ) : null}

@@ -14,64 +14,97 @@ import {
 import { useTheme } from '@/components/theme-provider';
 import type { BacktestTimeframe, CmeSymbol, OhlcvBar } from '@/lib/cme-data';
 
-function fmtEstTick(ts: number, tickType: TickMarkType): string {
+const MINI_SYMBOLS: CmeSymbol[] = ['NQ', 'MNQ', 'ES', 'MES', 'GC'];
+const MINI_TFS: BacktestTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+
+function fmtTick(ts: number, tickType: TickMarkType, timeZone: string): string {
   const d = new Date(ts * 1000);
   if (tickType === TickMarkType.DayOfMonth || tickType === TickMarkType.Month) {
     return d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      timeZone: 'America/New_York',
+      timeZone,
     });
   }
   return d.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    timeZone: 'America/New_York',
+    timeZone,
   });
 }
 
+function findUpperBound(bars: OhlcvBar[], replayTime: number): number {
+  let lo = 0;
+  let hi = bars.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (bars[mid]!.time <= replayTime) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.max(1, lo);
+}
+
 export function BacktestMiniChart({
-  symbol,
+  symbol: initialSymbol,
   month,
-  tf,
+  tf: initialTf,
   replayTime,
   height = 240,
+  timezone = 'America/New_York',
+  upColor = '#10b981',
+  downColor = '#f43f5e',
 }: {
   symbol: CmeSymbol;
   month: string;
   tf: BacktestTimeframe;
   replayTime: number | null;
   height?: number;
+  timezone?: string;
+  upColor?: string;
+  downColor?: string;
 }) {
   const { theme } = useTheme();
   const isDark = theme === 'midnight';
+  const [symbol, setSymbol] = React.useState<CmeSymbol>(initialSymbol);
+  const [tf, setTf] = React.useState<BacktestTimeframe>(initialTf);
   const [bars, setBars] = React.useState<OhlcvBar[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => setSymbol(initialSymbol), [initialSymbol]);
+  React.useEffect(() => setTf(initialTf), [initialTf]);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const chartRef = React.useRef<IChartApi | null>(null);
   const seriesRef = React.useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const renderedStateRef = React.useRef<{ key: string; count: number }>({ key: '', count: 0 });
 
   React.useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    setLoading(true);
     fetch(
-      `/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`
+      `/api/backtest/candles?symbol=${encodeURIComponent(symbol)}&month=${encodeURIComponent(month)}&tf=${encodeURIComponent(tf)}`,
+      { signal: controller.signal }
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { bars?: OhlcvBar[] } | null) => {
-        if (!cancelled && data?.bars) setBars(data.bars);
+        if (data?.bars) {
+          setBars(data.bars);
+          renderedStateRef.current = { key: '', count: 0 };
+        }
       })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [symbol, month, tf]);
 
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const chart = createChart(el, {
-      width: el.clientWidth,
+      width: Math.max(240, el.clientWidth),
       height,
       layout: {
         background: { color: 'transparent' },
@@ -84,20 +117,25 @@ export function BacktestMiniChart({
         horzLines: { color: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(15,23,42,0.06)' },
       },
       crosshair: { mode: CrosshairMode.Normal },
+      rightPriceScale: {
+        autoScale: true,
+        borderColor: isDark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.12)',
+      },
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
+        borderColor: isDark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.12)',
         tickMarkFormatter: (time: Time, tickType: TickMarkType) =>
-          typeof time === 'number' ? fmtEstTick(time, tickType) : String(time),
+          typeof time === 'number' ? fmtTick(time, tickType, timezone) : String(time),
       },
     });
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#10b981',
-      downColor: '#f43f5e',
-      borderUpColor: '#10b981',
-      borderDownColor: '#f43f5e',
-      wickUpColor: '#10b981',
-      wickDownColor: '#f43f5e',
+      upColor,
+      downColor,
+      borderUpColor: upColor,
+      borderDownColor: downColor,
+      wickUpColor: upColor,
+      wickDownColor: downColor,
     });
     const ro = new ResizeObserver(() => {
       if (el.clientWidth > 0) chart.applyOptions({ width: el.clientWidth });
@@ -105,24 +143,49 @@ export function BacktestMiniChart({
     ro.observe(el);
     chartRef.current = chart;
     seriesRef.current = series;
+    renderedStateRef.current = { key: '', count: 0 };
     return () => {
       ro.disconnect();
       chart.remove();
       chartRef.current = null;
+      seriesRef.current = null;
     };
-  }, [isDark, height]);
+  }, [isDark, height, timezone, upColor, downColor]);
 
-  const syncedBars = React.useMemo(() => {
-    if (!replayTime) return bars.slice(0, 120);
-    const filtered = bars.filter((b) => b.time <= replayTime);
-    return filtered.length > 0 ? filtered : bars.slice(0, 1);
+  const targetCount = React.useMemo(() => {
+    if (bars.length === 0) return 0;
+    if (!replayTime) return Math.min(120, bars.length);
+    return findUpperBound(bars, replayTime);
   }, [bars, replayTime]);
 
   React.useEffect(() => {
     const s = seriesRef.current;
-    if (!s || syncedBars.length === 0) return;
+    const chart = chartRef.current;
+    if (!s || !chart || bars.length === 0 || targetCount === 0) return;
+
+    const datasetKey = `${symbol}:${month}:${tf}:${bars[0]?.time ?? 0}:${bars.length}`;
+    const prev = renderedStateRef.current;
+
+    if (prev.key === datasetKey && targetCount === prev.count + 1) {
+      const b = bars[targetCount - 1]!;
+      s.update({
+        time: b.time as UTCTimestamp,
+        open: b.open,
+        high: b.high,
+        low: b.low,
+        close: b.close,
+      });
+      renderedStateRef.current = { key: datasetKey, count: targetCount };
+      return;
+    }
+
+    if (prev.key === datasetKey && targetCount === prev.count) {
+      return;
+    }
+
+    const slice = bars.slice(0, targetCount);
     s.setData(
-      syncedBars.map((b) => ({
+      slice.map((b) => ({
         time: b.time as UTCTimestamp,
         open: b.open,
         high: b.high,
@@ -130,19 +193,49 @@ export function BacktestMiniChart({
         close: b.close,
       }))
     );
-  }, [syncedBars]);
+    s.priceScale().applyOptions({ autoScale: true });
+    chart.timeScale().scrollToRealTime();
+    renderedStateRef.current = { key: datasetKey, count: targetCount };
+  }, [bars, targetCount, symbol, month, tf]);
 
-  const last = syncedBars[syncedBars.length - 1];
+  const last = targetCount > 0 ? bars[targetCount - 1] : undefined;
 
   return (
     <div className="sl-win-secondary rounded-2xl p-2.5">
-      <div className="mb-1.5 flex items-center justify-between font-mono text-[11px]">
-        <span className="font-bold text-[color:var(--color-ink)]">
-          {symbol} · {tf.toUpperCase()}
-        </span>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Secondary pane symbol"
+            value={symbol}
+            onChange={(e) => setSymbol(e.target.value as CmeSymbol)}
+            className="rounded-lg border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10.5px] font-bold text-[color:var(--color-ink)] dark:border-white/10 dark:bg-slate-900/90"
+          >
+            {MINI_SYMBOLS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Secondary pane timeframe"
+            value={tf}
+            onChange={(e) => setTf(e.target.value as BacktestTimeframe)}
+            className="rounded-lg border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10.5px] font-semibold text-[color:var(--color-ink)] dark:border-white/10 dark:bg-slate-900/90"
+          >
+            {MINI_TFS.map((t) => (
+              <option key={t} value={t}>
+                {t.toUpperCase()}
+              </option>
+            ))}
+          </select>
+          {loading ? <span className="text-[10px] opacity-60">Loading…</span> : null}
+        </div>
         {last ? (
-          <span className="tabular-nums opacity-75">
-            {last.close.toFixed(2)}
+          <span className="tabular-nums opacity-85">
+            O {last.open.toFixed(2)} · H {last.high.toFixed(2)} · L {last.low.toFixed(2)} ·{' '}
+            <strong className={last.close >= last.open ? 'text-emerald-500' : 'text-rose-500'}>
+              {last.close.toFixed(2)}
+            </strong>
           </span>
         ) : null}
       </div>
